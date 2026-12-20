@@ -1,0 +1,9 @@
+#!name=示例代理
+#!desc=v1.0.0（2026-12-04）合成示例：代理规则段样例，不涉及 MITM。
+#!author=KolaFlow
+#!tag=代理,示例
+#!date=2026-12-04
+
+# 合成示例模块：域名均为虚构。
+[Rule]
+DOMAIN,proxy.demo.invalid,PROXY

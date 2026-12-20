@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kolaflow.local/contracts/module-meta.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "modules"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "modules": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["slug"],
+        "properties": {
+          "slug": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+          "category": { "type": "string" },
+          "iconId": { "type": "string" },
+          "feedbackKeywords": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 },
+            "uniqueItems": true
+          },
+          "feedbackLabel": { "type": "string" },
+          "externalVersions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "relation"],
+              "properties": {
+                "id": { "type": "string", "pattern": "^zhiaon:[A-Za-z0-9._~-]+$" },
+                "relation": { "enum": ["same", "related"] }
+              }
+            },
+            "uniqueItems": true
+          }
+        }
+      }
+    }
+  }
+}

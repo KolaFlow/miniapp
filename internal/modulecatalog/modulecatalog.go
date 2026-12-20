@@ -1,0 +1,868 @@
+// Package modulecatalog 从 modules/README.md 的「模块总览」表抽取展示元数据，
+// 生成 miniapp 使用的模块清单。公开仓库中 modules/ 与 contracts/module-meta.json
+// 均为合成样例数据，供构建与演示使用。
+package modulecatalog
+
+import (
+	"crypto/sha256"
+	_ "embed"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+)
+
+//go:embed tabler.template.css
+var tablerWrapperTemplate []byte
+
+// PublicRawBase 是示例模块在公开仓库中的源码参考地址前缀。
+// 详情页的「查看源码」链接指向它，不再指向任何私有仓库。
+const PublicRawBase = "https://raw.githubusercontent.com/KolaFlow/KolaFlow_MiniApp/main/modules/"
+
+// Module 是 miniapp 展示单个模块所需的字段。
+type Module struct {
+	Name             string
+	Slug             string
+	Version          string
+	Category         string
+	MITM             string
+	Script           string // 空串 = 无配套脚本
+	Install          string // 空串 = 公开镜像未上线
+	Desc             string
+	Updated          string // 日期 YYYY-MM-DD，取自 #!date（兼容旧 #!desc 回退）
+	Author           string // #!author
+	Tag              string // #!tag，逗号分隔，前端拆分渲染徽章
+	Icon             string // #!icon，空串 = 前端按 IconId 用内置 SVG 图标
+	OpenUrl          string // #!openUrl，空串 = 不展示跳转
+	IconId           string // 无 #!icon 时按 tag 映射的内置图标 id
+	FeedbackKeywords []string
+	FeedbackLabel    string
+	ExternalVersions []ExternalVersionRef
+	Abilities        []string // 从模块文件段推导的能力：Script / MITM / Rule / Panel / 可配参数
+	RawURL           string   // 公开仓库示例模块源码参考直链；仅展示/参考，不是安装入口
+}
+
+// appVersion 是 Mini App 的展示版本，由维护者手动递增。
+// 与 BuildID（数据内容哈希）分工：BuildID 管缓存刷新，appVersion 管给用户看的版本更迭。
+const appVersion = "4.0.0"
+
+// changelogEntry 是一条版本变更记录。
+type changelogEntry struct {
+	Version string   `json:"version"`
+	Date    string   `json:"date"`
+	Items   []string `json:"items"`
+}
+
+// appChangelog 按版本倒序（新在前），供「我的 → 版本更新日志」展示。
+// 公开仓库仅保留合成示例条目。
+var appChangelog = []changelogEntry{
+	{"4.0.0", "2026-12-20", []string{
+		"Tide · 潮汐开源示例版本：使用合成模块目录、外部目录与 Surge 更新日志样例运行完整前端",
+		"提供会员、非会员、会话过期与服务错误四种演示模式",
+	}},
+}
+
+var dateRe = regexp.MustCompile(`(\d{4}-\d{2}-\d{2})`)
+
+// Links 是 miniapp 底部入口与会员判定的配置。私有会话用邀请链接（t.me/+hash），
+// 空串渲染成 null，前端据此隐藏对应按钮。事实源是 miniapp/links.json，不手改生成文件。
+// group_id/channel_id 供服务端 getChatMember 做会员自动白名单，使用 Bot API 完整形式。
+type Links struct {
+	Group     string `json:"group"`
+	Channel   string `json:"channel"`
+	GroupID   string `json:"group_id"`
+	ChannelID string `json:"channel_id"`
+	Bot       string `json:"bot,omitempty"`
+}
+
+// LoadLinks 读取链接配置；文件不存在时返回零值（渲染 null），保持向后兼容。
+func LoadLinks(path string) (Links, error) {
+	var l Links
+	b, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return l, nil
+	}
+	if err != nil {
+		return l, err
+	}
+	if err := json.Unmarshal(b, &l); err != nil {
+		return l, fmt.Errorf("解析 %s: %w", path, err)
+	}
+	return l, nil
+}
+
+// ExternalVersionRef links a KolaFlow module to a reviewed external-library
+// entry. Relation is "same" for the same primary function and "related" for
+// adjacent features such as check-in, unlock, desktop, or bundle modules.
+type ExternalVersionRef struct {
+	ID       string `json:"id"`
+	Relation string `json:"relation"`
+}
+
+// ModuleMetadata stores facts that cannot live in a Surge module header.
+type ModuleMetadata struct {
+	Slug             string               `json:"slug"`
+	Category         string               `json:"category,omitempty"`
+	IconID           string               `json:"iconId,omitempty"`
+	FeedbackKeywords []string             `json:"feedbackKeywords,omitempty"`
+	FeedbackLabel    string               `json:"feedbackLabel,omitempty"`
+	ExternalVersions []ExternalVersionRef `json:"externalVersions,omitempty"`
+}
+
+type Metadata struct {
+	SchemaVersion int                       `json:"schemaVersion"`
+	Modules       map[string]ModuleMetadata `json:"modules"`
+}
+
+var metadataSlugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+
+var externalVersionIDRe = regexp.MustCompile(`^zhiaon:[A-Za-z0-9._~-]+$`)
+
+func validateExternalVersions(name string, refs []ExternalVersionRef) error {
+	seen := make(map[string]bool, len(refs))
+	for _, ref := range refs {
+		if !externalVersionIDRe.MatchString(ref.ID) {
+			return fmt.Errorf("模块 %q 的 externalVersions 含非法外部 ID %q", name, ref.ID)
+		}
+		if ref.Relation != "same" && ref.Relation != "related" {
+			return fmt.Errorf("模块 %q 的 externalVersions %q 关系应为 same 或 related，得到 %q", name, ref.ID, ref.Relation)
+		}
+		if seen[ref.ID] {
+			return fmt.Errorf("模块 %q 的 externalVersions 重复引用 %q", name, ref.ID)
+		}
+		seen[ref.ID] = true
+	}
+	return nil
+}
+
+// LoadMetadata reads the versioned module metadata contract.
+func LoadMetadata(path string) (Metadata, error) {
+	var meta Metadata
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return meta, err
+	}
+	if err := json.Unmarshal(b, &meta); err != nil {
+		return meta, fmt.Errorf("解析 %s: %w", path, err)
+	}
+	if meta.SchemaVersion != 1 {
+		return meta, fmt.Errorf("%s 的 schemaVersion 应为 1，得到 %d", path, meta.SchemaVersion)
+	}
+	if len(meta.Modules) == 0 {
+		return meta, fmt.Errorf("%s 没有模块元数据", path)
+	}
+	slugs := make(map[string]string, len(meta.Modules))
+	for name, entry := range meta.Modules {
+		if strings.TrimSpace(name) == "" || !metadataSlugRe.MatchString(entry.Slug) {
+			return meta, fmt.Errorf("%s 存在空模块名或非法 slug %q", path, entry.Slug)
+		}
+		if previous, ok := slugs[entry.Slug]; ok {
+			return meta, fmt.Errorf("%s 的 slug %q 同时属于 %q 与 %q", path, entry.Slug, previous, name)
+		}
+		slugs[entry.Slug] = name
+		if len(entry.FeedbackKeywords) > 0 && entry.FeedbackLabel == "" {
+			return meta, fmt.Errorf("%s 的模块 %q 有 feedbackKeywords 但缺少 feedbackLabel", path, name)
+		}
+		if entry.FeedbackLabel != "" && !strings.HasPrefix(entry.FeedbackLabel, "module/") {
+			return meta, fmt.Errorf("%s 的模块 %q 的 feedbackLabel 必须以 module/ 开头", path, name)
+		}
+		if err := validateExternalVersions(name, entry.ExternalVersions); err != nil {
+			return meta, fmt.Errorf("%s: %w", path, err)
+		}
+	}
+	return meta, nil
+}
+
+// ApplyMetadata requires one contract entry per catalog row and fills fields that
+// are not represented by the Surge module header.
+func ApplyMetadata(mods []Module, meta Metadata) error {
+	seen := make(map[string]bool, len(mods))
+	for i := range mods {
+		entry, ok := meta.Modules[mods[i].Name]
+		if !ok {
+			return fmt.Errorf("模块 %q 缺少 contracts/module-meta.json 条目", mods[i].Name)
+		}
+		seen[mods[i].Name] = true
+		mods[i].Slug = entry.Slug
+		if entry.Category != "" {
+			mods[i].Category = entry.Category
+		}
+		if entry.IconID != "" {
+			mods[i].IconId = entry.IconID
+		}
+		mods[i].FeedbackKeywords = slices.Clone(entry.FeedbackKeywords)
+		mods[i].FeedbackLabel = entry.FeedbackLabel
+		mods[i].ExternalVersions = slices.Clone(entry.ExternalVersions)
+	}
+	for name := range meta.Modules {
+		if !seen[name] {
+			return fmt.Errorf("contracts/module-meta.json 的 %q 不在模块总览中", name)
+		}
+	}
+	return nil
+}
+
+func jsLink(s string) string {
+	if s == "" {
+		return "null"
+	}
+	b, _ := json.Marshal(s)
+	return string(b)
+}
+
+// headerValue 从模块头部取 #!key= 的值。
+func headerValue(text, key string) string {
+	prefix := "#!" + key + "="
+	for line := range strings.SplitSeq(text, "\n") {
+		if after, ok := strings.CutPrefix(line, prefix); ok {
+			return strings.TrimSpace(after)
+		}
+	}
+	return ""
+}
+
+// descDate 从 #!date 取日期（YYYY-MM-DD[ HH:MM:SS]）；旧模块无 #!date 时回退到 #!desc 括号里的日期。
+func descDate(text string) string {
+	if d := headerValue(text, "date"); d != "" {
+		if m := dateRe.FindStringSubmatch(d); m != nil {
+			return m[1]
+		}
+	}
+	for line := range strings.SplitSeq(text, "\n") {
+		if strings.HasPrefix(line, "#!desc=") {
+			if m := dateRe.FindStringSubmatch(line); m != nil {
+				return m[1]
+			}
+		}
+	}
+	return ""
+}
+
+// abilitiesOf 从模块文件推导能力标签。事实源是模块文件本身，避免改动总览表列序。
+// 段名按 Surge 语法判定，空段不算。
+func abilitiesOf(text string) []string {
+	var out []string
+	for _, pair := range []struct{ section, label string }{
+		{"Script", "Script"}, {"MITM", "MITM"}, {"Rule", "Rule"}, {"Panel", "Panel"},
+	} {
+		inSection := false
+		for line := range strings.SplitSeq(text, "\n") {
+			trimmed := strings.TrimSpace(line)
+			if strings.HasPrefix(trimmed, "[") && strings.HasSuffix(trimmed, "]") {
+				inSection = trimmed == "["+pair.section+"]"
+				continue
+			}
+			if inSection && trimmed != "" && !strings.HasPrefix(trimmed, "#") && !strings.HasPrefix(trimmed, ";") {
+				out = append(out, pair.label)
+				break
+			}
+		}
+	}
+	if headerValue(text, "arguments") != "" {
+		out = append(out, "可配参数")
+	}
+	return out
+}
+
+// FillUpdated 读取 modules 目录下的源文件，为每个模块补上头部元数据（日期 / 作者 / 标签 / 图标 / 跳转 / 能力）。
+// RawURL 指向公开仓库的示例模块文件，不包含任何私有仓库地址。
+func FillUpdated(mods []Module, modulesDir string) {
+	for i := range mods {
+		data, err := os.ReadFile(filepath.Join(modulesDir, mods[i].Name+".sgmodule"))
+		if err != nil {
+			continue
+		}
+		text := string(data)
+		mods[i].Updated = descDate(text)
+		mods[i].Author = headerValue(text, "author")
+		mods[i].Tag = headerValue(text, "tag")
+		mods[i].Icon = headerValue(text, "icon")
+		mods[i].OpenUrl = headerValue(text, "openUrl")
+		mods[i].IconId = builtinIcon(mods[i].Tag, mods[i].Name)
+		mods[i].Abilities = abilitiesOf(text)
+		// 源码参考直链仅用于详情页「查看源码」，不是安装入口——安装走部署方的签名 URL。
+		mods[i].RawURL = PublicRawBase + url.PathEscape(mods[i].Name) + ".sgmodule"
+	}
+}
+
+// builtinIcon 为无 #!icon 的模块按标签映射 miniapp/icons.svg 里的内置图标。
+func builtinIcon(tag, name string) string {
+	has := func(k string) bool { return strings.Contains(tag, k) }
+	named := func(k string) bool { return strings.Contains(name, k) }
+	switch {
+	case has("签到") || named("签到"):
+		return "i-checkin"
+	case has("余额") || named("余额") || has("钱包"):
+		return "i-wallet"
+	case has("VPS") || has("服务器") || named("代理"):
+		return "i-server"
+	case has("流量") || has("面板"):
+		return "i-traffic"
+	case has("拦截"):
+		return "i-adalliance"
+	case has("代理"):
+		return "i-mtproto"
+	default:
+		return "i-box"
+	}
+}
+
+// Category 从模块名推导展示分组；元数据可通过 category 字段覆盖。
+func Category(name string) string {
+	switch {
+	case strings.HasSuffix(name, "去广告"):
+		return "去广告"
+	case strings.HasSuffix(name, "面板"):
+		return "面板"
+	case name == "MTProto Proxy":
+		return "代理"
+	default:
+		return "其它"
+	}
+}
+
+// Parse 解析 README 里的「模块总览」表。行结构：| [名称](路径) | 版本 | MITM | 脚本 | 说明 |。
+func Parse(readme string) ([]Module, error) {
+	var mods []Module
+	stage := 0 // 0=找表头 1=等分隔行 2=读数据行
+	for line := range strings.SplitSeq(readme, "\n") {
+		t := strings.TrimSpace(line)
+		switch stage {
+		case 0:
+			if strings.HasPrefix(t, "|") && strings.Contains(t, "版本") &&
+				strings.Contains(t, "MITM") && strings.Contains(t, "说明") {
+				stage = 1
+			}
+		case 1:
+			if strings.HasPrefix(t, "|") && strings.Contains(t, "---") {
+				stage = 2
+			}
+		case 2:
+			if !strings.HasPrefix(t, "|") {
+				if len(mods) == 0 {
+					return nil, fmt.Errorf("README 模块表里没有数据行")
+				}
+				return mods, nil
+			}
+			m, err := parseRow(t)
+			if err != nil {
+				return nil, err
+			}
+			mods = append(mods, m)
+		}
+	}
+	if len(mods) == 0 {
+		return nil, fmt.Errorf("README 模块表里没有数据行")
+	}
+	return mods, nil
+}
+
+func parseRow(line string) (Module, error) {
+	cells := strings.Split(line, "|")
+	if len(cells) < 6 {
+		return Module{}, fmt.Errorf("模块表行字段不足：%s", line)
+	}
+	name := linkText(strings.TrimSpace(cells[1]))
+	if name == "" {
+		return Module{}, fmt.Errorf("模块名为空：%s", line)
+	}
+	script := linkText(strings.TrimSpace(cells[4]))
+	if strings.HasPrefix(script, "—") {
+		script = ""
+	}
+	return Module{
+		Name:     name,
+		Version:  versionOf(stripMarkdown(strings.TrimSpace(cells[2]))),
+		Category: Category(name),
+		MITM:     mitmOf(stripMarkdown(strings.TrimSpace(cells[3]))),
+		Script:   script,
+		Desc:     firstClause(stripMarkdown(strings.TrimSpace(cells[5]))),
+	}, nil
+}
+
+// DisplayModule 是 Mini App 与兼容 modules-data.js 共用的模块展示形状。
+type DisplayModule struct {
+	ID               string               `json:"id"`
+	Source           string               `json:"source"`
+	FirstSeenAt      string               `json:"firstSeenAt,omitempty"`
+	PublishedAt      string               `json:"publishedAt,omitempty"`
+	ReleaseChannel   string               `json:"releaseChannel"`
+	Status           string               `json:"status"`
+	Experimental     bool                 `json:"experimental,omitempty"`
+	Name             string               `json:"name"`
+	Slug             string               `json:"slug"`
+	Version          string               `json:"version"`
+	Category         string               `json:"category"`
+	MITM             string               `json:"mitm"`
+	Script           *string              `json:"script"`
+	Install          *string              `json:"install"`
+	Desc             string               `json:"desc"`
+	Updated          string               `json:"updated"`
+	Author           string               `json:"author"`
+	Tag              string               `json:"tag"`
+	Icon             string               `json:"icon"`
+	OpenUrl          string               `json:"openUrl"`
+	IconId           string               `json:"iconId"`
+	FeedbackKeywords []string             `json:"feedbackKeywords,omitempty"`
+	FeedbackLabel    string               `json:"feedbackLabel,omitempty"`
+	ExternalVersions []ExternalVersionRef `json:"externalVersions,omitempty"`
+	Abilities        []string             `json:"abilities"`
+	RawURL           string               `json:"rawUrl"`
+}
+
+// lifecycleBySlug records maintainer-verified catalog events. Do not backfill
+// these fields from a build timestamp, module update, or external sync.
+type lifecycleEntry struct {
+	FirstSeenAt    string
+	PublishedAt    string
+	ReleaseChannel string
+	Status         string
+	Experimental   bool
+}
+
+var lifecycleBySlug = map[string]lifecycleEntry{}
+
+func validateLifecycle(m lifecycleEntry) error {
+	for _, date := range []string{m.FirstSeenAt, m.PublishedAt} {
+		if date == "" {
+			continue
+		}
+		t, err := time.Parse(time.DateOnly, date)
+		if err != nil || t.Format(time.DateOnly) != date {
+			return fmt.Errorf("无效的 UTC 日期 %q（需要 YYYY-MM-DD）", date)
+		}
+	}
+	switch m.ReleaseChannel {
+	case "", "stable", "beta":
+	default:
+		return fmt.Errorf("未知的发布通道 %q", m.ReleaseChannel)
+	}
+	switch m.Status {
+	case "", "active", "deprecated", "removed":
+	default:
+		return fmt.Errorf("未知的目录状态 %q", m.Status)
+	}
+	return nil
+}
+
+func displayList(mods []Module) ([]DisplayModule, error) {
+	list := make([]DisplayModule, 0, len(mods))
+	used := make(map[string]bool, len(mods))
+	for _, m := range mods {
+		slug := m.Slug
+		if slug == "" {
+			return nil, fmt.Errorf("模块 %q 缺少 slug，请在 contracts/module-meta.json 登记", m.Name)
+		}
+		if !metadataSlugRe.MatchString(slug) {
+			return nil, fmt.Errorf("模块 %q 的 slug %q 不合法", m.Name, slug)
+		}
+		if used[slug] {
+			return nil, fmt.Errorf("自研模块 slug %q 重复，无法生成稳定 ID", slug)
+		}
+		used[slug] = true
+		meta := lifecycleBySlug[slug]
+		if err := validateLifecycle(meta); err != nil {
+			return nil, fmt.Errorf("模块 %q 生命周期: %w", slug, err)
+		}
+		if meta.ReleaseChannel == "" {
+			meta.ReleaseChannel = "stable"
+		}
+		if meta.Status == "" {
+			meta.Status = "active"
+		}
+		var script *string
+		if m.Script != "" {
+			s := m.Script
+			script = &s
+		}
+		list = append(list, DisplayModule{
+			ID: "kolaflow:" + slug, Source: "kolaflow", FirstSeenAt: meta.FirstSeenAt,
+			PublishedAt: meta.PublishedAt, ReleaseChannel: meta.ReleaseChannel,
+			Status: meta.Status, Experimental: meta.Experimental,
+			Name: m.Name, Slug: slug, Version: m.Version, Category: m.Category,
+			MITM: m.MITM, Script: script, Install: nil, Desc: m.Desc, Updated: m.Updated,
+			Author: m.Author, Tag: m.Tag, Icon: m.Icon, OpenUrl: m.OpenUrl, IconId: m.IconId,
+			FeedbackKeywords: m.FeedbackKeywords, FeedbackLabel: m.FeedbackLabel,
+			ExternalVersions: slices.Clone(m.ExternalVersions),
+			Abilities:        m.Abilities, RawURL: m.RawURL,
+		})
+	}
+	return list, nil
+}
+
+// BuildID 是模块清单 + 链接配置的短哈希（12 位十六进制）。前端用它给 modules-data.js
+// 的 script 地址加版本号，避免修改模块或链接后被 WebView / CDN 旧缓存挡住。
+func BuildID(mods []Module, links Links) (string, error) {
+	list, err := displayList(mods)
+	if err != nil {
+		return "", err
+	}
+	return buildID(list, links)
+}
+
+// RenderJS 把模块清单渲染成 miniapp 直接加载的 modules-data.js。
+// outPath 用于定位同目录的 links.json（进群/频道入口配置）。
+func RenderJS(mods []Module, outPath string) (string, error) {
+	links, err := LoadLinks(filepath.Join(filepath.Dir(outPath), "links.json"))
+	if err != nil {
+		return "", err
+	}
+	artifacts, err := BuildArtifacts(mods, links)
+	if err != nil {
+		return "", err
+	}
+	return string(artifacts.LegacyJS), nil
+}
+
+// Artifacts holds the JSON contract and the legacy JS adapter.
+type Artifacts struct {
+	ModuleCatalog []byte
+	AppMeta       []byte
+	LegacyJS      []byte
+	BuildID       string
+}
+
+type ModuleCatalog struct {
+	SchemaVersion int             `json:"schemaVersion"`
+	Build         string          `json:"build"`
+	Modules       []DisplayModule `json:"modules"`
+}
+
+type AppMeta struct {
+	SchemaVersion int              `json:"schemaVersion"`
+	Version       string           `json:"version"`
+	Changelog     []changelogEntry `json:"changelog"`
+	InstallBase   string           `json:"installBase"`
+	Links         Links            `json:"links"`
+}
+
+// BuildArtifacts renders all Mini App metadata from one in-memory model.
+func BuildArtifacts(mods []Module, links Links) (Artifacts, error) {
+	list, err := displayList(mods)
+	if err != nil {
+		return Artifacts{}, err
+	}
+	id, err := buildID(list, links)
+	if err != nil {
+		return Artifacts{}, err
+	}
+	catalog, err := marshalIndented(ModuleCatalog{
+		SchemaVersion: 1,
+		Build:         id,
+		Modules:       list,
+	})
+	if err != nil {
+		return Artifacts{}, err
+	}
+	app, err := marshalIndented(AppMeta{
+		SchemaVersion: 1,
+		Version:       appVersion,
+		Changelog:     appChangelog,
+		InstallBase:   installBase,
+		Links:         links,
+	})
+	if err != nil {
+		return Artifacts{}, err
+	}
+
+	var sb strings.Builder
+	sb.WriteString("// KolaFlow 模块展示元数据（由 `go run ./cmd/kolaflow build` 自动生成，勿手改）。\n")
+	sb.WriteString("// 数据源：modules/README.md 的「模块总览」表（公开仓库为合成示例数据）。\n")
+	sb.WriteString("window.MODULES = ")
+	// 反馈路由仅由服务端读取，兼容脚本沿用原有字段，避免增加首屏体积。
+	for i := range list {
+		list[i].FeedbackKeywords = nil
+		list[i].FeedbackLabel = ""
+	}
+	moduleJSON, err := json.MarshalIndent(list, "", "  ")
+	if err != nil {
+		return Artifacts{}, err
+	}
+	sb.Write(moduleJSON)
+	sb.WriteString(";\n")
+	sb.WriteString("// 内容哈希：index.html 的 script 地址带上它，换版本即换 URL。\n")
+	sb.WriteString("window.MODULES_BUILD = \"")
+	sb.WriteString(id)
+	sb.WriteString("\";\n\n")
+	sb.WriteString("// 群组、频道与 bot 链接（事实源 miniapp/links.json；空串渲染为 null，前端隐藏对应入口）\n")
+	sb.WriteString("window.LINKS = { group: ")
+	sb.WriteString(jsLink(links.Group))
+	sb.WriteString(", channel: ")
+	sb.WriteString(jsLink(links.Channel))
+	sb.WriteString(", group_id: ")
+	sb.WriteString(jsLink(links.GroupID))
+	sb.WriteString(", channel_id: ")
+	sb.WriteString(jsLink(links.ChannelID))
+	sb.WriteString(", bot: ")
+	sb.WriteString(jsLink(links.Bot))
+	sb.WriteString(" };\n")
+	sb.WriteString("// 一键安装基地址（示例值；部署方替换为自己的端点），为空则按钮禁用\n")
+	sb.WriteString("window.INSTALL_BASE = '")
+	sb.WriteString(installBase)
+	sb.WriteString("';\n")
+	sb.WriteString("// Mini App 版本与变更日志：每次前端改动由维护者递增 appVersion 并追加一条。\n")
+	sb.WriteString("window.APP_VERSION = ")
+	b2, _ := json.Marshal(appVersion)
+	sb.Write(b2)
+	sb.WriteString(";\nwindow.APP_CHANGELOG = ")
+	b3, _ := json.Marshal(appChangelog)
+	sb.Write(b3)
+	sb.WriteString(";\n")
+	return Artifacts{
+		ModuleCatalog: catalog,
+		AppMeta:       app,
+		LegacyJS:      []byte(sb.String()),
+		BuildID:       id,
+	}, nil
+}
+
+func buildID(list []DisplayModule, links Links) (string, error) {
+	payload, err := json.Marshal(struct {
+		Modules []DisplayModule `json:"modules"`
+		Links   Links           `json:"links"`
+		AppVer  string          `json:"appVer"`
+	}{list, links, appVersion})
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(payload)
+	return hex.EncodeToString(sum[:])[:12], nil
+}
+
+func marshalIndented(v any) ([]byte, error) {
+	b, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	return append(b, '\n'), nil
+}
+
+// installBase 是示例安装基地址，使用保留域名 .invalid，不指向任何生产服务。
+const installBase = "https://miniapp.example.invalid"
+
+// ---- 本地脚本内容哈希 ----
+//
+// 现代构建链里，除 modules-data.js 跟随数据 BuildID 外，其余本地脚本都必须按自身
+// 文件内容哈希刷新 ?v=：只改 app.js / explore.js 时 BuildID 不变，若仍复用旧 URL，
+// 浏览器与 CDN 的 immutable 缓存会长期命中旧脚本。文件名固定白名单，避免路径穿越。
+
+const dataScriptName = "modules-data.js"
+
+var contentScriptAssets = []string{
+	"catalog-core.js",
+	"shelf.js",
+	"explore.js",
+	"console-live.js",
+	"app.js",
+}
+
+var localScriptTagRes = func() map[string]*regexp.Regexp {
+	names := append([]string{dataScriptName}, contentScriptAssets...)
+	res := make(map[string]*regexp.Regexp, len(names))
+	for _, name := range names {
+		res[name] = regexp.MustCompile(`(?m)^([ \t]*)<script src="` + regexp.QuoteMeta(name) + `(?:\?v=[0-9A-Za-z._-]+)?"([^>]*)></script>$`)
+	}
+	return res
+}()
+
+// localScriptPath 只允许白名单内的本地脚本名，拒绝路径分隔符与其他文件名。
+func localScriptPath(miniappDir, name string) (string, error) {
+	if _, ok := localScriptTagRes[name]; !ok || filepath.Base(name) != name || strings.ContainsAny(name, `/\`) {
+		return "", fmt.Errorf("不支持的本地脚本文件名 %q", name)
+	}
+	return filepath.Join(miniappDir, name), nil
+}
+
+func replaceLocalScript(html, name, version string) (string, error) {
+	re, ok := localScriptTagRes[name]
+	if !ok {
+		return "", fmt.Errorf("不支持的本地脚本文件名 %q", name)
+	}
+	locs := re.FindAllStringSubmatchIndex(html, 2)
+	switch len(locs) {
+	case 0:
+		return "", fmt.Errorf("miniapp/index.html 里找不到加载 %s 的 script 标签", name)
+	case 1:
+	default:
+		return "", fmt.Errorf("miniapp/index.html 里 %s 的 script 标签重复", name)
+	}
+	loc := locs[0]
+	indent := html[loc[2]:loc[3]]
+	attrs := html[loc[4]:loc[5]]
+	tag := indent + `<script src="` + name + `?v=` + version + `"` + attrs + `></script>`
+	return html[:loc[0]] + tag + html[loc[1]:], nil
+}
+
+// RenderScriptVersions 按现代构建链刷新 index.html 的本地脚本版本：
+// modules-data.js 使用数据 BuildID，其余脚本使用各自内容 SHA256 前 12 位。
+// 每个脚本标签必须恰好出现一次；缺失或重复都报错，且不写入磁盘。
+func RenderScriptVersions(html, miniappDir, buildID string) (string, error) {
+	out, err := replaceLocalScript(html, dataScriptName, buildID)
+	if err != nil {
+		return "", err
+	}
+	for _, name := range contentScriptAssets {
+		path, err := localScriptPath(miniappDir, name)
+		if err != nil {
+			return "", err
+		}
+		hash, err := assetHash(path)
+		if err != nil {
+			return "", err
+		}
+		out, err = replaceLocalScript(out, name, hash)
+		if err != nil {
+			return "", err
+		}
+	}
+	return out, nil
+}
+
+// ---- CSS 资产版本 ----
+
+var cssLinkRes = map[string]*regexp.Regexp{
+	"tokens.css":      regexp.MustCompile(`href="/tokens\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
+	"tabler-luma.css": regexp.MustCompile(`href="/tabler-luma\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
+	"app.css":         regexp.MustCompile(`href="/app\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
+	"tide.css":        regexp.MustCompile(`href="/tide\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
+	"detail.css":      regexp.MustCompile(`href="/detail\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
+	"shelf.css":       regexp.MustCompile(`href="/shelf\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
+}
+var vendorLinkRe = regexp.MustCompile(`href="/vendor/tabler\.css(?:\?v=[0-9A-Za-z._-]+)?"`)
+
+// Tabler 全量 CSS 683 KB，按顶层规则边界切成两片，
+// 仍然按原顺序在同一个 @layer 里加载，级联结果与单文件一致。
+var vendorPartRes = map[string]*regexp.Regexp{
+	"tabler.part1.css": regexp.MustCompile(`(?:\./tabler\.part1\.css)(?:\?v=[0-9A-Za-z._-]+)?`),
+	"tabler.part2.css": regexp.MustCompile(`(?:\./tabler\.part2\.css)(?:\?v=[0-9A-Za-z._-]+)?`),
+}
+
+func assetHash(path string) (string, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])[:12], nil
+}
+
+// assetSnapshot 计算 CSS / vendor 的期望内容与哈希。返回值里的 wrapper 是
+// 期望写回的 vendor/tabler.css（从内嵌模板替换 @import 的 ?v=），不读取磁盘上的
+// 旧 wrapper，避免手改非版本内容被 build 吸收；不落盘。
+func assetSnapshot(miniappDir string) (wrapper []byte, wrapperHash string, css map[string]string, err error) {
+	vendorDir := filepath.Join(miniappDir, "vendor")
+	wrapper = append([]byte(nil), tablerWrapperTemplate...)
+	for part, re := range vendorPartRes {
+		partHash, err := assetHash(filepath.Join(vendorDir, part))
+		if err != nil {
+			return nil, "", nil, err
+		}
+		if !re.Match(wrapper) {
+			return nil, "", nil, fmt.Errorf("miniapp/vendor/tabler.css 里找不到 %s 的 @import", part)
+		}
+		wrapper = re.ReplaceAll(wrapper, []byte("./"+part+"?v="+partHash))
+	}
+	sum := sha256.Sum256(wrapper)
+	wrapperHash = hex.EncodeToString(sum[:])[:12]
+	css = make(map[string]string, len(cssLinkRes))
+	for name := range cssLinkRes {
+		h, err := assetHash(filepath.Join(miniappDir, name))
+		if err != nil {
+			return nil, "", nil, err
+		}
+		css[name] = h
+	}
+	return wrapper, wrapperHash, css, nil
+}
+
+func replaceUniqueAssetLink(html string, re *regexp.Regexp, replacement, label string) (string, error) {
+	locs := re.FindAllStringIndex(html, 2)
+	switch len(locs) {
+	case 0:
+		return "", fmt.Errorf("miniapp/index.html 里找不到 %s 的 link 标签", label)
+	case 1:
+		return html[:locs[0][0]] + replacement + html[locs[0][1]:], nil
+	default:
+		return "", fmt.Errorf("miniapp/index.html 里 %s 的 link 标签重复", label)
+	}
+}
+
+func replaceAssetLinks(html string, wrapperHash string, css map[string]string) (string, error) {
+	out, err := replaceUniqueAssetLink(html, vendorLinkRe, `href="/vendor/tabler.css?v=`+wrapperHash+`"`, "/vendor/tabler.css")
+	if err != nil {
+		return "", err
+	}
+	for name, re := range cssLinkRes {
+		out, err = replaceUniqueAssetLink(out, re, `href="/`+name+`?v=`+css[name]+`"`, "/"+name)
+		if err != nil {
+			return "", err
+		}
+	}
+	return out, nil
+}
+
+// RenderAssetVersions computes the canonical HTML without writing the vendor wrapper.
+func RenderAssetVersions(html, miniappDir string) (string, error) {
+	_, wrapperHash, css, err := assetSnapshot(miniappDir)
+	if err != nil {
+		return "", err
+	}
+	return replaceAssetLinks(html, wrapperHash, css)
+}
+
+// RenderTablerWrapper returns the canonical vendor/tabler.css wrapper.
+func RenderTablerWrapper(miniappDir string) ([]byte, error) {
+	wrapper, _, _, err := assetSnapshot(miniappDir)
+	return wrapper, err
+}
+
+// linkText 提取 [text](url) 的 text；不含链接则原样返回。
+func linkText(cell string) string {
+	if i := strings.Index(cell, "]("); i > 0 && strings.HasPrefix(cell, "[") {
+		return cell[1:i]
+	}
+	return cell
+}
+
+// stripMarkdown 去掉表格单元格里的反引号与加粗标记，得到纯文本。
+func stripMarkdown(s string) string {
+	s = strings.ReplaceAll(s, "`", "")
+	s = strings.ReplaceAll(s, "**", "")
+	return strings.TrimSpace(s)
+}
+
+// versionOf 取版本号本身，丢掉括号注释（如「定稿（外部模块，无版本号）」→「定稿」）。
+func versionOf(s string) string {
+	for _, sep := range []string{"（", "("} {
+		if before, _, ok := strings.Cut(s, sep); ok {
+			return strings.TrimSpace(before)
+		}
+	}
+	return s
+}
+
+// mitmOf 取单元格里的 MITM 结论（需要 / 不需要 / 不涉及 / 可选 / 部分），丢掉括号注释。
+func mitmOf(s string) string {
+	for _, m := range []string{"不需要", "需要", "不涉及", "可选", "部分"} {
+		if strings.HasPrefix(s, m) {
+			return m
+		}
+	}
+	return s
+}
+
+// firstClause 取说明中的第一个分句（按分号 / 句号截断），保持总览简洁。
+func firstClause(s string) string {
+	for _, sep := range []string{"；", "。"} {
+		if before, _, ok := strings.Cut(s, sep); ok {
+			return strings.TrimSpace(before)
+		}
+	}
+	return s
+}

@@ -1,0 +1,203 @@
+{
+  "schemaVersion": 1,
+  "build": "f7aba628ceb2",
+  "artifacts": [
+    {
+      "path": "miniapp/app-meta.json",
+      "sha256": "0acff3ac2c94662167d01a71a098c0dcaaeb2891af56a5839aafaf0445b40e29",
+      "bytes": 575
+    },
+    {
+      "path": "miniapp/index.html",
+      "sha256": "4665a63d313432e745009e1ece3b44f0e7ac181d6bb26333b182ae3ff7a87222",
+      "bytes": 23380
+    },
+    {
+      "path": "miniapp/module-catalog.json",
+      "sha256": "e2fcd7bfdc69c37d8d732f71910c72cadd8d2e02ed3a0b2ac949ca88403779a3",
+      "bytes": 3939
+    },
+    {
+      "path": "miniapp/modules-data.js",
+      "sha256": "fda9366698db35a28a504b8711c784546d19b30309f205ea2e053dc232a4eb7c",
+      "bytes": 4652
+    },
+    {
+      "path": "miniapp/surge-log.json",
+      "sha256": "88529f8f3241d70f4fdfc7c512de585d7b1b463735057ff406a87df37f9ca82b",
+      "bytes": 1533
+    },
+    {
+      "path": "miniapp/vendor/tabler.css",
+      "sha256": "c32f647f81075a5a2a1622208ac377aff87e75b4ad39cee99ebba5971117a939",
+      "bytes": 486
+    }
+  ],
+  "inputs": [
+    {
+      "path": "contracts/miniapp.schema.json",
+      "sha256": "0c9afba74f91e65f65ecc23ad9d7ba4960c8eab5945f23660f38b130c8e8b169",
+      "bytes": 1330
+    },
+    {
+      "path": "contracts/module-catalog.schema.json",
+      "sha256": "df8dfd7851678d7dd3e9509225c3dd075cced9af90faf62309c09e7d788c29ca",
+      "bytes": 3934
+    },
+    {
+      "path": "contracts/module-meta.json",
+      "sha256": "c3982ca90cfda1b949c8c4af36dbcbe431ac5be4b4e5ad55692a16e850a48a31",
+      "bytes": 1016
+    },
+    {
+      "path": "contracts/module-meta.schema.json",
+      "sha256": "d1328de2de9661404fd2418f715be8a310ace4e608833b6eab3f2fe79fad7f8c",
+      "bytes": 1363
+    },
+    {
+      "path": "contracts/release-manifest.schema.json",
+      "sha256": "14b3930c4dd5368557b609ecb89d5629a94965bc6b99e53c9cb7c5b0f52fb969",
+      "bytes": 952
+    },
+    {
+      "path": "contracts/surge-log.schema.json",
+      "sha256": "55b0466a845a45599b86ddd500f9b11cb9dbf49b6074602afc197b841478f26d",
+      "bytes": 2919
+    },
+    {
+      "path": "internal/artifact/artifact.go",
+      "sha256": "1d4f12d8aa141fd0ed1a3a9da4f5d270391598a9a91a25dc83750b13e2b4cbb6",
+      "bytes": 12451
+    },
+    {
+      "path": "internal/artifact/index.template.html",
+      "sha256": "891d9bc1ddf3f432dc7fc5e2a54cef91a6e5db65add8353dc44a387a9452bc6c",
+      "bytes": 23185
+    },
+    {
+      "path": "internal/artifact/schema.go",
+      "sha256": "ee28ba92c7d4f40458651c96f09edc897e093e0e6929b21d17ec70bf4b8822ea",
+      "bytes": 11579
+    },
+    {
+      "path": "internal/modulecatalog/modulecatalog.go",
+      "sha256": "011b757b430cd9cbf28a499bd98181f38e501f40ad177bdd33190487e659292d",
+      "bytes": 30277
+    },
+    {
+      "path": "internal/modulecatalog/tabler.template.css",
+      "sha256": "c32f647f81075a5a2a1622208ac377aff87e75b4ad39cee99ebba5971117a939",
+      "bytes": 486
+    },
+    {
+      "path": "internal/surgelog/surgelog.go",
+      "sha256": "e41a9aa2659a8a3f6db77493ab382168108905ba383d26983bad1f30757ec476",
+      "bytes": 4514
+    },
+    {
+      "path": "miniapp/app.css",
+      "sha256": "0e8e51287b548fd8295fc7cc81320f1c1ccebb847c3de1fa05bb8aa09c8d2db8",
+      "bytes": 99224
+    },
+    {
+      "path": "miniapp/app.js",
+      "sha256": "8da514bb5a891af54c1b522d2e5f458d83a3d68ea9f5fa2b1aba7385d058056e",
+      "bytes": 282471
+    },
+    {
+      "path": "miniapp/catalog-core.js",
+      "sha256": "7cb2b3d9a64b352429bb4101614e4172f7690c126684dfac226d23b42c4f7d52",
+      "bytes": 31498
+    },
+    {
+      "path": "miniapp/console-live.js",
+      "sha256": "408a8e3c67d837ee70526c574a47a81e819ccaf05f6b59385ae770f350238c20",
+      "bytes": 10723
+    },
+    {
+      "path": "miniapp/detail.css",
+      "sha256": "54b266c4ca8b3bf6f2a7c1c4dca3b42bb08c7c868c7bfd9691ca9fd4b6716094",
+      "bytes": 34073
+    },
+    {
+      "path": "miniapp/explore.js",
+      "sha256": "4f130df0970e411cdc9a89932c6d869a8f500e3bef882577203c476964736d39",
+      "bytes": 63954
+    },
+    {
+      "path": "miniapp/links.json",
+      "sha256": "8f4bf441687027363e1fd9db19773c530438647ffc973ce913dc84ca5179781c",
+      "bytes": 124
+    },
+    {
+      "path": "miniapp/shelf.css",
+      "sha256": "c5508c37ea56dd44ec88c70f5ad76514c3cf7eda87ad4a1fb92b1d754b783c66",
+      "bytes": 10186
+    },
+    {
+      "path": "miniapp/shelf.js",
+      "sha256": "74a9ebbcb8cf37d11486ea7b36500d0fc048b43c62636cb594b0a4f95807a749",
+      "bytes": 15157
+    },
+    {
+      "path": "miniapp/surge-log.json",
+      "sha256": "88529f8f3241d70f4fdfc7c512de585d7b1b463735057ff406a87df37f9ca82b",
+      "bytes": 1533
+    },
+    {
+      "path": "miniapp/tabler-luma.css",
+      "sha256": "a5dfec56111b4e9464939f0a4b888cc96712f555ed40f675fc40f7a13bf4cee9",
+      "bytes": 5466
+    },
+    {
+      "path": "miniapp/tide.css",
+      "sha256": "ef25437bcb270064791e7e69b501dfc7215c600f58258c2c08bb21ccf450ad81",
+      "bytes": 25276
+    },
+    {
+      "path": "miniapp/tokens.css",
+      "sha256": "fda9a5ac102882169cb54e472d11c4e89074c5633560ef20aa24da4702f2e3e5",
+      "bytes": 8251
+    },
+    {
+      "path": "miniapp/vendor/LICENSE.tabler",
+      "sha256": "4f88a82d13be3c5c63a12c5631eae914aa4381b6dc17641bf1ab85f3f8f6c8a5",
+      "bytes": 1090
+    },
+    {
+      "path": "miniapp/vendor/tabler.part1.css",
+      "sha256": "ca1df156a172f0cd1608baec46c5b3dfdf6462d377b5db82ff27f4020f26f832",
+      "bytes": 368527
+    },
+    {
+      "path": "miniapp/vendor/tabler.part2.css",
+      "sha256": "00b94d2a3682cbc57ca14fcc1ce6abe76eb888a0bc027a9c3f4e40bd5928a02c",
+      "bytes": 315203
+    },
+    {
+      "path": "modules/README.md",
+      "sha256": "e2e46d5f0224fa5f38d3df4facd0d5726b0e26e6b00250a20668cf17321f4a7b",
+      "bytes": 1262
+    },
+    {
+      "path": "modules/示例代理.sgmodule",
+      "sha256": "0caf36c07feb66cd7cb45b8c90b64580458fb9de6cf3ebbb69f42edceb69ee4b",
+      "bytes": 247
+    },
+    {
+      "path": "modules/示例去广告.sgmodule",
+      "sha256": "31992484ffcc1ca18169ce61f16079fb3265a8fc7a1f5fe11650958f095bf34f",
+      "bytes": 373
+    },
+    {
+      "path": "modules/示例拦截器.sgmodule",
+      "sha256": "c6c5dc3d28c220ebc3218755b626a3d46be6d1dd24a04dc7d6ae0455f6552319",
+      "bytes": 595
+    },
+    {
+      "path": "modules/示例流量面板.sgmodule",
+      "sha256": "3e9f0ae5aa5cb6a9662810b33520dadc10595b77bae6d14c37531ba36661882c",
+      "bytes": 438
+    }
+  ]
+}

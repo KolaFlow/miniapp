@@ -1,0 +1,299 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, '..');
+
+function loadCore() {
+  const source = fs.readFileSync(path.join(root, 'miniapp', 'catalog-core.js'), 'utf8');
+  const context = { window: {} };
+  vm.runInNewContext(source, context, { filename: 'catalog-core.js' });
+  return context.window.KolaCatalog;
+}
+
+function loadSnapshots() {
+  const catalog = JSON.parse(fs.readFileSync(path.join(root, 'miniapp', 'module-catalog.json'), 'utf8'));
+  const own = Array.isArray(catalog) ? catalog : catalog.modules;
+  const external = JSON.parse(fs.readFileSync(path.join(root, 'miniapp', 'external-modules.json'), 'utf8'));
+  const rows = Array.isArray(external)
+    ? external
+    : external.rows.map((row) => Object.fromEntries(external.fields.map((field, i) => [field, row[i] ?? ''])));
+  return { own, rows };
+}
+
+const catalog = loadCore();
+const { own, rows } = loadSnapshots();
+const normalized = catalog.normalizeExternalModules(rows);
+const idx = catalog.createIndex(own, normalized);
+
+test('API 冻结且只暴露四个纯逻辑接口', () => {
+  assert.equal(Object.isFrozen(catalog), true);
+  assert.deepEqual(Object.keys(catalog).sort(), ['createIndex', 'facts', 'inspectConfig', 'normalizeExternalModules']);
+});
+
+test('合成快照规范化：白名单字段、可信 id 与 rawUrl 一致', () => {
+  assert.equal(own.length, 4);
+  assert.equal(rows.length, 6);
+  assert.equal(normalized.length, rows.length);
+  assert.ok(idx.externalById.size > 0);
+  for (const item of normalized) {
+    assert.equal(item.source, 'zhiaon');
+    assert.equal(Array.isArray(item.tags), true);
+    if (item.id) {
+      assert.match(item.id, /^zhiaon:[A-Za-z0-9._~-]+$/);
+      const expected = 'zhiaon:' + item.rawUrl.slice('https://son.zhiaon.top/m/'.length, -'.sgmodule'.length);
+      assert.equal(item.id, expected);
+    } else {
+      assert.equal(item.rawUrl, undefined);
+    }
+  }
+});
+
+test('规范化拒绝注入字段、错配与恶意 rawUrl', () => {
+  const malicious = JSON.parse(
+    '{"name":"<img src=x onerror=alert(1)>","rawUrl":"https://son.zhiaon.top/m/evil.sgmodule",' +
+    '"html":"<script>alert(1)</script>","source":"kolaflow","selfDeveloped":true,"owner":"kolaflow",' +
+    '"__proto__":{"polluted":true}}'
+  );
+  const [out] = catalog.normalizeExternalModules([malicious]);
+  assert.equal(out.source, 'zhiaon');
+  assert.equal(out.name, '<img src=x onerror=alert(1)>');
+  assert.equal(out.name.includes('&lt;'), false);
+  assert.equal('html' in out, false);
+  assert.equal('selfDeveloped' in out, false);
+  assert.equal('owner' in out, false);
+  assert.equal(Object.prototype.hasOwnProperty.call(out, '__proto__'), false);
+  assert.equal({}.polluted, undefined);
+  assert.equal(out.id, 'zhiaon:evil');
+
+  const [conflict] = catalog.normalizeExternalModules([
+    { name: '冲突', rawUrl: 'https://son.zhiaon.top/m/conflict.sgmodule', id: 'zhiaon:other' }
+  ]);
+  assert.equal(conflict.id, undefined);
+  assert.equal(conflict.rawUrl, undefined);
+
+  const duplicates = catalog.normalizeExternalModules([
+    { name: '重复一', rawUrl: 'https://son.zhiaon.top/m/dup.sgmodule' },
+    { name: '重复二', rawUrl: 'https://son.zhiaon.top/m/dup.sgmodule' }
+  ]);
+  for (const item of duplicates) {
+    assert.equal(item.id, undefined);
+    assert.equal(item.rawUrl, undefined);
+  }
+
+  const badUrls = [
+    'http://son.zhiaon.top/m/x.sgmodule',
+    'https://evil.son.zhiaon.top/m/x.sgmodule',
+    'https://son.zhiaon.top.evil.com/m/x.sgmodule',
+    'https://user@son.zhiaon.top/m/x.sgmodule',
+    'https://user:pass@son.zhiaon.top/m/x.sgmodule',
+    'https://son.zhiaon.top/m/x.sgmodule?x=1',
+    'https://son.zhiaon.top/m/x.sgmodule#x',
+    'https://son.zhiaon.top:443/m/x.sgmodule',
+    'https://son.zhiaon.top/m/../x.sgmodule',
+    'https://son.zhiaon.top/m/%78.sgmodule',
+    'https://son.zhiaon.top/m/x.sgmodule/',
+    'https://son.zhiaon.top/m/x.sgmodule.txt',
+    'https://SON.zhiaon.top/m/x.sgmodule',
+    'https://son.zhiaon.top/m/子.sgmodule'
+  ];
+  const weak = catalog.normalizeExternalModules(
+    badUrls.map((rawUrl, i) => ({ name: 'bad' + i, rawUrl, id: 'zhiaon:x' }))
+  );
+  for (const item of weak) {
+    assert.equal(item.id, undefined);
+    assert.equal(item.rawUrl, undefined);
+  }
+
+  const [compat] = catalog.normalizeExternalModules([{
+    name: '兼容',
+    rawUrl: 'https://son.zhiaon.top/m/ok.sgmodule',
+    id: 'zhiaon:ok',
+    status: 'deprecated',
+    releaseChannel: 'beta',
+    experimental: true,
+    firstSeenAt: '2026-02-30',
+    publishedAt: '2026-02-28',
+    category: { name: '类别' },
+    tags: ['标签', { bad: true }, '标签']
+  }]);
+  assert.equal(compat.id, 'zhiaon:ok');
+  assert.equal(compat.status, 'deprecated');
+  assert.equal(compat.releaseChannel, 'beta');
+  assert.equal(compat.experimental, true);
+  assert.equal(compat.firstSeenAt, undefined);
+  assert.equal(compat.publishedAt, '2026-02-28');
+  assert.equal(compat.category, '类别');
+  assert.deepEqual([...compat.tags], ['标签']);
+
+  const [defaults] = catalog.normalizeExternalModules([{
+    name: '默认',
+    rawUrl: 'https://son.zhiaon.top/m/defaults.sgmodule',
+    status: 'bogus',
+    releaseChannel: 'nightly',
+    experimental: 'yes'
+  }]);
+  assert.equal(defaults.status, 'active');
+  assert.equal(defaults.releaseChannel, 'stable');
+  assert.equal('experimental' in defaults, false);
+});
+
+test('空查询返回原始目录顺序的全量结果，结构与来源引用正确', () => {
+  const result = idx.search('');
+  assert.equal(result.own.length, own.length);
+  assert.equal(result.external.length, normalized.length);
+  assert.deepEqual(result.own, own);
+  assert.deepEqual(result.external, normalized);
+  assert.ok(result.apps.length > 0);
+  assert.ok(result.authors.length > 0);
+  const ownSet = new Set(own);
+  const normalizedSet = new Set(normalized);
+  for (const app of result.apps) {
+    assert.equal(typeof app.id, 'string');
+    assert.ok(app.id.length > 0);
+    const ownCount = app.modules.length - app.same.length - app.related.length;
+    assert.ok(ownCount > 0);
+    for (const module of app.modules.slice(0, ownCount)) assert.ok(ownSet.has(module));
+    for (const item of [...app.same, ...app.related]) assert.ok(normalizedSet.has(item));
+  }
+  for (const author of result.authors) {
+    assert.ok(author.modules.length > 0);
+    for (const item of author.modules) {
+      assert.equal((item.author || '未知作者'), author.name);
+    }
+  }
+});
+
+test('搜索：自研与外部目录均可命中，返回结构与来源引用一致', () => {
+  const ownHit = idx.search('示例');
+  assert.ok(ownHit.own.length > 0);
+  assert.ok(ownHit.own.every((item) => JSON.stringify(item).includes('示例')));
+
+  const extHit = idx.search('社区');
+  assert.ok(extHit.external.length > 0);
+  assert.ok(extHit.external.every((item) => String(item.name).includes('社区')));
+
+  const panel = idx.search('面板');
+  assert.ok(panel.own.some((item) => item.slug === 'demo-traffic-panel'));
+
+  const param = idx.search('可配参数');
+  assert.ok(param.own.some((item) => item.slug === 'demo-adblock'));
+  assert.ok(param.own.every((item) => /可配参数|参数/.test(
+    [item.name, item.desc, ...(item.abilities || [])].join(' ')
+  )));
+
+  const sample = normalized.find((item) => item.author && item.id);
+  assert.ok(sample);
+  const authorResult = idx.search(sample.author);
+  assert.ok(authorResult.authors.some((group) => group.name === sample.author));
+});
+
+test('owners 只返回可信关联并按 same 优先排序', () => {
+  const adblock = own.find((item) => item.slug === 'demo-adblock');
+  const owners = idx.owners('zhiaon:demo-adblock-alt');
+  assert.ok(owners.length > 0);
+  assert.ok(owners.every((entry) => entry.relation === 'same'));
+  assert.ok(owners.some((entry) => entry.module === adblock && entry.relation === 'same'));
+  assert.equal(idx.owners('https://evil.invalid/id').length, 0);
+  assert.equal(idx.owners('').length, 0);
+});
+
+test('facts 区分 MITM、脚本与参数能力，缺失数据保守待核对', () => {
+  const bySlug = Object.fromEntries(own.map((item) => [item.slug, item]));
+  assert.equal(catalog.facts(bySlug['demo-adblock']).mitm, 'MITM 不需要');
+  assert.equal(catalog.facts(bySlug['demo-interceptor']).mitm, 'MITM 需要');
+  assert.equal(catalog.facts(bySlug['demo-proxy']).mitm, 'MITM 不涉及');
+  assert.equal(catalog.facts(bySlug['demo-interceptor']).script, '含脚本');
+  assert.equal(catalog.facts(bySlug['demo-adblock']).script, '不含脚本');
+  assert.equal(catalog.facts(bySlug['demo-adblock']).params, '可配参数');
+
+  const missing = catalog.facts({});
+  assert.match(missing.mitm, /待核对/);
+  assert.match(missing.script, /待核对/);
+  assert.match(missing.params, /待核对/);
+
+  const externalWeak = catalog.facts(normalized[0]);
+  assert.match(externalWeak.mitm, /待核对/);
+  assert.match(externalWeak.script, /待核对/);
+  assert.match(externalWeak.params, /待核对/);
+});
+
+test('inspectConfig 只核对声明，忽略注释并拒绝 HTML/JSON/异常文本', () => {
+  const valid = catalog.inspectConfig([
+    '#!name = 示例',
+    '[Rule]',
+    'DOMAIN,ads.demo.invalid,REJECT',
+    '[MITM]',
+    'hostname = api.demo.invalid',
+    '[Script]',
+    'demo = type=http-response, pattern=^https://api\\.demo\\.invalid/v1/ads'
+  ].join('\n'));
+  assert.equal(valid.valid, true);
+  assert.equal(valid.mitm, '含 MITM 声明');
+  assert.equal(valid.script, '含脚本');
+  assert.equal(valid.note, '只核对声明，不执行脚本，未验证安全性。');
+
+  for (const bad of ['<html><body>x</body></html>', '{"a":1}', 'not a config', '']) {
+    assert.equal(catalog.inspectConfig(bad).valid, false, JSON.stringify(bad));
+  }
+
+  const commentedScript = catalog.inspectConfig([
+    '#!name = 示例',
+    '# [Script]',
+    '; [Script]',
+    '// [Script]',
+    '[MITM]',
+    'hostname = example.invalid',
+    '[Script]',
+    '# demo = type=response, pattern=example',
+    '; demo2 = type=request',
+    '// demo3 = type=request'
+  ].join('\n'));
+  assert.equal(commentedScript.valid, true);
+  assert.equal(commentedScript.mitm, '含 MITM 声明');
+  assert.equal(commentedScript.script, '未声明脚本');
+
+  const inlineComment = catalog.inspectConfig([
+    '[Script] # 注释不是脚本规则',
+    '# demo = type=response'
+  ].join('\n'));
+  assert.equal(inlineComment.valid, true);
+  assert.equal(inlineComment.script, '未声明脚本');
+
+  const long = catalog.inspectConfig('[MITM]\nhostname = example.invalid\n' + '#'.repeat(100001));
+  assert.equal(long.valid, false);
+  assert.equal(long.mitm, '未知');
+  assert.equal(long.note, '只核对声明，不执行脚本，未验证安全性。');
+});
+
+test('文本清洗去除控制与双向字符，不预转义尖括号', () => {
+  const [out] = catalog.normalizeExternalModules([{
+    name: '\u202E<b>标题</b>\u2066\u200F\u0007',
+    rawUrl: 'https://son.zhiaon.top/m/clean.sgmodule',
+    description: '纯文本 <script>alert(1)</script> 说明'
+  }]);
+  assert.equal(out.name, '<b>标题</b>');
+  assert.equal(out.description, '纯文本 <script>alert(1)</script> 说明');
+  assert.equal(out.name.includes('&lt;'), false);
+  assert.equal(out.description.includes('&lt;'), false);
+});
+
+test('模块查询排序按精确、前缀、含词、其他字段，再按名称', () => {
+  const ext = [
+    { name: 'Gamma', description: 'alpha 说明', author: '甲', id: 'zhiaon:g' },
+    { name: 'Beta Alpha', description: '', author: '甲', id: 'zhiaon:ba' },
+    { name: 'Alpha B', description: '', author: '甲', id: 'zhiaon:ab' },
+    { name: 'Alpha A', description: '', author: '甲', id: 'zhiaon:aa' },
+    { name: 'Alpha', description: '', author: '甲', id: 'zhiaon:a' }
+  ];
+  const mini = catalog.createIndex([], ext);
+  assert.deepEqual(mini.search('').external.map((item) => item.name), ext.map((item) => item.name));
+  assert.deepEqual(
+    mini.search('alpha').external.map((item) => item.name),
+    ['Alpha', 'Alpha A', 'Alpha B', 'Beta Alpha', 'Gamma']
+  );
+});

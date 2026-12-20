@@ -1,0 +1,142 @@
+// KolaFlow 模块展示元数据（由 `go run ./cmd/kolaflow build` 自动生成，勿手改）。
+// 数据源：modules/README.md 的「模块总览」表（公开仓库为合成示例数据）。
+window.MODULES = [
+  {
+    "id": "kolaflow:demo-adblock",
+    "source": "kolaflow",
+    "releaseChannel": "stable",
+    "status": "active",
+    "name": "示例去广告",
+    "slug": "demo-adblock",
+    "version": "v1.2.0",
+    "category": "去广告",
+    "mitm": "不需要",
+    "script": null,
+    "install": null,
+    "desc": "合成示例：拦截两个示例广告域名",
+    "updated": "2026-12-01",
+    "author": "KolaFlow",
+    "tag": "去广告,示例",
+    "icon": "",
+    "openUrl": "",
+    "iconId": "i-box",
+    "externalVersions": [
+      {
+        "id": "zhiaon:demo-adblock-alt",
+        "relation": "same"
+      },
+      {
+        "id": "zhiaon:demo-adblock-plus",
+        "relation": "same"
+      }
+    ],
+    "abilities": [
+      "Rule",
+      "可配参数"
+    ],
+    "rawUrl": "https://raw.githubusercontent.com/KolaFlow/KolaFlow_MiniApp/main/modules/%E7%A4%BA%E4%BE%8B%E5%8E%BB%E5%B9%BF%E5%91%8A.sgmodule"
+  },
+  {
+    "id": "kolaflow:demo-interceptor",
+    "source": "kolaflow",
+    "releaseChannel": "stable",
+    "status": "active",
+    "name": "示例拦截器",
+    "slug": "demo-interceptor",
+    "version": "v1.0.0",
+    "category": "其它",
+    "mitm": "需要",
+    "script": "示例拦截器.js",
+    "install": null,
+    "desc": "合成示例：演示 MITM、脚本与 URL 重写声明",
+    "updated": "2026-12-02",
+    "author": "KolaFlow",
+    "tag": "拦截,示例",
+    "icon": "",
+    "openUrl": "",
+    "iconId": "i-adalliance",
+    "externalVersions": [
+      {
+        "id": "zhiaon:demo-interceptor-alt",
+        "relation": "same"
+      }
+    ],
+    "abilities": [
+      "Script",
+      "MITM",
+      "Rule"
+    ],
+    "rawUrl": "https://raw.githubusercontent.com/KolaFlow/KolaFlow_MiniApp/main/modules/%E7%A4%BA%E4%BE%8B%E6%8B%A6%E6%88%AA%E5%99%A8.sgmodule"
+  },
+  {
+    "id": "kolaflow:demo-traffic-panel",
+    "source": "kolaflow",
+    "releaseChannel": "stable",
+    "status": "active",
+    "name": "示例流量面板",
+    "slug": "demo-traffic-panel",
+    "version": "v0.9.0",
+    "category": "面板",
+    "mitm": "不涉及",
+    "script": "示例流量面板.js",
+    "install": null,
+    "desc": "合成示例：展示 Panel 与 Script 能力推导",
+    "updated": "2026-12-03",
+    "author": "KolaFlow",
+    "tag": "面板,流量",
+    "icon": "",
+    "openUrl": "",
+    "iconId": "i-traffic",
+    "externalVersions": [
+      {
+        "id": "zhiaon:demo-traffic-panel-alt",
+        "relation": "related"
+      }
+    ],
+    "abilities": [
+      "Script",
+      "Panel"
+    ],
+    "rawUrl": "https://raw.githubusercontent.com/KolaFlow/KolaFlow_MiniApp/main/modules/%E7%A4%BA%E4%BE%8B%E6%B5%81%E9%87%8F%E9%9D%A2%E6%9D%BF.sgmodule"
+  },
+  {
+    "id": "kolaflow:demo-proxy",
+    "source": "kolaflow",
+    "releaseChannel": "stable",
+    "status": "active",
+    "name": "示例代理",
+    "slug": "demo-proxy",
+    "version": "v1.0.0",
+    "category": "代理",
+    "mitm": "不涉及",
+    "script": null,
+    "install": null,
+    "desc": "合成示例：代理规则段样例，分类由元数据标注为「代理」",
+    "updated": "2026-12-04",
+    "author": "KolaFlow",
+    "tag": "代理,示例",
+    "icon": "",
+    "openUrl": "",
+    "iconId": "i-server",
+    "externalVersions": [
+      {
+        "id": "zhiaon:demo-desktop",
+        "relation": "related"
+      }
+    ],
+    "abilities": [
+      "Rule"
+    ],
+    "rawUrl": "https://raw.githubusercontent.com/KolaFlow/KolaFlow_MiniApp/main/modules/%E7%A4%BA%E4%BE%8B%E4%BB%A3%E7%90%86.sgmodule"
+  }
+];
+// 内容哈希：index.html 的 script 地址带上它，换版本即换 URL。
+window.MODULES_BUILD = "f7aba628ceb2";
+
+// 群组、频道与 bot 链接（事实源 miniapp/links.json；空串渲染为 null，前端隐藏对应入口）
+window.LINKS = { group: null, channel: null, group_id: null, channel_id: null, bot: "https://t.me/kolaflow_miniapp_demo_bot" };
+// 一键安装基地址（示例值；部署方替换为自己的端点），为空则按钮禁用
+window.INSTALL_BASE = 'https://miniapp.example.invalid';
+// Mini App 版本与变更日志：每次前端改动由维护者递增 appVersion 并追加一条。
+window.APP_VERSION = "4.0.0";
+window.APP_CHANGELOG = [{"version":"4.0.0","date":"2026-12-20","items":["Tide · 潮汐开源示例版本：使用合成模块目录、外部目录与 Surge 更新日志样例运行完整前端","提供会员、非会员、会话过期与服务错误四种演示模式"]}];

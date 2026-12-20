@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "fields": ["name", "description", "author", "category", "rawUrl", "avatarOwner", "version", "updatedAt", "tags"],
+  "rows": [
+    ["演示社区去广告", "合成外部模块：演示外部目录搜索、筛选与详情流程，不指向真实配置。", "DemoAuthor", "广告拦截", "https://son.zhiaon.top/m/demo-adblock-alt.sgmodule", "", "1.0.0", "2026-12-01T08:00:00Z", ["去广告", "演示"]],
+    ["演示社区去广告增强版", "合成外部模块：演示同类版本分组与多来源展示。", "DemoAuthor", "广告拦截", "https://son.zhiaon.top/m/demo-adblock-plus.sgmodule", "", "1.1.0", "2026-12-02T08:00:00Z", ["去广告", "增强"]],
+    ["演示社区拦截器", "合成外部模块：演示 MITM 与脚本声明识别的外部配置样例。", "DemoAuthor", "应用净化", "https://son.zhiaon.top/m/demo-interceptor-alt.sgmodule", "", "2.0.0", "2026-12-03T08:00:00Z", ["拦截", "演示"]],
+    ["演示流量面板工具", "合成外部模块：演示信息面板类外部条目的搜索与筛选。", "DemoPanel", "脚本增强", "https://son.zhiaon.top/m/demo-traffic-panel-alt.sgmodule", "", "0.9.0", "2026-12-04T08:00:00Z", ["面板", "流量"]],
+    ["演示桌面版助手", "合成外部模块：演示相关版本标注，不冒充同类功能。", "DemoLab", "网络工具", "https://son.zhiaon.top/m/demo-desktop.sgmodule", "", "1.2.3", "2026-12-05T08:00:00Z", ["桌面", "工具"]],
+    ["演示规则集", "合成外部模块：演示无脚本、无需 MITM 的纯规则样例。", "DemoLab", "规则分流", "https://son.zhiaon.top/m/demo-rules.sgmodule", "", "1.0.0", "2026-12-06T08:00:00Z", ["规则集", "演示"]]
+  ]
+}

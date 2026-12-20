@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "modules": {
+    "示例去广告": {
+      "slug": "demo-adblock",
+      "iconId": "i-box",
+      "feedbackKeywords": ["示例去广告"],
+      "feedbackLabel": "module/示例去广告",
+      "externalVersions": [
+        { "id": "zhiaon:demo-adblock-alt", "relation": "same" },
+        { "id": "zhiaon:demo-adblock-plus", "relation": "same" }
+      ]
+    },
+    "示例拦截器": {
+      "slug": "demo-interceptor",
+      "iconId": "i-adalliance",
+      "externalVersions": [
+        { "id": "zhiaon:demo-interceptor-alt", "relation": "same" }
+      ]
+    },
+    "示例流量面板": {
+      "slug": "demo-traffic-panel",
+      "iconId": "i-traffic",
+      "externalVersions": [
+        { "id": "zhiaon:demo-traffic-panel-alt", "relation": "related" }
+      ]
+    },
+    "示例代理": {
+      "slug": "demo-proxy",
+      "category": "代理",
+      "iconId": "i-server",
+      "externalVersions": [
+        { "id": "zhiaon:demo-desktop", "relation": "related" }
+      ]
+    }
+  }
+}

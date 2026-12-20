@@ -1,0 +1,561 @@
+/* 个人空间与更新页局部样式：只使用全局令牌，跟随日夜色自动切换。 */
+
+.shelf-card {
+  background: var(--bg-elev, #fff);
+  color: var(--text, #122d38);
+  border: 1px solid var(--line, #e3eaec);
+  border-radius: 18px;
+  padding: 14px 16px;
+  margin: 12px 0;
+}
+
+.shelf-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 8px;
+}
+
+.shelf-section-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+  color: var(--text, #122d38);
+}
+
+.shelf-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--accent, #006e69);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.shelf-link .tabler-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.shelf-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0 0;
+}
+
+.shelf-stat {
+  display: grid;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent-soft, #dbf3ee) 55%, var(--bg, #fff));
+  text-align: center;
+  min-width: 0;
+}
+
+.shelf-stat span {
+  font-size: 12px;
+  color: var(--hint, #536a76);
+}
+
+.shelf-stat b {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text, #122d38);
+}
+
+.shelf-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--hint, #536a76);
+  overflow-wrap: anywhere;
+}
+
+.shelf-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 4px;
+  border: 0;
+  border-top: 1px solid var(--line, #e3eaec);
+  background: transparent;
+  color: var(--text, #122d38);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.shelf-row:first-of-type {
+  border-top: 0;
+}
+
+.shelf-row-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--accent, #006e69) 10%, var(--bg, #fff));
+  color: var(--accent, #006e69);
+}
+
+.shelf-row-icon .tabler-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.shelf-row-copy {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+
+.shelf-row-copy b {
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.shelf-row-copy small {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--hint, #536a76);
+  overflow-wrap: anywhere;
+}
+
+.shelf-row-side {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  font-size: 13px;
+  color: var(--hint, #536a76);
+}
+
+.shelf-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 0 7px;
+  border-radius: 99px;
+  background: var(--accent-soft, #dbf3ee);
+  color: var(--accent, #006e69);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.shelf-badge.is-warn {
+  background: color-mix(in srgb, var(--warn, #a05a16) 14%, var(--bg, #fff));
+  color: var(--warn, #a05a16);
+}
+
+.shelf-badge.is-ok {
+  background: color-mix(in srgb, var(--ok, #197a4b) 14%, var(--bg, #fff));
+  color: var(--ok, #197a4b);
+}
+
+.shelf-empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 14px 8px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--hint, #536a76);
+  text-align: center;
+}
+
+.shelf-empty .btn,
+.shelf-empty .shelf-link {
+  min-height: 44px;
+}
+
+.shelf-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shelf-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line, #e3eaec);
+}
+
+.shelf-item:first-child {
+  border-top: 0;
+}
+
+.shelf-item-main {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.shelf-item-copy {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+
+.shelf-item-name {
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.shelf-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--hint, #536a76);
+  overflow-wrap: anywhere;
+}
+
+.shelf-versions {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--warn, #a05a16);
+  white-space: nowrap;
+}
+
+.shelf-versions[hidden] {
+  display: none;
+}
+
+.shelf-toggle {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--line, #e3eaec);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--hint, #536a76);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.shelf-toggle .tabler-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.shelf-toggle[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--accent, #006e69) 40%, transparent);
+  background: var(--accent-soft, #dbf3ee);
+  color: var(--accent, #006e69);
+}
+
+.shelf-toggle:disabled,
+.shelf-link:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.shelf-clear {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line, #e3eaec);
+  border-radius: 11px;
+  background: transparent;
+  color: var(--hint, #536a76);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.shelf-clear:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* 通用收藏 / 关注按钮的触控与按下态（其他包只输出 data 属性也能生效）。 */
+[data-shelf-fav],
+[data-shelf-follow],
+[data-shelf-author] {
+  min-width: 44px;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+
+[data-shelf-fav][aria-pressed="true"],
+[data-shelf-follow][aria-pressed="true"],
+[data-shelf-author][aria-pressed="true"] {
+  color: var(--accent, #006e69);
+}
+
+/* 更新页顶部「关注更新」局部容器 */
+.shelf-updates {
+  margin: 12px 0 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--line, #e3eaec);
+  border-radius: 18px;
+  background: var(--bg-elev, #fff);
+  color: var(--text, #122d38);
+}
+
+.shelf-updates-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.shelf-updates-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.shelf-updates-head h3 .tabler-icon {
+  width: 19px;
+  height: 19px;
+  color: var(--accent, #006e69);
+}
+
+.shelf-updates-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shelf-update-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 8px;
+  border: 1px solid var(--line, #e3eaec);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg, #fff) 80%, var(--accent-soft, #dbf3ee));
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.shelf-update-row:disabled {
+  cursor: default;
+  opacity: 0.8;
+}
+
+.shelf-update-copy {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 1px;
+}
+
+.shelf-update-name {
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.shelf-update-meta {
+  font-size: 12px;
+  color: var(--hint, #536a76);
+  overflow-wrap: anywhere;
+}
+
+.shelf-recent {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line, #e3eaec);
+}
+
+.shelf-recent-title {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--hint, #536a76);
+}
+
+.shelf-recent-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shelf-recent-item {
+  display: grid;
+  gap: 2px;
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 1px solid var(--line, #e3eaec);
+  border-radius: 11px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.shelf-recent-item b {
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.shelf-recent-item span {
+  font-size: 12px;
+  color: var(--hint, #536a76);
+}
+
+.shelf-help-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: shelf-step;
+}
+
+.shelf-help-list li {
+  display: flex;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text, #122d38);
+}
+
+.shelf-help-list li::before {
+  counter-increment: shelf-step;
+  content: counter(shelf-step);
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-top: 2px;
+  border-radius: 99px;
+  background: var(--accent-soft, #dbf3ee);
+  color: var(--accent, #006e69);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.shelf-note {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent-soft, #dbf3ee) 55%, var(--bg, #fff));
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--hint, #536a76);
+  overflow-wrap: anywhere;
+}
+
+.shelf-info-grid {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+}
+
+.profile-head .shelf-info-grid { margin-inline: 16px; }
+.profile-head .shelf-stats { margin-inline: 16px; margin-bottom: 14px; }
+
+.shelf-info-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line, #e3eaec);
+  font-size: 13px;
+}
+
+.shelf-info-row:first-child {
+  border-top: 0;
+}
+
+.shelf-info-row span {
+  color: var(--hint, #536a76);
+}
+
+.shelf-info-row b {
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.shelf-card button:focus-visible,
+.shelf-updates button:focus-visible,
+.shelf-toggle:focus-visible {
+  outline: 2px solid var(--accent, #006e69);
+  outline-offset: 2px;
+}
+
+@media (max-width: 370px) {
+  .shelf-card,
+  .shelf-updates {
+    padding: 12px;
+    border-radius: 16px;
+  }
+  .shelf-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shelf-card *,
+  .shelf-updates * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

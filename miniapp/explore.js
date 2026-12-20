@@ -1,0 +1,1449 @@
+(() => {
+  'use strict';
+
+  // 探索页：全局搜索、对象分组、专题/应用/作者详情与个人筛选。
+  // 只通过约定的 KolaCatalog / 宿主桥读取数据，不复制身份、权限或数据源逻辑。
+  const PAGE_SIZE = 24;
+  const APP_CHILD_LIMIT = 6;
+  const PUBLIC_KINDS = ['all', 'apps', 'modules', 'authors', 'topics'];
+  const KINDS = new Set([...PUBLIC_KINDS, 'favs', 'following', 'authorsFollowed', 'history', 'updates']);
+  const KIND_LABELS = {
+    all: '全部', apps: '应用', modules: '模块', authors: '作者', topics: '专题',
+    favs: '我的收藏', following: '关注的模块', authorsFollowed: '关注的作者',
+    history: '最近查看', updates: '有更新的关注模块',
+  };
+  const KIND_TAB_LABELS = [
+    ['all', '全部'], ['apps', '应用'], ['modules', '模块'], ['authors', '作者'], ['topics', '专题'],
+  ];
+
+  const exploreEl = document.getElementById('explore');
+  const searchEl = document.getElementById('explore-search');
+  const kindsEl = document.getElementById('explore-kinds');
+  const resultsEl = document.getElementById('explore-results');
+
+  const state = {
+    kind: 'all',
+    q: '',
+    topic: '',
+    app: '',
+    author: '',
+    limit: PAGE_SIZE,
+    stack: [],
+  };
+  let composing = false;
+  let inputTimer = 0;
+  let scrollTimer = 0;
+  let listenersBound = false;
+  let extCounter = 0;
+  const extKeys = new WeakMap();
+  let extVisible = new Map();
+
+  function clampLimit(value) {
+    const n = Math.floor(Number(value));
+    return Number.isFinite(n) && n >= PAGE_SIZE ? Math.min(n, 100000) : PAGE_SIZE;
+  }
+
+  function clampScroll(value) {
+    const n = Math.floor(Number(value));
+    return Number.isFinite(n) && n >= 0 ? Math.min(n, 10000000) : 0;
+  }
+
+  function currentScroll() {
+    try { return clampScroll(window.scrollY); } catch { return 0; }
+  }
+
+  function isExploreActive() {
+    const host = getHost();
+    if (host && typeof host.getView === 'function') return host.getView() === 'explore';
+    return !exploreEl || !exploreEl.hidden;
+  }
+
+  function hasHistory() {
+    return typeof history !== 'undefined' && typeof location !== 'undefined';
+  }
+
+  function existingInternalBack() {
+    if (!hasHistory()) return false;
+    const cur = history.state;
+    return Boolean(cur && typeof cur === 'object' && cur.view === 'explore' && cur.internalBack === true);
+  }
+
+  // 历史状态只保存安全的短标识、分页数与滚动位置，不序列化用户或模块数据。
+  function buildHistoryState(internalBack) {
+    const entry = {
+      view: 'explore',
+      kind: state.kind,
+      q: state.q,
+      topic: state.topic,
+      app: state.app,
+      author: state.author,
+      limit: clampLimit(state.limit),
+      scroll: currentScroll(),
+    };
+    if (internalBack) entry.internalBack = true;
+    return entry;
+  }
+
+  function cancelPendingSearch() {
+    clearTimeout(inputTimer);
+    inputTimer = 0;
+  }
+
+  function saveCurrentEntry() {
+    if (!hasHistory() || !isExploreActive()) return;
+    const cur = history.state;
+    if (cur && typeof cur === 'object' && cur.view && cur.view !== 'explore') return;
+    if (scrollTimer) { clearTimeout(scrollTimer); scrollTimer = 0; }
+    try { history.replaceState(buildHistoryState(existingInternalBack()), '', location.href); } catch { /* 忽略 */ }
+  }
+
+  function persistScroll() {
+    if (!hasHistory() || !isExploreActive()) return;
+    const cur = history.state;
+    if (!cur || typeof cur !== 'object' || cur.view !== 'explore') return;
+    if (scrollTimer) { clearTimeout(scrollTimer); scrollTimer = 0; }
+    try { history.replaceState(buildHistoryState(cur.internalBack === true), '', location.href); } catch { /* 忽略 */ }
+  }
+
+  function scheduleScrollSave() {
+    if (scrollTimer) return;
+    scrollTimer = setTimeout(() => { scrollTimer = 0; persistScroll(); }, 260);
+  }
+
+  function esc(value) {
+    return String(value ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[c]));
+  }
+
+  function icon(name, cls = '') {
+    return `<svg class="tabler-icon${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/tabler-icons.svg#ti-${esc(name)}"></use></svg>`;
+  }
+
+  function normalize(value) {
+    return String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+  }
+
+  function getHost() {
+    return typeof window !== 'undefined' ? window.__tideHost || null : null;
+  }
+
+  function getIndex() {
+    const host = getHost();
+    if (host && typeof host.getCatalogIndex === 'function') return host.getCatalogIndex();
+    return typeof window !== 'undefined' && typeof window.getCatalogIndex === 'function'
+      ? window.getCatalogIndex()
+      : null;
+  }
+
+  function externalStatus() {
+    const host = getHost();
+    if (host && typeof host.externalState === 'function') {
+      try { return host.externalState() || {}; } catch { /* 忽略 */ }
+    }
+    return { loaded: true, failed: false, stale: false, pending: false };
+  }
+
+  function getShelf() {
+    const host = getHost();
+    if (host && typeof host.shelf === 'function') {
+      try { return host.shelf(); } catch { /* 忽略 */ }
+    }
+    return null;
+  }
+
+  function shelfIds(kind) {
+    const host = getHost();
+    if (host && typeof host.shelfIds === 'function') {
+      try { return host.shelfIds(kind); } catch { /* 忽略 */ }
+      return [];
+    }
+    const shelf = getShelf();
+    try {
+      if (!shelf || typeof shelf.ids !== 'function') return [];
+      const list = shelf.ids(kind);
+      return Array.isArray(list) ? list.filter((item) => typeof item === 'string' && item) : [];
+    } catch { return []; }
+  }
+
+  function shelfHas(id) {
+    if (!id) return false;
+    const host = getHost();
+    if (host && typeof host.shelfHasExternal === 'function') {
+      try { return host.shelfHasExternal(id); } catch { return false; }
+    }
+    const shelf = getShelf();
+    try { return Boolean(shelf && typeof shelf.has === 'function' && shelf.has(id)); } catch { return false; }
+  }
+
+  function shelfFollows(id) {
+    if (!id) return false;
+    const host = getHost();
+    if (host && typeof host.shelfFollows === 'function') {
+      try { return host.shelfFollows(id); } catch { return false; }
+    }
+    const shelf = getShelf();
+    try { return Boolean(shelf && typeof shelf.follows === 'function' && shelf.follows(id)); } catch { return false; }
+  }
+
+  function shelfFollowsAuthor(name) {
+    if (!name) return false;
+    const host = getHost();
+    if (host && typeof host.shelfFollowsAuthor === 'function') {
+      try { return host.shelfFollowsAuthor(name); } catch { return false; }
+    }
+    const shelf = getShelf();
+    try { return Boolean(shelf && typeof shelf.followsAuthor === 'function' && shelf.followsAuthor(name)); } catch { return false; }
+  }
+
+  function isOwnFav(key) {
+    const host = getHost();
+    if (host && typeof host.isOwnFav === 'function') {
+      try { return Boolean(host.isOwnFav(key)); } catch { /* 忽略 */ }
+    }
+    return false;
+  }
+
+  function ownFavKeys() {
+    const host = getHost();
+    if (host && typeof host.ownFavIds === 'function') {
+      try { return host.ownFavIds(); } catch { /* 忽略 */ }
+    }
+    return [];
+  }
+
+  function factsText(m) {
+    const host = getHost();
+    if (host && typeof host.facts === 'function') {
+      try {
+        const text = host.facts(m);
+        if (text) return String(text);
+      } catch { /* 忽略 */ }
+    }
+    return '';
+  }
+
+  function ownKey(m) {
+    if (!m || typeof m !== 'object') return '';
+    const id = typeof m.id === 'string' ? m.id.trim() : '';
+    return id || String(m.name ?? '');
+  }
+
+  function isExternalModule(m) {
+    if (!m || typeof m !== 'object') return false;
+    if (m.ext === true || m.source === 'zhiaon') return true;
+    return typeof m.id === 'string' && m.id.startsWith('zhiaon:');
+  }
+
+  function isStableId(value) {
+    return typeof value === 'string' && /^[a-z][a-z0-9._-]*:[^\s]+$/i.test(value);
+  }
+
+  function stableExtId(x) {
+    const id = typeof x?.id === 'string' ? x.id.trim() : '';
+    return /^zhiaon:[A-Za-z0-9._~-]+$/.test(id) ? id : '';
+  }
+
+  function stableOwnId(m) {
+    const id = typeof m?.id === 'string' ? m.id.trim() : '';
+    return isStableId(id) ? id : '';
+  }
+
+  // 直接命中只按稳定来源 ID 去重；缺少稳定 ID 的弱身份条目不按标题合并，同名不同作者也各自保留。
+  function uniqueDirectHits(own, external) {
+    const seenOwn = new Set();
+    const ownOut = [];
+    for (const m of Array.isArray(own) ? own : []) {
+      const id = stableOwnId(m);
+      if (id) {
+        if (seenOwn.has(id)) continue;
+        seenOwn.add(id);
+      }
+      ownOut.push(m);
+    }
+    const seenExt = new Set();
+    const extOut = [];
+    for (const x of Array.isArray(external) ? external : []) {
+      const id = stableExtId(x);
+      if (id) {
+        if (seenExt.has(id)) continue;
+        seenExt.add(id);
+      }
+      extOut.push(x);
+    }
+    return { own: ownOut, external: extOut };
+  }
+
+  function extCategory(x) {
+    if (typeof x?.category === 'string') return x.category || '其它';
+    return x?.category?.name ?? '其它';
+  }
+
+  function ownSearchText(m) {
+    const tags = Array.isArray(m?.tags) ? m.tags : (m?.tag ? [m.tag] : []);
+    return normalize([m?.name, m?.category, m?.author, m?.desc, ...tags].join(' '));
+  }
+
+  function extSearchText(x) {
+    const tags = Array.isArray(x?.tags) ? x.tags : [];
+    return normalize([x?.name, x?.description, x?.desc, x?.author, extCategory(x), ...tags].join(' '));
+  }
+
+  function isLightAdFree(m) {
+    if (!m || m.status === 'removed') return false;
+    const abilities = Array.isArray(m.abilities) ? m.abilities : [];
+    return m.mitm === '不需要' && abilities.includes('Rule') && !abilities.includes('Script') && !m.script;
+  }
+
+  function makeTopic(id, name, dek, iconName, own, external) {
+    return { id, name, dek, icon: iconName, own, external };
+  }
+
+  const TOPICS = [
+    makeTopic('轻量去广告', '轻量去广告', '无需 MITM，也不运行脚本', 'sparkles',
+      isLightAdFree, () => false),
+    makeTopic('实用面板', '实用面板', '流量、余额与状态面板', 'chart-bar',
+      (m) => m?.category === '面板' || /面板|流量|余额|监控|统计/.test(ownSearchText(m)),
+      (x) => /面板|流量|余额|监控|统计/.test(extSearchText(x))),
+    makeTopic('网络工具', '网络工具', '代理、连通性与网络诊断', 'wifi',
+      (m) => ['代理', '其它'].includes(m?.category) || /代理|网络|连通|测速|dns|ip/.test(ownSearchText(m)),
+      (x) => extCategory(x) === '网络工具' || /代理|网络|连通|测速|dns/.test(extSearchText(x))),
+  ];
+  const TOPIC_ALIASES = {
+    去广告: makeTopic('去广告', '去广告', '清净浏览，减少干扰', 'shield-lock',
+      (m) => m?.category === '去广告' || /去广告|广告拦截|净化/.test(ownSearchText(m)),
+      (x) => extCategory(x) === '广告拦截' || /去广告|广告拦截|净化/.test(extSearchText(x))),
+    面板: null,
+    network: null,
+  };
+  TOPIC_ALIASES['面板'] = TOPICS[1];
+  TOPIC_ALIASES.network = TOPICS[2];
+
+  function resolveTopic(id) {
+    const key = String(id || '').trim();
+    if (!key) return null;
+    const alias = Object.prototype.hasOwnProperty.call(TOPIC_ALIASES, key) ? TOPIC_ALIASES[key] : null;
+    return TOPICS.find((topic) => topic.id === key) || alias || null;
+  }
+
+  function safeSearch(index, query) {
+    if (!index || typeof index.search !== 'function') {
+      return { own: [], external: [], apps: [], authors: [] };
+    }
+    try {
+      const result = index.search(query);
+      if (!result || typeof result !== 'object') return { own: [], external: [], apps: [], authors: [] };
+      return {
+        own: Array.isArray(result.own) ? result.own : [],
+        external: Array.isArray(result.external) ? result.external : [],
+        apps: Array.isArray(result.apps) ? result.apps : [],
+        authors: Array.isArray(result.authors) ? result.authors : [],
+      };
+    } catch {
+      return { own: [], external: [], apps: [], authors: [] };
+    }
+  }
+
+  function directory(index) {
+    const all = safeSearch(index, '');
+    return {
+      own: all.own.filter((m) => m && m.status !== 'removed'),
+      external: all.external.filter((x) => x && x.status !== 'removed'),
+      apps: all.apps,
+      authors: all.authors,
+    };
+  }
+
+  function indexExternalById(index, id) {
+    if (!id) return null;
+    const host = getHost();
+    if (host && typeof host.externalById === 'function') {
+      try {
+        const found = host.externalById(id);
+        if (found) return found;
+      } catch { /* 忽略 */ }
+    }
+    if (index && index.externalById && typeof index.externalById.get === 'function') {
+      return index.externalById.get(id) || null;
+    }
+    return null;
+  }
+
+  function extKeyFor(x) {
+    if (!x || typeof x !== 'object') return '';
+    let key = extKeys.get(x);
+    if (!key) {
+      key = 'x' + (++extCounter);
+      extKeys.set(x, key);
+    }
+    extVisible.set(key, x);
+    return key;
+  }
+
+  function versionLabel(value, addPrefix = false) {
+    const text = String(value ?? '').trim();
+    if (!text) return '';
+    if (!addPrefix) return text;
+    return /^v/i.test(text) ? text : 'v' + text;
+  }
+
+  function ownPic(m) {
+    const iconId = typeof m?.iconId === 'string' && m.iconId ? m.iconId : 'i-box';
+    const fallback = `<svg aria-hidden="true" viewBox="0 0 48 48"><use href="/icons.svg#${esc(iconId)}"></use></svg>`;
+    const img = typeof m?.icon === 'string' && m.icon
+      ? `<img src="${esc(m.icon)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-explore-fallback-icon>`
+      : '';
+    return `<span class="pic tide-pic" aria-hidden="true">${fallback}${img}</span>`;
+  }
+
+  function extPic(x) {
+    const author = String(x?.author || '').trim() || '社区作者';
+    const initial = Array.from(author)[0]?.toUpperCase() || '·';
+    const owner = String(x?.avatarOwner || '').trim();
+    const img = owner
+      ? `<img src="https://github.com/${encodeURIComponent(owner)}.png?size=80" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-explore-ext-avatar>`
+      : '';
+    return `<span class="pic extpic tide-pic tide-extpic" aria-hidden="true"><span class="tide-extpic-initial">${esc(initial)}</span>${img}</span>`;
+  }
+
+  function favButton(kind, id, name) {
+    if (!id) return '';
+    if (kind === 'own') {
+      const on = isOwnFav(id);
+      return `<button class="mark tide-mark" type="button" data-self-fav="${esc(id)}" aria-label="${on ? '取消收藏' : '收藏'} ${esc(name)}" aria-pressed="${on}">${icon('bookmark')}</button>`;
+    }
+    const on = shelfHas(id);
+    return `<button class="mark tide-mark" type="button" data-shelf-fav="${esc(id)}" aria-label="${on ? '取消收藏' : '收藏'} ${esc(name)}" aria-pressed="${on}">${icon('bookmark')}</button>`;
+  }
+
+  function followButton(id, name) {
+    if (!isStableId(id)) return '';
+    const on = shelfFollows(id);
+    return `<button class="mark tide-mark tide-follow" type="button" data-shelf-follow="${esc(id)}" aria-label="${on ? '取消关注' : '关注'} ${esc(name)}" aria-pressed="${on}">${icon('heart')}</button>`;
+  }
+
+  function authorFollowButton(name) {
+    const on = shelfFollowsAuthor(name);
+    return `<button class="tide-follow-author${on ? ' is-on' : ''}" type="button" data-shelf-author="${esc(name)}" aria-pressed="${on}">${icon('heart', 'tabler-icon-sm')}<span>${on ? '已关注' : '关注作者'}</span></button>`;
+  }
+
+  function ownRow(m) {
+    const key = ownKey(m);
+    const name = String(m?.name || '未命名模块');
+    const version = versionLabel(m?.version);
+    const facts = factsText(m);
+    return `<article class="tide-item tide-item-own">
+      <button class="hit tide-item-hit" type="button" data-explore-self="${esc(key)}" aria-label="查看 ${esc(name)} 详情" title="查看 ${esc(name)} 详情">
+        ${ownPic(m)}
+        <span class="content tide-item-copy">
+          <span class="title tide-item-title"><span class="name">${esc(name)}</span>${version ? `<span class="ver">${esc(version)}</span>` : ''}</span>
+          <span class="meta"><em>自研</em>${facts ? ' · ' + esc(facts) : ''}${m?.updated ? ' · ' + esc(String(m.updated).slice(5)) : ''}</span>
+        </span>
+      </button>
+      <span class="tide-item-actions">${followButton(key, name)}${favButton('own', key, name)}</span>
+    </article>`;
+  }
+
+  function ownersLabel(index, id) {
+    if (!id || !index || typeof index.owners !== 'function') return '';
+    let owners = [];
+    try { owners = index.owners(id) || []; } catch { owners = []; }
+    const names = owners.map((entry) => entry?.module?.name).filter(Boolean);
+    if (!names.length) return '';
+    const sameOwners = owners.filter((entry) => entry?.relation !== 'related').map((entry) => entry?.module?.name).filter(Boolean);
+    const label = sameOwners.length ? '已有自研版' : '相关自研版';
+    return `<span class="tide-owner">${label}：${esc([...new Set(names)].join('、'))}</span>`;
+  }
+
+  function extRow(x, index) {
+    if (!x || typeof x !== 'object') return '';
+    const key = extKeyFor(x);
+    const id = stableExtId(x);
+    const name = String(x.name || '外部模块');
+    const author = String(x.author || '').trim() || '社区作者';
+    const category = extCategory(x);
+    const version = versionLabel(x.version, true);
+    const source = String(x.source || 'zhiaon');
+    const owners = ownersLabel(index, id);
+    return `<article class="tide-item tide-item-ext">
+      <button class="hit tide-item-hit" type="button" data-explore-ext="${esc(key)}" aria-label="查看 ${esc(name)} 详情" title="查看 ${esc(name)} 详情">
+        ${extPic(x)}
+        <span class="content tide-item-copy">
+          <span class="title tide-item-title"><span class="name">${esc(name)}</span>${version ? `<span class="ver">${esc(version)}</span>` : ''}</span>
+          <span class="meta">外部 · ${esc(author)} · ${esc(category)} · ${esc(source)}</span>
+          ${owners}
+        </span>
+      </button>
+      <span class="tide-item-actions">${followButton(id, name)}${favButton('ext', id, name)}</span>
+    </article>`;
+  }
+
+  function statusNote() {
+    const st = externalStatus();
+    if (!st.loaded && st.pending) {
+      return `<div class="tide-note tide-loading" role="status">${icon('loader-2', 'tabler-icon-sm')}<span>外部库加载中…</span></div>`;
+    }
+    if (!st.loaded && st.failed) {
+      return `<div class="tide-error" role="alert"><span>外部模块索引加载失败，请检查网络后重试</span><button class="link tide-link" type="button" data-explore-retry>重试</button></div>`;
+    }
+    if (st.stale) {
+      return `<div class="tide-note tide-stale" role="status"><span>索引刷新失败，当前显示离线缓存</span><button class="link tide-link" type="button" data-explore-retry>重试</button></div>`;
+    }
+    return '';
+  }
+
+  function ensureExternalIfNeeded() {
+    const st = externalStatus();
+    if (st.loaded || st.failed || !st.pending) return;
+    const host = getHost();
+    if (host && typeof host.ensureExternal === 'function') {
+      try { host.ensureExternal(); } catch { /* 忽略 */ }
+    }
+  }
+
+  function retryExternal() {
+    const host = getHost();
+    if (host && typeof host.retryExternal === 'function') {
+      try { host.retryExternal(); } catch { /* 忽略 */ }
+    } else if (host && typeof host.ensureExternal === 'function') {
+      try { host.ensureExternal(); } catch { /* 忽略 */ }
+    }
+    render();
+  }
+
+  function moreButton(remaining) {
+    if (remaining <= 0) return '';
+    return `<button class="primary tide-more" type="button" data-explore-more>加载更多（还有 ${remaining} 条）</button>`;
+  }
+
+  function sectionHead(title, right = '') {
+    return `<div class="line tide-line"><h2>${esc(title)}</h2>${right}</div>`;
+  }
+
+  function backMarkup(label = '返回') {
+    return `<div class="top tide-top"><button class="link tide-link" type="button" data-explore-back>${icon('arrow-left')} ${esc(label)}</button></div>`;
+  }
+
+  function sourceSummary(result) {
+    const st = externalStatus();
+    const unique = uniqueDirectHits(result.own, result.external);
+    const own = unique.own.length;
+    if (!st.loaded && st.pending) return `自研 ${own} · 外部库加载中…`;
+    if (!st.loaded && st.failed) return `自研 ${own} · 外部库暂不可用`;
+    const ext = unique.external.length;
+    return `自研 ${own} · 外部 ${ext}${st.stale ? '（离线缓存）' : ''}`;
+  }
+
+  function tagOrClear(query) {
+    if (!query && state.kind === 'all' && !state.topic && !state.app && !state.author) return '';
+    return `<button class="link tide-link" type="button" data-explore-clear>清空条件</button>`;
+  }
+
+  function renderTopicsList(matchedTopics, all) {
+    if (!matchedTopics.length) return '';
+    const st = externalStatus();
+    return `<section class="tide-section" aria-label="专题">
+      ${sectionHead('专题')}
+      <div class="tide-topic-list">
+        ${matchedTopics.map((topic) => {
+          const ownCount = all.own.filter((m) => topic.own(m)).length;
+          const extCount = st.loaded ? all.external.filter((x) => topic.external(x)).length : 0;
+          const countText = st.loaded
+            ? `自研 ${ownCount} · 外部 ${extCount}`
+            : (!st.failed ? `自研 ${ownCount} · 外部加载中` : `自研 ${ownCount} · 外部暂不可用`);
+          return `<button class="tide-topic-card" type="button" data-explore-topic="${esc(topic.id)}">
+            <span class="tile">${icon(topic.icon)}</span>
+            <span class="tide-topic-card-copy"><strong>${esc(topic.name)}</strong><span class="meta">${esc(topic.dek)}</span><span class="meta">${esc(countText)}</span></span>
+            ${icon('chevron-right')}
+          </button>`;
+        }).join('')}
+      </div>
+    </section>`;
+  }
+
+  function renderAppsList(list, index, limit, options = {}) {
+    if (!list.length) return '';
+    const visible = list.slice(0, limit);
+    return `<section class="tide-section" aria-label="应用">
+      ${sectionHead('应用')}
+      <div class="tide-app-list">${visible.map((app) => renderAppCard(app, index, options)).join('')}</div>
+      ${moreButton(list.length - visible.length)}
+    </section>`;
+  }
+
+  function appCountsText(own, same, related) {
+    return [
+      own.length ? `自研 ${own.length}` : '',
+      same.length ? `外部同类 ${same.length}` : '',
+      related.length ? `相关功能（非替代） ${related.length}` : '',
+    ].filter(Boolean).join(' · ');
+  }
+
+  function renderAppCard(app, index, options = {}) {
+    if (!app || typeof app !== 'object') return '';
+    const appId = String(app.id || app.name || '').trim();
+    const name = String(app.name || '未命名应用');
+    const modules = Array.isArray(app.modules) ? app.modules : [];
+    const own = modules.filter((m) => m && !isExternalModule(m));
+    const same = Array.isArray(app.same) ? app.same.filter(Boolean) : [];
+    const related = Array.isArray(app.related) ? app.related.filter(Boolean) : [];
+    const counts = appCountsText(own, same, related);
+    if (options.summaryOnly) {
+      const result = options.result || {};
+      const directOwn = new Set(Array.isArray(result.own) ? result.own : []);
+      const directExt = new Set(Array.isArray(result.external) ? result.external : []);
+      const ownHits = own.filter((m) => directOwn.has(m)).length;
+      const extHits = [...same, ...related].filter((x) => directExt.has(x)).length;
+      const directText = `直接命中：自研 ${ownHits} · 外部 ${extHits}`;
+      const collectedText = `应用收录：${counts || '暂无已核定模块'}`;
+      return `<article class="tide-app-card tide-app-summary">
+        <button class="tide-app-head" type="button" data-explore-app="${esc(appId)}" aria-label="查看应用 ${esc(name)}：${esc(directText)}；${esc(collectedText)}">
+          <span class="tide-app-name">${esc(name)}</span>
+          <span class="meta">${esc(directText)}</span>
+          ${icon('chevron-right')}
+        </button>
+        <p class="tide-app-scope">${esc(collectedText)} · 完整同类与相关功能请进入应用查看</p>
+      </article>`;
+    }
+    const group = (label, title, rows, renderer, limit, hint = '') => {
+      if (!rows.length) return '';
+      const visible = rows.slice(0, limit);
+      const rest = rows.length - visible.length;
+      return `<div class="tide-subgroup">
+        <h4>${esc(title)} <span>${rows.length}</span></h4>
+        ${hint ? `<p class="tide-note">${esc(hint)}</p>` : ''}
+        <div class="tide-items">${visible.map(renderer).join('')}</div>
+        ${rest > 0 ? `<p class="tide-note">另有 ${rest} 个${esc(label)}，进入应用查看全部</p>` : ''}
+      </div>`;
+    };
+    return `<article class="tide-app-card">
+      <button class="tide-app-head" type="button" data-explore-app="${esc(appId)}" aria-label="查看应用 ${esc(name)}">
+        <span class="tide-app-name">${esc(name)}</span>
+        <span class="meta">${esc(counts || '暂无已核定模块')}</span>
+        ${icon('chevron-right')}
+      </button>
+      ${group('自研模块', '自研', own, ownRow, APP_CHILD_LIMIT)}
+      ${group('同类模块', '外部同类', same, (x) => extRow(x, index), APP_CHILD_LIMIT, '同 App、同主要功能；仅作对照。')}
+      ${group('相关模块', '相关功能（非替代）', related, (x) => extRow(x, index), APP_CHILD_LIMIT, '功能相关但不是直接替代品。')}
+    </article>`;
+  }
+
+  function renderAuthorsList(list, limit) {
+    if (!list.length) return '';
+    const visible = list.slice(0, limit);
+    return `<section class="tide-section" aria-label="作者">
+      ${sectionHead('作者')}
+      <div class="tide-author-list">${visible.map(authorCard).join('')}</div>
+      ${moreButton(list.length - visible.length)}
+    </section>`;
+  }
+
+  function authorCard(author) {
+    if (!author || typeof author !== 'object') return '';
+    const name = String(author.name || '').trim();
+    if (!name) return '';
+    const modules = Array.isArray(author.modules) ? author.modules : [];
+    const ownCount = modules.filter((m) => !isExternalModule(m)).length;
+    const extCount = modules.length - ownCount;
+    const counts = [ownCount ? `自研 ${ownCount}` : '', extCount ? `外部 ${extCount}` : ''].filter(Boolean).join(' · ');
+    const st = externalStatus();
+    const summary = modules.length
+      ? `${modules.length} 个模块${counts ? ' · ' + counts : ''}`
+      : (!st.loaded && st.pending ? '外部库加载中…' : (!st.loaded && st.failed ? '外部库暂不可用' : '0 个模块'));
+    return `<article class="tide-author-card">
+      <button class="tide-author-hit" type="button" data-explore-author="${esc(name)}" aria-label="查看作者 ${esc(name)}">
+        <span class="tide-author-name">${esc(name)}</span>
+        <span class="meta">${esc(summary)}</span>
+      </button>
+      ${authorFollowButton(name)}
+    </article>`;
+  }
+
+  function renderModulesSection(own, external, index, limit, title = '模块') {
+    const unique = uniqueDirectHits(own, external);
+    const ownList = unique.own;
+    const extList = unique.external;
+    if (!ownList.length && !extList.length) return '';
+    const ownVisible = ownList.slice(0, limit);
+    const extVisibleList = extList.slice(0, limit);
+    const remaining = (ownList.length - ownVisible.length) + (extList.length - extVisibleList.length);
+    return `<section class="tide-section" aria-label="${esc(title)}">
+      ${sectionHead(title)}
+      ${ownVisible.length ? `<p class="mini tide-mini">KolaFlow 自研</p><div class="tide-items">${ownVisible.map(ownRow).join('')}</div>` : ''}
+      ${extVisibleList.length ? `<p class="mini tide-mini">Zhiaon 外部库</p><div class="tide-items">${extVisibleList.map((x) => extRow(x, index)).join('')}</div>` : ''}
+      ${moreButton(remaining)}
+    </section>`;
+  }
+
+  function renderSuggestions(all, index, limit) {
+    const topicButtons = TOPICS.map((topic) => `<button class="tide-chip" type="button" data-explore-topic="${esc(topic.id)}">${esc(topic.name)}</button>`);
+    const topApps = [...(all.apps || [])]
+      .sort((a, b) => (b?.modules?.length || 0) - (a?.modules?.length || 0))
+      .slice(0, 3);
+    const appButtons = topApps
+      .filter((app) => app && app.name)
+      .map((app) => `<button class="tide-chip" type="button" data-explore-app="${esc(app.id || app.name)}">${esc(app.name)}</button>`);
+    const topAuthors = [...(all.authors || [])]
+      .sort((a, b) => (b?.modules?.length || 0) - (a?.modules?.length || 0))
+      .slice(0, 3);
+    const authorButtons = topAuthors
+      .filter((author) => author && author.name)
+      .map((author) => `<button class="tide-chip" type="button" data-explore-author="${esc(author.name)}">${esc(author.name)}</button>`);
+    const recentOwn = [...(all.own || [])]
+      .sort((a, b) => String(b?.updated || '').localeCompare(String(a?.updated || '')))
+      .slice(0, 4);
+    const queryButtons = recentOwn
+      .filter((m) => m && m.name)
+      .map((m) => `<button class="tide-chip tide-chip-query" type="button" data-explore-suggest="${esc(m.name)}">${esc(m.name)}</button>`);
+    const chips = [...topicButtons, ...appButtons, ...authorButtons, ...queryButtons];
+    if (!chips.length) return '';
+    return `<section class="tide-suggest" aria-label="搜索建议">
+      <div class="line tide-line"><h2>试试这些</h2><span class="meta">来自当前目录的真实条目</span></div>
+      <div class="tide-chips">${chips.join('')}</div>
+    </section>`;
+  }
+
+  function renderNoQuery(index) {
+    const all = directory(index);
+    const st = externalStatus();
+    if (state.kind === 'apps') {
+      const apps = all.apps;
+      if (!apps.length) {
+        return statusNote() + `<div class="empty tide-empty">${icon('search')}<h3>还没有可浏览的应用</h3><p class="intro">${st.pending && !st.loaded ? '外部库加载中，稍候会自动出现。' : '目录中暂无已核定的应用分组。'}</p></div>`;
+      }
+      return statusNote() + renderAppsList(apps, index, state.limit);
+    }
+    if (state.kind === 'authors') {
+      const authors = all.authors;
+      if (!authors.length) {
+        return statusNote() + `<div class="empty tide-empty">${icon('users')}<h3>还没有作者条目</h3><p class="intro">${st.pending && !st.loaded ? '外部库加载中，稍候会自动出现。' : '目录中暂无署名作者。'}</p></div>`;
+      }
+      return statusNote() + renderAuthorsList(authors, state.limit);
+    }
+    if (state.kind === 'topics') {
+      return statusNote() + renderTopicsList(TOPICS, all);
+    }
+    if (state.kind === 'modules') {
+      if (!all.own.length && !all.external.length) {
+        if (!st.loaded && st.pending) return statusNote();
+        return statusNote() + emptyMarkup('暂时没有可展示的模块', '当前目录中没有处于启用状态的模块。');
+      }
+      return statusNote() + renderModulesSection(all.own, all.external, index, state.limit, '模块');
+    }
+    // 全部视图：首屏直接给出可操作模块，再提供专题与真实搜索建议。
+    const ownVisible = all.own.slice(0, state.limit);
+    const extVisibleList = all.external.slice(0, state.limit);
+    const remaining = (all.own.length - ownVisible.length) + (all.external.length - extVisibleList.length);
+    return `${statusNote()}
+      ${ownVisible.length ? `<section class="tide-section" aria-label="最近模块">
+        ${sectionHead('全部模块', `<span class="meta">${sourceSummary({ own: all.own, external: st.loaded ? all.external : [] })}</span>`)}
+        <p class="mini tide-mini">KolaFlow 自研</p>
+        <div class="tide-items">${ownVisible.map(ownRow).join('')}</div>
+      </section>` : ''}
+      ${all.external.length ? `<section class="tide-section" aria-label="外部模块">
+        <p class="mini tide-mini">Zhiaon 外部库</p>
+        <div class="tide-items">${extVisibleList.map((x) => extRow(x, index)).join('')}</div>
+      </section>` : ''}
+      ${moreButton(remaining)}
+      ${renderTopicsList(TOPICS, all)}
+      ${renderSuggestions(all, index, state.limit)}
+      ${!ownVisible.length && !all.external.length && !(!st.loaded && st.pending) ? emptyMarkup('目录中暂时没有可展示的模块') : ''}`;
+  }
+
+  function emptyMarkup(title, text = '') {
+    return `<div class="empty tide-empty">${icon('search')}<h3>${esc(title)}</h3>${text ? `<p class="intro">${esc(text)}</p>` : ''}<button class="link tide-link" type="button" data-explore-clear>浏览全部模块</button></div>`;
+  }
+
+  function renderQuery(index, result) {
+    const q = state.q.trim();
+    const all = directory(index);
+    if (state.kind === 'apps') {
+      if (!result.apps.length) return noMatchMarkup(q, all);
+      return statusNote() + renderAppsList(result.apps, index, state.limit);
+    }
+    if (state.kind === 'authors') {
+      if (!result.authors.length) return noMatchMarkup(q, all);
+      return statusNote() + renderAuthorsList(result.authors, state.limit);
+    }
+    if (state.kind === 'topics') {
+      const nq = normalize(q);
+      const matched = TOPICS.filter((topic) => normalize(topic.name + ' ' + topic.dek).includes(nq));
+      if (!matched.length) return noMatchMarkup(q, all);
+      return statusNote() + renderTopicsList(matched, all);
+    }
+    if (state.kind === 'modules') {
+      if (!uniqueDirectHits(result.own, result.external).own.length && !uniqueDirectHits(result.own, result.external).external.length) return noMatchMarkup(q, all);
+      return statusNote() + `<div class="line tide-line tide-result-meta"><span class="meta" role="status">${esc(sourceSummary(result))}</span>${tagOrClear(q)}</div>` +
+        renderModulesSection(result.own, result.external, index, state.limit, '模块');
+    }
+    // 全部：应用只保留可下钻摘要；直接命中按稳定 ID 去重后完整列出，避免同一对象重复入口。
+    const nq = normalize(q);
+    const matchedTopics = TOPICS.filter((topic) => normalize(topic.name + ' ' + topic.dek).includes(nq));
+    const unique = uniqueDirectHits(result.own, result.external);
+    const hasAny = result.apps.length || unique.own.length || unique.external.length || result.authors.length || matchedTopics.length;
+    if (!hasAny) return noMatchMarkup(q, all);
+    return `${statusNote()}
+      <div class="line tide-line tide-result-meta"><span class="meta" role="status">${esc(sourceSummary(result))}</span>${tagOrClear(q)}</div>
+      ${renderAppsList(result.apps, index, state.limit, { summaryOnly: true, result })}
+      ${renderModulesSection(result.own, result.external, index, state.limit, '模块')}
+      ${renderAuthorsList(result.authors, state.limit)}
+      ${renderTopicsList(matchedTopics, all)}`;
+  }
+
+  function noMatchMarkup(q, all) {
+    const st = externalStatus();
+    const suggestions = renderSuggestions(all, getIndex(), state.limit);
+    if (!st.loaded && st.pending) {
+      return `<div class="empty tide-empty" role="status">${icon('loader-2')}<h3>正在搜索「${esc(q)}」…</h3><p class="intro">自研库已完成检索，外部库加载中，完成后会自动补全结果。</p></div>${suggestions}`;
+    }
+    if (!st.loaded && st.failed) {
+      return `<div class="empty error-state tide-empty" role="alert">${icon('alert-circle')}<h3>外部模块索引加载失败，搜索暂不完整</h3><p class="intro">无法读取外部模块索引，请检查网络后重试；暂时不能确认「${esc(q)}」在外部库中是否有匹配结果。</p><button class="link tide-link" type="button" data-explore-retry>重试</button></div>${suggestions}`;
+    }
+    if (st.stale) {
+      return `<div class="empty tide-empty tide-stale" role="status">${icon('search')}<h3>离线缓存未找到「${esc(q)}」的匹配结果</h3><p class="intro">外部索引刷新失败，当前只检索已缓存的条目；重试后可补全最新结果。</p><button class="link tide-link" type="button" data-explore-retry>重试</button></div>${suggestions}`;
+    }
+    return emptySearch(q, all);
+  }
+
+  function emptySearch(q, all) {
+    const suggestions = renderSuggestions(all, getIndex(), state.limit);
+    return `<div class="empty tide-empty">${icon('search')}<h3>没有匹配「${esc(q)}」的结果</h3><p class="intro">试试更短的关键词，或换一个对象分类。</p><button class="link tide-link" type="button" data-explore-clear>浏览全部模块</button></div>${suggestions}`;
+  }
+
+  function renderTopicDetail(index, topic) {
+    const all = directory(index);
+    const st = externalStatus();
+    const own = all.own.filter((m) => topic.own(m));
+    const external = all.external.filter((x) => topic.external(x));
+    const ownVisible = own.slice(0, state.limit);
+    const extVisibleList = external.slice(0, state.limit);
+    const remaining = (own.length - ownVisible.length) + (external.length - extVisibleList.length);
+    const countText = st.loaded
+      ? `自研 ${own.length} · 外部 ${external.length}`
+      : (!st.failed ? `自研 ${own.length} · 外部加载中…` : `自研 ${own.length} · 外部暂不可用`);
+    return `${backMarkup('返回')}
+      <header class="tide-detail-head">
+        <span class="tile">${icon(topic.icon)}</span>
+        <div><h1>${esc(topic.name)}</h1><p class="meta">${esc(topic.dek)}</p></div>
+      </header>
+      <div class="line tide-line"><span class="meta" role="status">${esc(countText)}</span></div>
+      ${statusNote()}
+      ${ownVisible.length ? `<p class="mini tide-mini">KolaFlow 自研</p><div class="tide-items">${ownVisible.map(ownRow).join('')}</div>` : ''}
+      ${external.length ? `<p class="mini tide-mini">Zhiaon 外部库</p><div class="tide-items">${extVisibleList.map((x) => extRow(x, index)).join('')}</div>` : ''}
+      ${moreButton(remaining)}
+      ${!own.length && !external.length && !(!st.loaded && st.pending) ? emptyMarkup('这个专题暂时没有模块', '筛选规则保持真实，不会用占位条目凑数。') : ''}`;
+  }
+
+  function findApp(index, key) {
+    const target = String(key || '').trim();
+    if (!target) return null;
+    const apps = directory(index).apps;
+    return apps.find((app) => {
+      if (!app) return false;
+      const aliases = Array.isArray(app.aliases) ? app.aliases : [];
+      return String(app.id || '') === target || app.name === target || aliases.includes(target);
+    }) || null;
+  }
+
+  function renderAppDetail(index, key) {
+    const app = findApp(index, key);
+    const st = externalStatus();
+    if (!app) {
+      if (!st.loaded && st.pending) return backMarkup('返回') + statusNote();
+      return backMarkup('返回') + emptyMarkup('没有找到这个应用', '应用分组由人工核定，不会按名称猜测。');
+    }
+    const modules = Array.isArray(app.modules) ? app.modules : [];
+    const own = modules.filter((m) => m && !isExternalModule(m));
+    const same = Array.isArray(app.same) ? app.same.filter(Boolean) : [];
+    const related = Array.isArray(app.related) ? app.related.filter(Boolean) : [];
+    const counts = appCountsText(own, same, related);
+    return `${backMarkup('返回')}
+      <header class="tide-detail-head">
+        <div><h1>${esc(app.name || key)}</h1><p class="meta">${esc(counts || '暂无已核定模块')}</p></div>
+      </header>
+      <p class="tide-app-scope">应用收录范围：自研、外部同类与相关功能（非替代）分组展示；相关功能只是功能相关，不是替代品。</p>
+      ${statusNote()}
+      ${own.length ? `<div class="tide-subgroup"><h3>自研 <span>${own.length}</span></h3><div class="tide-items">${own.slice(0, state.limit).map(ownRow).join('')}</div>${own.length > state.limit ? moreButton(own.length - state.limit) : ''}</div>` : ''}
+      ${same.length ? `<div class="tide-subgroup"><h3>外部同类 <span>${same.length}</span></h3><p class="tide-note">同 App、同主要功能；仅作对照。</p><div class="tide-items">${same.slice(0, state.limit).map((x) => extRow(x, index)).join('')}</div>${same.length > state.limit ? moreButton(same.length - state.limit) : ''}</div>` : ''}
+      ${related.length ? `<div class="tide-subgroup"><h3>相关功能（非替代） <span>${related.length}</span></h3><p class="tide-note">功能相关但不是直接替代品。</p><div class="tide-items">${related.slice(0, state.limit).map((x) => extRow(x, index)).join('')}</div>${related.length > state.limit ? moreButton(related.length - state.limit) : ''}</div>` : ''}
+      ${!own.length && !same.length && !related.length ? emptyMarkup('这个应用暂无可展示模块') : ''}`;
+  }
+
+  function modulesForAuthor(index, authorName) {
+    const all = directory(index);
+    const own = all.own.filter((m) => String(m?.author || '').trim() === authorName);
+    const external = all.external.filter((x) => String(x?.author || '').trim() === authorName);
+    return { own, external, all };
+  }
+
+  function renderAuthorDetail(index, authorName) {
+    const name = String(authorName || '').trim();
+    const st = externalStatus();
+    const { own, external } = modulesForAuthor(index, name);
+    const ownVisible = own.slice(0, state.limit);
+    const extVisibleList = external.slice(0, state.limit);
+    const remaining = (own.length - ownVisible.length) + (external.length - extVisibleList.length);
+    const countText = st.loaded
+      ? `共 ${own.length + external.length} 个模块`
+      : (!st.failed ? `自研 ${own.length} · 外部加载中…` : `自研 ${own.length} · 外部暂不可用`);
+    const hasAny = own.length || external.length;
+    return `${backMarkup('返回')}
+      <header class="tide-detail-head tide-author-head">
+        <div><h1>${esc(name || '作者')}</h1><p class="meta">${esc(countText)}</p></div>
+        ${name ? authorFollowButton(name) : ''}
+      </header>
+      ${statusNote()}
+      ${ownVisible.length ? `<p class="mini tide-mini">KolaFlow 自研</p><div class="tide-items">${ownVisible.map(ownRow).join('')}</div>` : ''}
+      ${external.length ? `<p class="mini tide-mini">Zhiaon 外部库</p><div class="tide-items">${extVisibleList.map((x) => extRow(x, index)).join('')}</div>` : ''}
+      ${moreButton(remaining)}
+      ${!hasAny && !(!st.loaded && st.pending) ? emptyMarkup('没有找到这位作者的模块', '署名来自模块原始作者字段，不按显示名推断。') : ''}`;
+  }
+
+  function resolveShelfItems(index, ids, all) {
+    const ownByKey = new Map();
+    for (const m of all.own) {
+      const key = ownKey(m);
+      if (key) ownByKey.set(key, m);
+      if (m && typeof m.id === 'string') ownByKey.set(m.id.trim(), m);
+    }
+    const resolved = [];
+    const missingExternal = [];
+    for (const id of ids) {
+      const own = ownByKey.get(id);
+      if (own) {
+        resolved.push({ type: 'own', item: own, id });
+        continue;
+      }
+      const ext = indexExternalById(index, id) || all.external.find((x) => stableExtId(x) === id || x.id === id);
+      if (ext) resolved.push({ type: 'ext', item: ext, id });
+      else if (id.startsWith('zhiaon:')) missingExternal.push(id);
+    }
+    return { resolved, missingExternal };
+  }
+
+  function renderShelfList(index, kind) {
+    const all = directory(index);
+    const st = externalStatus();
+    const label = KIND_LABELS[kind];
+    let ids = [];
+    if (kind === 'favs') {
+      ids = [...new Set([...ownFavKeys(), ...shelfIds('externalFavs')])];
+    } else if (kind === 'following') {
+      ids = shelfIds('following');
+    } else if (kind === 'history') {
+      ids = shelfIds('history');
+    } else if (kind === 'updates') {
+      ids = shelfIds('updates');
+    }
+    const { resolved, missingExternal } = resolveShelfItems(index, ids, all);
+    const visible = resolved.slice(0, state.limit);
+    const remaining = resolved.length - visible.length;
+    const ownRows = visible.filter((entry) => entry.type === 'own');
+    const extRows = visible.filter((entry) => entry.type === 'ext');
+    const shelfSnapshot = getShelf();
+    const pendingTag = (id) => {
+      if (!shelfSnapshot || typeof shelfSnapshot.pendingUpdate !== 'function') return '';
+      try {
+        const pending = shelfSnapshot.pendingUpdate(id);
+        return pending ? `<span class="tide-update-tag">${esc(`${pending.from || '新'} → ${pending.to}`)}</span>` : '';
+      } catch { return ''; }
+    };
+    let pendingExt = missingExternal.length > 0 && !st.loaded && st.pending;
+    if (!pendingExt && kind === 'updates' && !st.loaded && st.pending) {
+      // 更新列表在外部索引未就绪时算不出外部版本差，不能提前显示“暂无更新”。
+      const following = shelfIds('following');
+      if (following.some((id) => typeof id === 'string' && id.startsWith('zhiaon:'))) pendingExt = true;
+    }
+    const failedExt = missingExternal.length > 0 && !st.loaded && st.failed;
+    let body = '';
+    if (kind === 'history') {
+      body = `<div class="tide-items">${visible.map(({ item, type }) => (type === 'own' ? ownRow(item) : extRow(item, index))).join('')}</div>`;
+    } else if (kind === 'updates') {
+      body = `${ownRows.length ? `<p class="mini tide-mini">KolaFlow 自研</p><div class="tide-items">${ownRows.map(({ item, id }) => `<div class="tide-update-wrap" data-update-id="${esc(id)}">${pendingTag(id)}${ownRow(item)}</div>`).join('')}</div>` : ''}
+        ${extRows.length ? `<p class="mini tide-mini">Zhiaon 外部库</p><div class="tide-items">${extRows.map(({ item, id }) => `<div class="tide-update-wrap" data-update-id="${esc(id)}">${pendingTag(id)}${extRow(item, index)}</div>`).join('')}</div>` : ''}`;
+    } else {
+      body = `${ownRows.length ? `<p class="mini tide-mini">KolaFlow 自研</p><div class="tide-items">${ownRows.map(({ item }) => ownRow(item)).join('')}</div>` : ''}
+        ${extRows.length ? `<p class="mini tide-mini">Zhiaon 外部库</p><div class="tide-items">${extRows.map(({ item }) => extRow(item, index)).join('')}</div>` : ''}`;
+    }
+    return `${backMarkup('返回')}
+      <header class="tide-detail-head"><div><h1>${esc(label)}</h1><p class="meta">${esc(kind === 'favs' ? '自研收藏与外部书签统一在此查看' : '按书架记录展示，不伪造数量')}</p></div></header>
+      ${statusNote()}
+      ${pendingExt ? `<div class="tide-note tide-loading" role="status">${icon('loader-2', 'tabler-icon-sm')}<span>外部库加载中，部分条目稍后出现…</span></div>` : ''}
+      ${failedExt ? `<div class="tide-error" role="alert"><span>外部索引加载失败，部分外部条目暂时无法显示</span><button class="link tide-link" type="button" data-explore-retry>重试</button></div>` : ''}
+      ${body}
+      ${moreButton(remaining)}
+      ${!resolved.length && !pendingExt ? emptyMarkup(kind === 'favs' ? '还没有收藏' : kind === 'history' ? '还没有查看记录' : kind === 'updates' ? '关注的模块暂时没有更新' : '这里还是空的', kind === 'favs' ? '用书签按钮收藏模块，自研与外部会一起出现在这里。' : kind === 'updates' ? '关注模块出现新版本后，这里会提示版本变化。' : kind === 'history' ? '成功打开模块详情后，最近浏览会记录在这里。' : '浏览模块或关注作者后，记录会出现在这里。') : ''}`;
+  }
+
+  function renderAuthorsFollowed(index) {
+    const names = shelfIds('authors');
+    const all = directory(index);
+    const authorMap = new Map((all.authors || []).map((author) => [String(author?.name || ''), author]));
+    const cards = names.map((name) => authorMap.get(name) || { name, modules: [] });
+    const visible = cards.slice(0, state.limit);
+    return `${backMarkup('返回')}
+      <header class="tide-detail-head"><div><h1>${esc(KIND_LABELS.authorsFollowed)}</h1><p class="meta">${esc(`共 ${names.length} 位作者`)}</p></div></header>
+      ${statusNote()}
+      ${visible.length ? `<div class="tide-author-list">${visible.map(authorCard).join('')}</div>` : emptyMarkup('还没有关注作者', '在作者页或使用关注按钮关注署名作者。')}
+      ${moreButton(cards.length - visible.length)}`;
+  }
+
+  function renderPersonal(index, kind) {
+    if (kind === 'authorsFollowed') return renderAuthorsFollowed(index);
+    return renderShelfList(index, kind);
+  }
+
+  function renderResults() {
+    extVisible = new Map();
+    const index = getIndex();
+    if (!index) {
+      return `<div class="empty error-state tide-empty" role="alert"><span>目录索引尚未就绪，请稍后重试。</span></div>`;
+    }
+    const st = externalStatus();
+    if (state.kind === 'favs' || state.kind === 'following' || state.kind === 'history' || state.kind === 'updates' || state.kind === 'authorsFollowed') {
+      return renderPersonal(index, state.kind);
+    }
+    if (state.topic) {
+      const topic = resolveTopic(state.topic);
+      if (!topic) return `${backMarkup('返回')}${emptyMarkup('没有找到这个专题')}`;
+      return renderTopicDetail(index, topic);
+    }
+    if (state.author) return renderAuthorDetail(index, state.author);
+    if (state.app) return renderAppDetail(index, state.app);
+    const q = state.q.trim();
+    if (!q) return renderNoQuery(index);
+    const result = safeSearch(index, q);
+    return renderQuery(index, result);
+  }
+
+  function syncTabs() {
+    if (!kindsEl) return;
+    kindsEl.setAttribute('data-active-kind', state.kind);
+    const buttons = kindsEl.querySelectorAll('[data-explore-kind]');
+    for (const btn of buttons) {
+      btn.setAttribute('aria-pressed', String(btn.getAttribute('data-explore-kind') === state.kind));
+    }
+  }
+
+  function render() {
+    ensureExternalIfNeeded();
+    if (searchEl && !composing && !inputTimer && document.activeElement !== searchEl && searchEl.value !== state.q) {
+      searchEl.value = state.q;
+    }
+    syncTabs();
+    if (!resultsEl) return;
+    resultsEl.innerHTML = renderResults();
+    const host = getHost();
+    if (host && typeof host.onExploreRoute === 'function') {
+      try { host.onExploreRoute(); } catch { /* 忽略 */ }
+    }
+  }
+
+  function syncURL(replace = false) {
+    if (!hasHistory()) return;
+    if (scrollTimer) { clearTimeout(scrollTimer); scrollTimer = 0; }
+    const url = new URL(location.href);
+    url.searchParams.set('view', 'explore');
+    for (const key of ['cat', 'filter', 'status', 'category', 'tag', 'sort']) url.searchParams.delete(key);
+    if (state.q) url.searchParams.set('q', state.q); else url.searchParams.delete('q');
+    if (state.kind && state.kind !== 'all') url.searchParams.set('kind', state.kind); else url.searchParams.delete('kind');
+    if (state.topic) url.searchParams.set('topic', state.topic); else url.searchParams.delete('topic');
+    if (state.app) url.searchParams.set('app', state.app); else url.searchParams.delete('app');
+    if (state.author) url.searchParams.set('author', state.author); else url.searchParams.delete('author');
+    try {
+      if (replace) history.replaceState(buildHistoryState(existingInternalBack()), '', url);
+      else history.pushState(buildHistoryState(true), '', url);
+    } catch { /* 忽略 */ }
+  }
+
+  function normalizeKind(value) {
+    const key = String(value || '').trim();
+    if (KINDS.has(key)) return key;
+    if (key === 'topic') return 'topics';
+    if (key === 'app') return 'apps';
+    if (key === 'module') return 'modules';
+    if (key === 'author') return 'authors';
+    return '';
+  }
+
+  function open(options = {}) {
+    const opts = options && typeof options === 'object' ? options : {};
+    cancelPendingSearch();
+    saveCurrentEntry();
+    composing = false;
+    let kind = normalizeKind(opts.kind);
+    if (!kind) {
+      if (opts.topic) kind = 'topics';
+      else if (opts.app) kind = 'apps';
+      else if (opts.author) kind = 'authors';
+      else kind = 'all';
+    }
+    state.kind = kind;
+    state.q = typeof opts.q === 'string' ? opts.q : '';
+    state.topic = typeof opts.topic === 'string' ? opts.topic : '';
+    state.app = typeof opts.app === 'string' ? opts.app : '';
+    state.author = typeof opts.author === 'string' ? opts.author : '';
+    state.limit = PAGE_SIZE;
+    state.stack = [];
+    if (searchEl) searchEl.value = state.q;
+  }
+
+  function applyParams(params, saved) {
+    const p = params || new URLSearchParams();
+    cancelPendingSearch();
+    composing = false;
+    let kind = normalizeKind(p.get('kind'));
+    if (!kind) {
+      if (p.get('topic')) kind = 'topics';
+      else if (p.get('app')) kind = 'apps';
+      else if (p.get('author')) kind = 'authors';
+      else kind = 'all';
+    }
+    const next = {
+      kind,
+      q: p.get('q') || '',
+      topic: p.get('topic') || '',
+      app: p.get('app') || '',
+      author: p.get('author') || '',
+    };
+    const savedState = saved && typeof saved === 'object' && saved.view === 'explore' ? saved : null;
+    const sameRoute = Boolean(savedState &&
+      savedState.kind === next.kind &&
+      (savedState.q || '') === next.q &&
+      (savedState.topic || '') === next.topic &&
+      (savedState.app || '') === next.app &&
+      (savedState.author || '') === next.author);
+    state.kind = next.kind;
+    state.q = next.q;
+    state.topic = next.topic;
+    state.app = next.app;
+    state.author = next.author;
+    state.limit = sameRoute ? clampLimit(savedState.limit) : PAGE_SIZE;
+    state.stack = [];
+    if (searchEl) searchEl.value = state.q;
+    return sameRoute ? clampScroll(savedState.scroll) : null;
+  }
+
+  function setQuery(value, opts = {}) {
+    cancelPendingSearch();
+    const next = typeof value === 'string' ? value : '';
+    const changed = next !== state.q;
+    state.q = next;
+    if (searchEl) searchEl.value = next;
+    if (!changed) return;
+    state.limit = PAGE_SIZE;
+    if (state.topic || state.app || state.author || !PUBLIC_KINDS.includes(state.kind)) {
+      state.kind = 'all';
+      state.topic = '';
+      state.app = '';
+      state.author = '';
+      state.stack = [];
+    }
+    if (!opts.silent) {
+      render();
+      scrollTop();
+      syncURL(true);
+    }
+  }
+
+  function scrollTop() {
+    try { window.scrollTo(0, 0); } catch { /* 忽略 */ }
+  }
+
+  function restoreScrollTo(y) {
+    const target = clampScroll(y);
+    try { window.scrollTo(0, target); } catch { /* 忽略 */ }
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        try { window.scrollTo(0, target); } catch { /* 忽略 */ }
+      });
+    }
+  }
+
+  function navigate(next) {
+    commitLiveQuery();
+    saveCurrentEntry();
+    cancelPendingSearch();
+    state.stack.push({
+      kind: state.kind, q: state.q, topic: state.topic, app: state.app, author: state.author,
+      limit: state.limit, scroll: currentScroll(),
+    });
+    state.kind = next.kind || 'all';
+    state.topic = next.topic || '';
+    state.app = next.app || '';
+    state.author = next.author || '';
+    state.limit = PAGE_SIZE;
+    render();
+    scrollTop();
+    syncURL(false);
+  }
+
+  function resetToAll() {
+    cancelPendingSearch();
+    composing = false;
+    state.kind = 'all';
+    state.q = '';
+    state.topic = '';
+    state.app = '';
+    state.author = '';
+    state.limit = PAGE_SIZE;
+    state.stack = [];
+    if (searchEl) searchEl.value = '';
+    render();
+  }
+
+  function hasBack() {
+    return state.stack.length > 0 || Boolean(state.topic || state.app || state.author) ||
+      ['favs', 'following', 'authorsFollowed', 'history', 'updates'].includes(state.kind);
+  }
+
+  function back() {
+    if (!hasBack()) return false;
+    cancelPendingSearch();
+    if (hasHistory() && history.length > 1 && existingInternalBack()) {
+      try { history.back(); return true; } catch { /* 回退到内存栈 */ }
+    }
+    const prev = state.stack.pop();
+    if (prev) {
+      state.kind = prev.kind || 'all';
+      state.q = typeof prev.q === 'string' ? prev.q : '';
+      state.topic = prev.topic || '';
+      state.app = prev.app || '';
+      state.author = prev.author || '';
+      state.limit = clampLimit(prev.limit);
+      if (searchEl) searchEl.value = state.q;
+      render();
+      const y = clampScroll(prev.scroll);
+      restoreScrollTo(y);
+      syncURL(true);
+    } else {
+      state.kind = 'all';
+      state.topic = '';
+      state.app = '';
+      state.author = '';
+      state.limit = PAGE_SIZE;
+      render();
+      scrollTop();
+      syncURL(true);
+    }
+    return true;
+  }
+
+  function setKind(kind) {
+    const next = normalizeKind(kind);
+    if (!next) return;
+    // 切换分类前先落定当前输入框中的查询词，避免旧定时器回写或查询与筛选错位。
+    commitLiveQuery();
+    saveCurrentEntry();
+    cancelPendingSearch();
+    if (state.kind === next && !state.topic && !state.app && !state.author) return;
+    state.kind = next;
+    state.topic = '';
+    state.app = '';
+    state.author = '';
+    state.limit = PAGE_SIZE;
+    state.stack = [];
+    render();
+    scrollTop();
+    syncURL(false);
+  }
+
+  function applySearchInput() {
+    cancelPendingSearch();
+    const next = searchEl ? searchEl.value || '' : '';
+    if (next === state.q) return;
+    state.q = next;
+    state.limit = PAGE_SIZE;
+    if (state.topic || state.app || state.author || !PUBLIC_KINDS.includes(state.kind)) {
+      state.kind = 'all';
+      state.topic = '';
+      state.app = '';
+      state.author = '';
+      state.stack = [];
+    }
+    render();
+    scrollTop();
+    syncURL(true);
+  }
+
+  function commitLiveQuery() {
+    if (!searchEl || composing || !isExploreActive()) return;
+    const live = searchEl.value || '';
+    if (live === state.q) return;
+    applySearchInput();
+  }
+
+  function queueSearch() {
+    cancelPendingSearch();
+    if (!isExploreActive()) return;
+    inputTimer = setTimeout(() => {
+      inputTimer = 0;
+      if (!isExploreActive()) return;
+      applySearchInput();
+    }, 120);
+  }
+
+  function bindListeners() {
+    if (listenersBound) return;
+    listenersBound = true;
+    if (searchEl) {
+      searchEl.addEventListener('compositionstart', () => {
+        composing = true;
+        cancelPendingSearch();
+      });
+      searchEl.addEventListener('compositionend', () => {
+        composing = false;
+        if (isExploreActive()) queueSearch();
+        else cancelPendingSearch();
+      });
+      searchEl.addEventListener('input', (e) => {
+        if (composing || e?.isComposing) return;
+        if (!isExploreActive()) { cancelPendingSearch(); return; }
+        queueSearch();
+      });
+      searchEl.addEventListener('keydown', (e) => {
+        if (e?.key !== 'Enter') return;
+        if (e?.isComposing || composing || e?.keyCode === 229) return;
+        e.preventDefault?.();
+        cancelPendingSearch();
+        if (!isExploreActive()) return;
+        applySearchInput();
+      });
+    }
+    if (kindsEl) {
+      kindsEl.addEventListener('click', (e) => {
+        const btn = e.target?.closest?.('[data-explore-kind]');
+        if (!btn) return;
+        e.preventDefault?.();
+        setKind(btn.getAttribute('data-explore-kind'));
+      });
+    }
+    if (resultsEl) {
+      resultsEl.addEventListener('click', (e) => {
+        // 个人空间统一代理的书签/关注按钮：这里只让事件继续冒泡，不重复处理。
+        if (e.target?.closest?.('[data-shelf-fav], [data-shelf-follow], [data-shelf-author], [data-self-fav]')) return;
+        const retry = e.target?.closest?.('[data-explore-retry]');
+        if (retry) { e.preventDefault?.(); retryExternal(); return; }
+        const more = e.target?.closest?.('[data-explore-more]');
+        if (more) {
+          e.preventDefault?.();
+          const y = currentScroll();
+          saveCurrentEntry();
+          state.limit = clampLimit(state.limit + PAGE_SIZE);
+          render();
+          restoreScrollTo(y);
+          syncURL(true);
+          return;
+        }
+        const backBtn = e.target?.closest?.('[data-explore-back]');
+        if (backBtn) { e.preventDefault?.(); back(); return; }
+        const clear = e.target?.closest?.('[data-explore-clear]');
+        if (clear) {
+          e.preventDefault?.();
+          saveCurrentEntry();
+          resetToAll();
+          scrollTop();
+          syncURL(false);
+          return;
+        }
+        const suggest = e.target?.closest?.('[data-explore-suggest]');
+        if (suggest) {
+          e.preventDefault?.();
+          saveCurrentEntry();
+          cancelPendingSearch();
+          const term = suggest.getAttribute('data-explore-suggest') || '';
+          state.kind = 'all';
+          state.topic = '';
+          state.app = '';
+          state.author = '';
+          state.stack = [];
+          state.limit = PAGE_SIZE;
+          state.q = term;
+          if (searchEl) searchEl.value = term;
+          render();
+          scrollTop();
+          syncURL(false);
+          return;
+        }
+        const topicBtn = e.target?.closest?.('[data-explore-topic]');
+        if (topicBtn) { e.preventDefault?.(); navigate({ kind: 'topics', topic: topicBtn.getAttribute('data-explore-topic') }); return; }
+        const appBtn = e.target?.closest?.('[data-explore-app]');
+        if (appBtn) { e.preventDefault?.(); navigate({ kind: 'apps', app: appBtn.getAttribute('data-explore-app') }); return; }
+        const authorBtn = e.target?.closest?.('[data-explore-author]');
+        if (authorBtn) {
+          e.preventDefault?.();
+          e.stopPropagation?.();
+          navigate({ kind: 'authors', author: authorBtn.getAttribute('data-explore-author') });
+          return;
+        }
+        const selfBtn = e.target?.closest?.('[data-explore-self]');
+        if (selfBtn) {
+          e.preventDefault?.();
+          const key = selfBtn.getAttribute('data-explore-self');
+          const host = getHost();
+          if (host && typeof host.openSelf === 'function') {
+            try { host.haptic?.('light'); } catch { /* 忽略 */ }
+            host.openSelf(key, selfBtn);
+          }
+          return;
+        }
+        const extBtn = e.target?.closest?.('[data-explore-ext]');
+        if (extBtn) {
+          e.preventDefault?.();
+          const key = extBtn.getAttribute('data-explore-ext');
+          const item = extVisible.get(key);
+          const host = getHost();
+          if (item && host && typeof host.openExternalItem === 'function') {
+            try { host.haptic?.('light'); } catch { /* 忽略 */ }
+            host.openExternalItem(item, extBtn);
+          }
+          return;
+        }
+      });
+      resultsEl.addEventListener('error', (e) => {
+        const img = e.target;
+        if (!img || !img.matches) return;
+        if (img.matches('img[data-explore-ext-avatar]')) img.remove?.();
+        else if (img.matches('img[data-explore-fallback-icon]')) img.remove?.();
+      }, true);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('scroll', scheduleScrollSave, { passive: true });
+      window.addEventListener('scrollend', persistScroll, { passive: true });
+      window.addEventListener('pagehide', persistScroll);
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'hidden') persistScroll();
+        });
+      }
+    }
+  }
+
+  function onViewChange(v) {
+    if (v === 'explore') { ensureExternalIfNeeded(); return; }
+    cancelPendingSearch();
+    if (scrollTimer) { clearTimeout(scrollTimer); scrollTimer = 0; }
+  }
+
+  bindListeners();
+
+  window.__tideExplore = {
+    open,
+    render,
+    refresh: render,
+    syncURL,
+    applyParams,
+    getQuery: () => state.q,
+    getLiveQuery: () => (searchEl ? searchEl.value || '' : state.q),
+    cancelPending: cancelPendingSearch,
+    commitLiveQuery,
+    saveScroll: persistScroll,
+    restoreScroll: restoreScrollTo,
+    setQuery,
+    hasBack,
+    handleBack: back,
+    back,
+    onViewChange,
+    currentState: () => ({ ...state, stack: state.stack.slice() }),
+  };
+})();

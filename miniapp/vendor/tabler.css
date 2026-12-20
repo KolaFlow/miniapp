@@ -1,0 +1,10 @@
+/*!
+ * Tabler 1.7.5 载入包装：把整个 Tabler（含 Bootstrap 5 兼容组件类）放进
+ * 最底层的 `tabler` 级联层，供 tokens.css / app.css 在其上覆盖 Luma 皮肤。
+ *
+ * 不要改成普通的 <link rel="stylesheet" href="tabler.min.css">：
+ * 未分层的 Tabler 规则会压过所有 @layer 内的 Luma 样式。
+ */
+@layer tabler;
+@import url("./tabler.part1.css?v=ca1df156a172") layer(tabler);
+@import url("./tabler.part2.css?v=00b94d2a3682") layer(tabler);

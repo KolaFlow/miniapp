@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="surge-log-ver" content="12dd5d9d0f02">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0e1921" media="(prefers-color-scheme: dark)">
+  <title>KolaFlow · Tide 潮汐</title>
+  <link rel="preconnect" href="https://son.zhiaon.top" crossorigin>
+  <link rel="dns-prefetch" href="https://is1-ssl.mzstatic.com">
+  <script src="/telegram-web-app.js" defer fetchpriority="low"></script>
+  <!-- Tabler 1.7.5（Bootstrap 5 兼容组件底座）+ Tide · 潮汐令牌与组件层 -->
+  <link rel="stylesheet" href="/vendor/tabler.css">
+  <link rel="stylesheet" href="/tokens.css">
+  <link rel="stylesheet" href="/tabler-luma.css">
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/tide.css">
+  <link rel="stylesheet" href="/detail.css">
+  <link rel="stylesheet" href="/shelf.css">
+  <script>
+    // 首帧前同步明暗标记，避免深色模式闪白；Telegram 内由 app.js 校正。
+    (() => {
+      const dark = typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
+      const theme = dark ? "dark" : "light";
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.dataset.bsTheme = theme;
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip-link" id="skip-link" href="#discover">跳到主要内容</a>
+  <header class="hero appbar">
+    <div class="hero-top">
+      <div class="brand-lockup">
+        <span class="brand-badge"><img class="brand-mark" src="/kolaflow-icon.png" width="32" height="32" alt="" decoding="async"></span>
+        <span class="brand-name">KolaFlow</span>
+        <span class="role-badge" id="role-badge" role="status" hidden aria-label="身份未确认"></span>
+      </div>
+      <div class="tide-actions">
+        <button class="tide-icon-btn" id="tide-favs" type="button" aria-label="我的收藏">
+          <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-bookmark"></use></svg>
+        </button>
+        <button class="who btn btn-ghost-secondary" id="who" type="button" aria-label="进入我的" hidden>
+          <span class="who-initial" id="who-initial" hidden></span>
+          <img class="who-avatar" id="who-avatar" alt="" hidden>
+          <span class="who-name" id="who-name"></span>
+          <svg class="tabler-icon who-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-chevron-right"></use></svg>
+        </button>
+      </div>
+    </div>
+    <div class="page-heading" id="page-heading" hidden>
+      <p class="hero-sub text-secondary" id="hero-sub">Surge 配置与模块</p>
+      <h1 class="page-title" id="page-title">发现</h1>
+    </div>
+  </header>
+
+  <section class="discover" id="discover" aria-label="发现" tabindex="-1">
+    <div id="home-content"></div>
+  </section>
+
+  <div class="source-segment nav nav-pills" id="library-source" role="group" aria-label="模块来源" hidden>
+    <button class="nav-link source-btn" data-source="explore" type="button" aria-pressed="true">全部</button>
+    <button class="nav-link source-btn" data-source="lib" type="button" aria-pressed="false">自研</button>
+    <button class="nav-link source-btn" data-source="external" type="button" aria-pressed="false">外部</button>
+  </div>
+
+  <section class="explore" id="explore" hidden aria-label="搜索与发现" tabindex="-1">
+    <label class="lookup tide-lookup">
+      <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-search"></use></svg>
+      <input id="explore-search" type="search" placeholder="搜索模块、作者或功能" aria-label="搜索模块、作者或功能" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+    </label>
+    <div class="tide-kinds" id="explore-kinds" role="group" aria-label="结果分类">
+      <button class="tide-kind" data-explore-kind="all" type="button" aria-pressed="true">全部</button>
+      <button class="tide-kind" data-explore-kind="apps" type="button" aria-pressed="false">应用</button>
+      <button class="tide-kind" data-explore-kind="modules" type="button" aria-pressed="false">模块</button>
+      <button class="tide-kind" data-explore-kind="authors" type="button" aria-pressed="false">作者</button>
+      <button class="tide-kind" data-explore-kind="topics" type="button" aria-pressed="false">专题</button>
+    </div>
+    <div id="explore-results" class="tide-results"></div>
+  </section>
+
+  <div class="toolbar" id="tabs" role="search" aria-label="自研模块筛选" hidden>
+    <label class="library-search input-icon">
+      <span class="sr-only">搜索自研模块</span>
+      <span class="input-icon-addon"><svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-search"></use></svg></span>
+      <input class="form-control" id="lib-search" type="search" placeholder="搜索自研模块" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+    </label>
+    <div class="category-picker">
+      <select class="form-select" id="category-select" aria-label="模块分类" hidden></select>
+    </div>
+    <button class="btn btn-icon btn-ghost-secondary tool-button" id="fav-filter" type="button" aria-label="只看收藏" aria-pressed="false">
+      <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-star"></use></svg>
+    </button>
+    <button class="btn btn-icon btn-ghost-secondary tool-button" id="permission-filter" type="button" aria-label="查看导入权限">
+      <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-shield-lock"></use></svg>
+    </button>
+  </div>
+  <div class="category-scroll" id="category-scroll" hidden>
+    <div class="category-chips nav" id="category-chips" role="group" aria-label="模块分类"></div>
+  </div>
+  <details class="tide-filter-more" id="lib-filter-more" hidden>
+    <summary>状态与能力筛选</summary>
+    <div class="status-filters" id="status-filters" role="group" aria-label="模块状态筛选" hidden></div>
+    <div class="quick-filters" id="quick-filters" role="group" aria-label="快捷筛选" hidden>
+      <button class="quick-filter" data-quick-filter="all" aria-pressed="true" type="button">全部</button>
+      <button class="quick-filter" data-quick-filter="mitm" aria-pressed="false" type="button">需 MITM</button>
+      <button class="quick-filter" data-quick-filter="script" aria-pressed="false" type="button">含脚本</button>
+      <button class="quick-filter" data-quick-filter="params" aria-pressed="false" type="button">可配参数</button>
+    </div>
+  </details>
+  <div class="list-summary" id="list-summary" hidden>
+    <span id="count" aria-live="polite"></span>
+    <span id="summary-meta"></span>
+    <button class="list-sort" id="list-sort" type="button" aria-pressed="false">按更新</button>
+  </div>
+  <div class="perm-banner alert" id="perm-banner" hidden>
+    <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-shield-lock"></use></svg>
+    <span id="perm-banner-message" role="status" aria-live="polite">正在检查会员状态…</span>
+    <button class="btn btn-sm btn-primary" id="perm-banner-btn" type="button">去设置</button>
+  </div>
+  <main id="modules" class="list" tabindex="-1" hidden></main>
+
+  <section id="external" class="external" hidden aria-label="外部模块库" tabindex="-1">
+    <div class="ext-intro">
+      <p class="ext-eyebrow">ZHIAON · 社区模块</p>
+      <p>按分类、标签与关键词筛选，找到适合你的 Surge 模块。</p>
+    </div>
+    <search>
+      <div class="ext-toolbar">
+        <label class="ext-search-wrap input-icon">
+          <span class="sr-only">搜索外部模块</span>
+          <span class="input-icon-addon"><svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-search"></use></svg></span>
+          <input id="ext-search" class="form-control ext-search" name="q" type="search" aria-label="搜索外部模块" placeholder="搜索外部模块…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+        </label>
+        <button class="btn btn-outline-secondary ext-filter-toggle" id="ext-filter-toggle" type="button" aria-haspopup="dialog" aria-controls="ext-filter" aria-expanded="false">
+          <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-filter"></use></svg>
+          <span>筛选</span>
+          <b class="badge ext-filter-badge" id="ext-filter-badge" hidden>0</b>
+        </button>
+      </div>
+    </search>
+    <div class="ext-results-bar">
+      <div class="ext-sort nav nav-pills" id="ext-sort" role="group" aria-label="排序方式">
+        <button class="nav-link ext-sort-btn" type="button" data-ext-sort="recommended" aria-pressed="true">默认顺序</button>
+        <button class="nav-link ext-sort-btn" type="button" data-ext-sort="name" aria-pressed="false">名称</button>
+      </div>
+      <p class="ext-meta text-secondary" id="ext-meta" role="status" aria-live="polite">正在加载外部模块索引…</p>
+    </div>
+    <div class="ext-active" id="ext-active" hidden></div>
+    <div id="ext-list" class="ext-list"></div>
+    <button type="button" id="ext-load-more" class="btn btn-outline-primary ext-reset mt-3" aria-controls="ext-list" hidden>加载更多</button>
+  </section>
+
+  <dialog id="ext-filter" aria-labelledby="ext-filter-title">
+    <div class="ext-filter-head modal-header">
+      <div>
+        <p class="ext-eyebrow">筛选模块</p>
+        <h2 id="ext-filter-title">缩小范围</h2>
+      </div>
+      <button class="btn btn-icon btn-ghost-secondary ext-filter-close" id="ext-filter-close" type="button" aria-label="关闭筛选">
+        <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-x"></use></svg>
+      </button>
+    </div>
+    <div class="ext-filter-body">
+      <section class="ext-filter-group" aria-labelledby="ext-filter-category-title">
+        <div class="ext-filter-group-head"><h3 id="ext-filter-category-title">分类</h3><span>单选</span></div>
+        <div class="ext-filter-options" id="ext-filter-categories"></div>
+      </section>
+      <section class="ext-filter-group" aria-labelledby="ext-filter-tag-title">
+        <div class="ext-filter-group-head"><h3 id="ext-filter-tag-title">标签</h3><span>单选</span></div>
+        <div class="ext-tag-options" id="ext-filter-tags"></div>
+      </section>
+    </div>
+    <div class="ext-filter-actions">
+      <button class="btn btn-outline-secondary ext-filter-reset" id="ext-filter-reset" type="button">重置</button>
+      <button class="btn btn-primary ext-filter-apply" id="ext-filter-apply" type="button">查看模块</button>
+    </div>
+  </dialog>
+
+  <dialog id="ext-detail" tabindex="-1" aria-labelledby="ext-detail-title">
+    <div class="ext-detail-head modal-header">
+      <div class="ext-detail-identity">
+        <span class="ext-detail-avatar" id="ext-detail-avatar"></span>
+        <div class="ext-detail-copy">
+          <p class="ext-eyebrow">外部模块</p>
+          <h2 id="ext-detail-title">模块详情</h2>
+          <p class="ext-detail-sub" id="ext-detail-sub"></p>
+        </div>
+      </div>
+      <button class="btn btn-icon btn-ghost-secondary ext-filter-close ext-detail-close" id="ext-detail-close" type="button" aria-label="关闭详情">
+        <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-x"></use></svg>
+      </button>
+    </div>
+    <div class="ext-detail-body" id="ext-detail-body"></div>
+  </dialog>
+
+  <dialog id="modal" tabindex="-1" aria-labelledby="modal-title">
+    <div class="modal-head modal-header">
+      <div class="modal-identity">
+        <span class="modal-icon" id="modal-icon" hidden></span>
+        <div class="modal-copy">
+          <h2 id="modal-title">模块详情</h2>
+          <div class="modal-sub" id="modal-sub"></div>
+        </div>
+      </div>
+      <button class="btn btn-icon btn-ghost-secondary modal-close" id="modal-close" aria-label="关闭" type="button">
+        <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-x"></use></svg>
+      </button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </dialog>
+
+  <dialog id="config-dialog" tabindex="-1" aria-labelledby="config-dialog-title">
+    <div class="config-dialog-head modal-header">
+      <div>
+        <h2 id="config-dialog-title">配置详情</h2>
+        <p class="config-dialog-sub" id="config-dialog-sub"></p>
+      </div>
+      <button class="btn btn-icon btn-ghost-secondary config-dialog-close" id="config-close" type="button" aria-label="关闭配置详情">
+        <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-x"></use></svg>
+      </button>
+    </div>
+    <div class="config-dialog-body" id="config-dialog-body"><pre id="config-dialog-content"></pre></div>
+  </dialog>
+
+  <!-- Surge 更新日志：通道优先（正式版 / Beta），正式版内按平台分组 -->
+  <section class="surge" id="surge" hidden aria-label="Surge 更新日志" tabindex="-1">
+    <div class="updates-hero card">
+      <div>
+        <p class="home-kicker">KolaFlow Mini App</p>
+        <h2>Tide <span>· 潮汐</span></h2>
+        <p id="updates-version">Tide 潮汐</p>
+      </div>
+      <button class="btn btn-sm btn-outline-primary updates-more" id="app-changelog" type="button">小程序日志</button>
+    </div>
+    <div class="surge-tabs nav nav-pills" role="tablist" aria-label="更新通道">
+      <button class="nav-link surge-tab" data-channel="stable" type="button" role="tab" aria-pressed="true">正式版</button>
+      <button class="nav-link surge-tab" data-channel="beta" type="button" role="tab" aria-pressed="false">Beta</button>
+    </div>
+    <div class="surge-body" id="surge-body"></div>
+  </section>
+
+  <section class="profile" id="profile" hidden aria-label="我的" tabindex="-1"></section>
+
+  <section class="session-expired" id="session-expired" hidden aria-labelledby="session-expired-title" tabindex="-1">
+    <div class="session-card card">
+      <div class="session-mark" aria-hidden="true">
+        <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-alert-circle"></use></svg>
+      </div>
+      <h2 class="session-title" id="session-expired-title">会话已过期</h2>
+      <p class="session-copy" id="session-copy">小程序在后台停留太久，需要重新验证 Telegram 身份。</p>
+      <div class="session-actions btn-list">
+        <button class="btn btn-primary" id="session-retry" type="button">重新验证</button>
+        <button class="btn btn-outline-secondary" id="session-close" type="button">关闭小程序</button>
+      </div>
+      <p class="session-status" id="session-status" role="status" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <nav class="dock" id="dock" aria-label="主导航">
+    <button class="nav-link dock-btn" data-view="home" type="button" aria-current="page">
+      <svg class="tabler-icon dock-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-home"></use></svg><span>发现</span>
+    </button>
+    <button class="nav-link dock-btn" data-view="explore" type="button">
+      <svg class="tabler-icon dock-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-layout-grid"></use></svg><span>模块</span>
+    </button>
+    <button class="nav-link dock-btn" data-view="surge" type="button">
+      <svg class="tabler-icon dock-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-activity"></use></svg><span>更新</span>
+    </button>
+    <button class="nav-link dock-btn" data-view="me" type="button">
+      <svg class="tabler-icon dock-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-user"></use></svg><span>我的</span>
+    </button>
+  </nav>
+
+  <template id="tide-art">
+<svg class="tide-coast" viewBox="0 0 720 340" preserveAspectRatio="xMaxYMax slice" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="t-sky" x2="0.25" y2="1">
+      <stop stop-color="var(--sky0,#b2e2eb)"/><stop offset=".64" stop-color="var(--sky1,#fff2cd)"/><stop offset="1" stop-color="var(--sky2,#f9b594)"/>
+    </linearGradient>
+    <linearGradient id="t-haze"><stop stop-color="var(--haze,#e2f3ed)"/><stop offset=".47" stop-color="var(--haze,#e2f3ed)" stop-opacity=".85"/><stop offset=".74" stop-color="var(--haze,#e2f3ed)" stop-opacity="0"/></linearGradient>
+    <linearGradient id="t-sea" x2=".15" y2="1"><stop stop-color="var(--tsea,#70c6c1)"/><stop offset="1" stop-color="var(--bsea,#167b91)"/></linearGradient>
+    <linearGradient id="t-sun" x2="0" y2="1"><stop stop-color="var(--tsun,#ff9b5c)"/><stop offset="1" stop-color="var(--bsun,#ffcb83)"/></linearGradient>
+    <linearGradient id="t-rays"><stop stop-color="#fff2a6" stop-opacity="0"/><stop offset="1" stop-color="#fff2a6"/></linearGradient>
+    <path id="t-pine" d="M0 0l-5 16 2-1-5 11 4-1-7 12 9-3v8h4v-8l9 3-7-12 4 1-5-11 2 1Z"/>
+    <path id="t-bird" d="M0 0q10-1 16 7 5-9 20-9-14 3-19 15Q10 4 0 0Z"/>
+  </defs>
+  <path fill="url(#t-sky)" d="M0 0h720v340H0Z"/>
+  <circle cx="495" cy="134" r="76" fill="var(--shine,#fff1c0)" opacity=".35"/>
+  <circle cx="495" cy="134" r="59" fill="url(#t-sun)"/>
+  <g fill="var(--cloud,#fff9df)">
+    <path opacity=".86" d="M320 96h75q4-6 21-6 8-17 31-6 18-2 25 6l36 3-38 2-1 2H320ZM653 59h17q10-8 19-5 14-16 31-14v22h-91Z"/>
+    <path opacity=".72" d="M397 159q51-5 114 0l-13 2h-37l-5 3-37-2-71-1ZM526 118h32c8-6 24-6 30-2l37 3-72 2ZM329 60l26-2 21 2-19 2Z"/>
+  </g>
+  <g class="tide-stars" fill="#fff4bc">
+    <circle cx="385" cy="51" r="2.1"/><circle cx="435" cy="28" r="1.8"/><circle cx="506" cy="38" r="1.2"/><circle cx="645" cy="92" r="2"/><circle cx="671" cy="22" r="1.5"/><path d="M547 37l2 7 7 2-7 1-2 7-2-7-7-1 7-2Z"/>
+  </g>
+  <g fill="var(--bird,#175069)"><use href="#t-bird" transform="translate(377 124) scale(.68) rotate(7)"/><use href="#t-bird" transform="translate(408 101) scale(.44) rotate(-8)"/><use href="#t-bird" transform="translate(417 138) scale(.38) rotate(-13)"/></g>
+  <path fill="var(--ridge,#94c4c3)" d="M0 190l244-13 50 29 54-8 28-12 15 2 17-8 11 2 30 18 20 9 32-6 49-21 14 2 52-37 20 3 31-16 53-17v110H0Z"/>
+  <path fill="var(--near,#4895a3)" d="M0 208l231-11 61 12 45-2 35-9 32-2 18 9 14-1 48 20 51-11 109-48 76-3v94H0Z"/>
+  <path fill="url(#t-sea)" d="M0 220h720v120H0Z"/>
+  <g fill="var(--glint,#fff3c7)">
+    <path d="M0 220h567l-55 2 9 2-64 1-63-2H0ZM457 231l43-2 36 2-23 2 6 3-62 1 12-3ZM437 246l54-3 42 2-55 3ZM483 252l35-1-9 2 4 2-37 1ZM474 265l28-1-18 3ZM467 274h20l-5 2h-34ZM439 284h17l6 2h-38ZM305 239h74l-12 2h-71ZM360 261h32l-8 2h-34ZM339 276l24-2-6 3h-39ZM293 298l41-2-10 3h-50ZM376 314l29-2-10 3h-32Z"/>
+    <path opacity=".7" d="M257 249h46l18 2h-73ZM381 235h38l-6 2h-25ZM412 269h27l-11 2h-21ZM377 297h36l-6 2h-33ZM335 310h20l-15 3h-16ZM196 326h66l-43 4h-45Z"/>
+  </g>
+  <path fill="url(#t-haze)" d="M0 0h720v340H0Z"/>
+  <g class="tide-isle">
+    <path fill="#246679" d="m510 239 20-17 11-4 12-13 61-19 22-16 46-11 38 2v123Z"/>
+    <path fill="#173f57" d="m493 269 37-40 27-4 10-11 38-8 12-22 54-14 49 10v126Z"/>
+    <path fill="#408b78" d="m494 262 31-37 18-9 15-18 26-8 11-9 37-6 46-15 42 8v37l-38-11-38 5-4 8-55 4-9 16-32 4-9 13Z"/>
+    <path fill="#9abc72" d="m528 224 15-8 16-20 26-8 12-9 29-4 61-14-14 10-41 15-45 10-16 11-14-1-17 14Z"/>
+    <path fill="#2a746b" d="M620 179q6-20 19-17 3-9 13-6 11-19 28-5 12-21 40-17v46l-47-10Z"/>
+    <g fill="#12475a"><use href="#t-pine" transform="translate(680 109) scale(1.3)"/><use href="#t-pine" transform="translate(705 76) scale(2.1)"/><use href="#t-pine" transform="translate(664 130) scale(.74)"/><use href="#t-pine" transform="translate(651 136) scale(.6)"/></g>
+    <g stroke="#335265" stroke-width="2.5" fill="none"><path d="m560 193 75-21m-72 14v10m13-14v10m43-24v11m14-13v10"/></g>
+    <path fill="#fff6da" d="m590 100-11 88 39-6-12-82Z"/><path fill="#d4d9ca" d="m600 103 2 82 16-3-12-79Z"/>
+    <path fill="#e45835" d="m587 121-2 19h26l-3-19Zm-4 37-2 19 35-4-3-18Z"/>
+    <path fill="#193e55" d="M582 97h31l-5 8h-21Zm6-18h19v18h-19Z"/>
+    <path fill="#fff1a3" d="M590 82h8v13h-8Zm10 0h4v13h-4Z"/>
+    <path fill="#cf4827" d="m583 80 15-13 14 13Z"/>
+    <path fill="none" stroke="#163f52" stroke-width="2" d="M598 70V58m-15 39v-8h30v8m-25-9v9m19-9v9"/>
+    <path fill="#173d50" d="M593 109h4v8h-4Zm0 36h4v8h-4Zm0 42v-9q4-5 8 0v8Z"/>
+    <path fill="#fff3d6" d="M619 170v23l43-9v-17l-25-3-6-7Z"/><path fill="#aabfc1" d="m639 189 23-5v-17l-23 3Z"/>
+    <path fill="#cf4e2c" d="m615 172 15-18 28 1 9 13-26 4-11-14-10 14Z"/>
+    <path fill="#25445c" d="M626 192v-14h7v12Zm18-17h5v6h-5Zm10-2h5v6h-5Z"/>
+    <path fill="#1a5260" d="M460 304l16-20 17-4 13-23 24 2 18-12 24-1 17-17 18-3 7-11 24-4 19-12 22 5 19-15 22-5v156H447Z"/>
+    <path fill="#11394f" d="m464 308 28-23 22-9 11-14 8 10 47-7 26-26 26 7 25-25 25 8 38-24v135H412Z"/>
+    <path fill="#397c70" d="m457 302 20-21 15-2 14-24 26-1 17-10 23 1 16-17 21-3 12-15 22 2 13-16 20 2-14 7-15 17-37 8-15 15-41 13-37 3-22 25Z"/>
+    <path fill="#82b481" d="m475 283 17-7 15-23 25 1 17-10 24-1-20 5-18 10-25-1-15 22Z"/>
+    <path fill="#103245" d="m301 340 60-19 26 1 25-18 25 4 23-16 15 2 11 10 18-8 23-18 33 2 29-16 32-7 19-15 36-12 44-29v139Z"/>
+    <path fill="#266561" d="m337 331 37-15 14 1 15-9 10-8 24 7 21-18 19 3 11 14-18-8-13 2-15 14-20-3-19 8-10 10Zm149-25 42-32 33 5-18 4-13-2Z"/>
+    <g fill="#092f3d"><use href="#t-pine" transform="translate(592 242) scale(1.4)"/><use href="#t-pine" transform="translate(621 223) scale(1.6)"/><use href="#t-pine" transform="translate(644 193) scale(2.4)"/><use href="#t-pine" transform="translate(665 217) scale(1.8)"/><use href="#t-pine" transform="translate(689 164) scale(3.3)"/><use href="#t-pine" transform="translate(719 133) scale(4.1)"/><path d="m452 340 89-23 42-28 60-33 77-24v108Z"/></g>
+  </g>
+  <path class="tide-beam" d="M595 85 334 49v73l261-32Z" fill="url(#t-rays)" opacity=".32"/>
+  <g transform="translate(386 222)">
+    <path fill="#1c5262" d="M-7 24h42l-6 5H-1Z"/>
+    <path fill="#fff9dc" d="M14 21H-4L14-8Zm3 0h14L17 0Z"/>
+  </g>
+</svg>
+  </template>
+
+  <div class="toast" id="toast" role="status" popover="manual"></div>
+
+  <script src="modules-data.js" defer></script>
+  <script src="catalog-core.js" defer></script>
+  <script src="shelf.js" defer></script>
+  <script src="explore.js" defer></script>
+  <script src="console-live.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>

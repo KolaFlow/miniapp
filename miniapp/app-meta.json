@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "version": "4.0.0",
+  "changelog": [
+    {
+      "version": "4.0.0",
+      "date": "2026-12-20",
+      "items": [
+        "Tide · 潮汐开源示例版本：使用合成模块目录、外部目录与 Surge 更新日志样例运行完整前端",
+        "提供会员、非会员、会话过期与服务错误四种演示模式"
+      ]
+    }
+  ],
+  "installBase": "https://miniapp.example.invalid",
+  "links": {
+    "group": "",
+    "channel": "",
+    "group_id": "",
+    "channel_id": "",
+    "bot": "https://t.me/kolaflow_miniapp_demo_bot"
+  }
+}

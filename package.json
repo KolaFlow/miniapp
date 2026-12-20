@@ -1,0 +1,20 @@
+{
+  "name": "kolaflow-miniapp",
+  "version": "4.0.0",
+  "private": true,
+  "description": "KolaFlow Telegram Mini App (Tide · 潮汐) — open-source frontend and synthetic demo",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "go run ./cmd/kolaflow build",
+    "build:check": "go run ./cmd/kolaflow build --check",
+    "demo": "node demo/server.mjs",
+    "test:go": "go test ./...",
+    "test:node": "node --test tests/*.test.mjs",
+    "test": "npm run test:go && npm run test:node",
+    "verify": "npm run build:check && npm run test"
+  },
+  "engines": {
+    "node": ">=26 <27"
+  }
+}

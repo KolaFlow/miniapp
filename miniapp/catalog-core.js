@@ -1,0 +1,791 @@
+(() => {
+  'use strict';
+
+  // 纯逻辑目录核心：不读写 DOM、不发网络请求、不依赖外部库。
+  // 外部模块只保留白名单字段，渲染端仍应使用文本转义。
+  const SOURCE = 'zhiaon';
+  const ID_PREFIX = SOURCE + ':';
+  const RAW_URL_PATTERN = /^https:\/\/son\.zhiaon\.top\/m\/([A-Za-z0-9._~-]+)\.sgmodule$/;
+  const ID_PATTERN = /^zhiaon:[A-Za-z0-9._~-]+$/;
+  const UTC_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+  const SECTION_LINE_PATTERN = /^\[([A-Za-z][A-Za-z0-9 _-]{0,48})\]$/;
+  const MAX_TAGS = 32;
+  const MAX_CONFIG_LENGTH = 100000;
+  const CONFIG_NOTE = '只核对声明，不执行脚本，未验证安全性。';
+  // 控制字符与双向排版字符在多数服务器/终端中不可见，统一清洗。
+  const INVISIBLE_CONTROL_PATTERN =
+    /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u061C\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g;
+  // App 的受控别名只来自明确锚定，不根据外部文案猜测。
+  const APP_ANCHOR_ALIASES = Object.freeze({
+    mtproto: ['Telegram'],
+    xiaohongshu: ['小红书', 'xhs'],
+    tieba: ['百度贴吧', '贴吧'],
+    caiyun: ['彩云天气']
+  });
+  const APP_SUFFIX_PATTERN = /(?:去广告版?|广告拦截|广告过滤|净广告)$/i;
+  const GENERIC_APP_NAME_PATTERN = /(?:拦截器|规则集?|过滤器|脚本|工具)$/;
+
+  function readField(obj, key) {
+    if (!obj || typeof obj !== 'object') return undefined;
+    try { return obj[key]; } catch (_) { return undefined; }
+  }
+
+  function readString(obj, key) {
+    const value = readField(obj, key);
+    return typeof value === 'string' ? value : '';
+  }
+
+  function cleanText(value, maxLength = 20000) {
+    let text;
+    if (typeof value === 'string') text = value;
+    else if (typeof value === 'number' && Number.isFinite(value)) text = String(value);
+    else if (typeof value === 'boolean') text = String(value);
+    else return '';
+    text = text.replace(INVISIBLE_CONTROL_PATTERN, '');
+    // 用户输入按纯文本存储，不预转义；渲染端必须自行做输出转义。
+    if (text.length > maxLength) text = text.slice(0, maxLength);
+    return text.trim();
+  }
+
+  function validUtcDate(value) {
+    if (typeof value !== 'string' || !UTC_DATE_PATTERN.test(value)) return '';
+    const time = Date.parse(value + 'T00:00:00Z');
+    if (!Number.isFinite(time)) return '';
+    return new Date(time).toISOString().slice(0, 10) === value ? value : '';
+  }
+
+  // 只接受严格的 son.zhiaon.top 原始地址；查询、片段、凭据、端口和路径绕过一律拒绝。
+  function slugFromRawUrl(value) {
+    if (typeof value !== 'string') return '';
+    const matched = RAW_URL_PATTERN.exec(value.trim());
+    return matched ? matched[1] : '';
+  }
+
+  function readCategory(obj) {
+    const raw = readField(obj, 'category');
+    if (typeof raw === 'string') return cleanText(raw, 120);
+    if (raw && typeof raw === 'object' && typeof readField(raw, 'name') === 'string') {
+      return cleanText(readField(raw, 'name'), 120);
+    }
+    return '';
+  }
+
+  function normalizeTags(value) {
+    let list = [];
+    if (Array.isArray(value)) list = value;
+    else if (typeof value === 'string') list = value.split(/[,，]/);
+    const out = [];
+    const seen = new Set();
+    for (const item of list) {
+      const tag = cleanText(item, 80);
+      if (!tag || seen.has(tag)) continue;
+      seen.add(tag);
+      out.push(tag);
+      if (out.length >= MAX_TAGS) break;
+    }
+    return out;
+  }
+
+  function normalizeExternalModules(list) {
+    const input = Array.isArray(list) ? list : [];
+    const records = [];
+    for (const raw of input) {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+
+      const rawUrlValue = readField(raw, 'rawUrl');
+      const rawUrl = typeof rawUrlValue === 'string' ? rawUrlValue.trim() : '';
+      const slug = slugFromRawUrl(rawUrl);
+      const explicitValue = readField(raw, 'id');
+      const explicitId = typeof explicitValue === 'string' ? explicitValue.trim() : '';
+      const explicitPresent = explicitValue !== undefined && explicitValue !== null &&
+        !(typeof explicitValue === 'string' && !explicitId);
+
+      // 身份只能来自可信 rawUrl；显式 id 仅用于一致性校验，冲突则整条降级为弱记录。
+      let trusted = Boolean(slug);
+      if (trusted && explicitPresent && explicitId !== ID_PREFIX + slug) trusted = false;
+
+      const descriptionValue = readField(raw, 'description');
+      const descValue = descriptionValue === undefined || descriptionValue === null
+        ? readField(raw, 'desc') : descriptionValue;
+      const statusValue = readField(raw, 'status');
+      const firstSeen = validUtcDate(readField(raw, 'firstSeenAt'));
+      const published = validUtcDate(readField(raw, 'publishedAt'));
+
+      const out = {};
+      if (trusted) {
+        out.id = ID_PREFIX + slug;
+        out.rawUrl = rawUrl;
+      }
+      out.source = SOURCE;
+      out.name = cleanText(readField(raw, 'name'), 500);
+      out.description = cleanText(descValue, 20000);
+      out.author = cleanText(readField(raw, 'author'), 500);
+      out.avatarOwner = cleanText(readField(raw, 'avatarOwner'), 200);
+      out.category = readCategory(raw);
+      out.version = cleanText(readField(raw, 'version'), 100);
+      out.updatedAt = cleanText(readField(raw, 'updatedAt'), 64);
+      out.tags = normalizeTags(readField(raw, 'tags'));
+      out.status = statusValue === 'deprecated' || statusValue === 'removed' ? statusValue : 'active';
+      out.releaseChannel = readField(raw, 'releaseChannel') === 'beta' ? 'beta' : 'stable';
+      if (readField(raw, 'experimental') === true) out.experimental = true;
+      if (firstSeen) out.firstSeenAt = firstSeen;
+      if (published) out.publishedAt = published;
+
+      records.push({ out, slug, trusted });
+    }
+
+    // 同一 rawUrl 派生的 id 重复出现时无法唯一归属，全部撤掉身份与可安装地址。
+    const counts = new Map();
+    for (const record of records) {
+      if (!record.slug) continue;
+      const id = ID_PREFIX + record.slug;
+      counts.set(id, (counts.get(id) || 0) + 1);
+    }
+    for (const record of records) {
+      if (!record.trusted) continue;
+      if ((counts.get(ID_PREFIX + record.slug) || 0) > 1) {
+        delete record.out.id;
+        delete record.out.rawUrl;
+      }
+    }
+    return records.map((record) => record.out);
+  }
+
+  function moduleAbilities(module) {
+    if (!module || typeof module !== 'object') return null;
+    const raw = readField(module, 'abilities');
+    if (!Array.isArray(raw)) return null;
+    const out = [];
+    for (const item of raw) {
+      if (typeof item === 'string' && item.trim()) out.push(item.trim());
+    }
+    return out;
+  }
+
+  function hasOwn(obj, key) {
+    return Boolean(obj && typeof obj === 'object' && Object.prototype.hasOwnProperty.call(obj, key));
+  }
+
+  function facts(module) {
+    if (!module || typeof module !== 'object') {
+      return { mitm: 'MITM 待核对', script: '脚本待核对', params: '参数待核对' };
+    }
+    const abilities = moduleAbilities(module);
+
+    let mitmValue = readString(module, 'mitm').trim();
+    mitmValue = mitmValue.replace(/^MITM\s*/i, '').trim();
+    let mitm = 'MITM 待核对';
+    if (mitmValue) {
+      if (mitmValue === '需要' || mitmValue === '不需要' || mitmValue === '不涉及') {
+        mitm = 'MITM ' + mitmValue;
+      } else if (/^(?:可选|部分)/.test(mitmValue)) {
+        mitm = 'MITM ' + mitmValue;
+      } else if (/(?:待核对|未知)/.test(mitmValue)) {
+        mitm = 'MITM 待核对';
+      } else {
+        mitm = 'MITM ' + mitmValue;
+      }
+    }
+
+    const scriptValue = readField(module, 'script');
+    const scriptAbility = Boolean(abilities && abilities.some((item) => item.toLowerCase() === 'script'));
+    let script;
+    if (scriptAbility || (typeof scriptValue === 'string' && scriptValue.trim()) ||
+        (scriptValue && typeof scriptValue === 'object' && !Array.isArray(scriptValue))) {
+      script = '含脚本';
+    } else if (hasOwn(module, 'script') || abilities !== null) {
+      script = '不含脚本';
+    } else {
+      script = '脚本待核对';
+    }
+
+    let params;
+    if (abilities && abilities.includes('可配参数')) {
+      params = '可配参数';
+    } else if (readField(module, 'params') === true) {
+      params = '可配参数';
+    } else if (abilities !== null || hasOwn(module, 'params')) {
+      params = '无可配参数';
+    } else {
+      params = '参数待核对';
+    }
+
+    return { mitm, script, params };
+  }
+
+  function normalizeText(value) {
+    let text = value === undefined || value === null ? '' : String(value);
+    try { text = text.normalize('NFKC'); } catch (_) { /* 旧环境无 normalize */ }
+    return text.toLowerCase().replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/\s+/g, ' ').trim();
+  }
+
+  // 去掉“无需 MITM”“未含脚本”等否定声明，避免正面关键词误命中否定文案。
+  function stripNegatedMitm(text) {
+    return text.replace(
+      /(?:无需|无须|不需要|不需|不支持|不开启|不依赖|不使用|不含|不包含|未包含|未含|不用|不涉及|无法|免除|免|关闭|关掉|无)\s*(?:开启|启用|使用|任何|依赖)?\s*mitm(?:\s*[- ]?free)?|(?:no|without)\s+mitm/g,
+      ' '
+    ).replace(/\s+/g, ' ').trim();
+  }
+
+  function stripNegatedScript(text) {
+    return text.replace(/(?:无需|无须|不需要|不需|不支持|不用|不运行|不使用|不含|不包含|未包含|未含|无)\s*(?:运行|使用|包含)?\s*脚本/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  function stripNegatedParams(text) {
+    return text.replace(/(?:无需|无须|不需要|不需|不含|不包含|未包含|未含|无)\s*(?:可配|配置|可调)?\s*参数/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  function sanitizeSearchText(value) {
+    return stripNegatedParams(stripNegatedScript(stripNegatedMitm(normalizeText(value))));
+  }
+
+  // 否定条件支持“否定词 + 能力”和“能力 + 否定词”两种词序，并忽略“的/模块/版本”等填充词。
+  const NEGATION_WORDS = '不需要|无需|无须|不需|不支持|不开启|不依赖|不使用|不用|不含|不包含|未包含|未含|不涉及|不运行|免|无|关闭|关掉';
+  const QUERY_STOP_WORDS = new Set(['的', '了', '吗', '呢', '模块', '版本', '应用', '插件']);
+
+  function parseQuery(query) {
+    let text = normalizeText(query);
+    if (!text) return { empty: true, tokens: [], mitmFree: false, scriptFree: false };
+    let mitmFree = false;
+    let scriptFree = false;
+    const markMitm = () => { mitmFree = true; return ' '; };
+    const markScript = () => { scriptFree = true; return ' '; };
+    text = text.replace(new RegExp(`(?:${NEGATION_WORDS})\\s*(?:开启|启用|使用|依赖|包含)?\\s*mitm`, 'g'), markMitm);
+    text = text.replace(new RegExp(`mitm\\s*(?:${NEGATION_WORDS})`, 'g'), markMitm);
+    text = text.replace(new RegExp(`(?:${NEGATION_WORDS})\\s*(?:运行|使用|包含|配置)?\\s*脚本`, 'g'), markScript);
+    text = text.replace(new RegExp(`脚本\\s*(?:${NEGATION_WORDS})`, 'g'), markScript);
+    text = text.replace(/\s+/g, ' ').trim();
+    // “不需要MITM的模块”去掉条件后残留“的模块”等连接词，不应成为必需 token。
+    let tokens = text ? text.split(/[\s,，、;；]+/).filter(Boolean) : [];
+    if (mitmFree || scriptFree || tokens.length > 1) {
+      tokens = tokens
+        .map((token) => token.replace(/^[的]+|[的]+$/g, ''))
+        .filter((token) => token && !QUERY_STOP_WORDS.has(token));
+    }
+    return { empty: false, tokens, mitmFree, scriptFree };
+  }
+
+  function matchesTokens(text, tokens) {
+    for (const token of tokens) {
+      if (!text.includes(token)) return false;
+    }
+    return true;
+  }
+
+  function joinField(value) {
+    if (Array.isArray(value)) {
+      return value.filter((item) => typeof item === 'string').join(' ');
+    }
+    return typeof value === 'string' ? value : '';
+  }
+
+  function readKeywords(obj, key) {
+    const raw = readField(obj, key);
+    if (!Array.isArray(raw)) return [];
+    return raw.filter((item) => typeof item === 'string').map((item) => item.trim()).filter(Boolean);
+  }
+
+  function mitmIsPositive(module) {
+    const abilities = moduleAbilities(module);
+    if (abilities && abilities.some((item) => item.toLowerCase() === 'mitm')) return true;
+    const raw = normalizeText(readString(module, 'mitm'));
+    if (!raw) return false;
+    return !/^(?:不需要|不涉及|无需|无须|免|无|未含|未包含|不含|关闭|关掉|不开启|不依赖|不使用|不用)/.test(raw);
+  }
+
+  // 结构化能力只在自研目录中可信；免 MITM 仅认明确“不需要”，可选/部分/未知一律不匹配。
+  function ownCapabilities(module) {
+    const abilities = moduleAbilities(module);
+    const abilitySet = abilities
+      ? new Set(abilities.map((item) => item.toLowerCase()))
+      : null;
+    const mitmRaw = normalizeText(readString(module, 'mitm').trim().replace(/^MITM\s*/i, ''));
+    const mitmFree = !(abilitySet && abilitySet.has('mitm')) &&
+      /^(?:不需要|无需|无须)(?:$|[\s（(])/.test(mitmRaw);
+
+    const scriptValue = readField(module, 'script');
+    const hasScript = Boolean(
+      (abilitySet && abilitySet.has('script')) ||
+      (typeof scriptValue === 'string' && scriptValue.trim()) ||
+      (scriptValue && typeof scriptValue === 'object' && !Array.isArray(scriptValue))
+    );
+    const scriptFree = !hasScript && (hasOwn(module, 'script') || abilities !== null);
+    return { mitmFree, scriptFree, hasScript };
+  }
+
+  function satisfiesConditions(cap, parsed) {
+    if (!parsed.mitmFree && !parsed.scriptFree) return true;
+    if (!cap) return false;
+    if (parsed.mitmFree && !cap.mitmFree) return false;
+    if (parsed.scriptFree && !cap.scriptFree) return false;
+    return true;
+  }
+
+  function buildOwnSearchText(module) {
+    const parts = [];
+    const script = readString(module, 'script');
+    const abilities = moduleAbilities(module);
+    parts.push(
+      readString(module, 'name'),
+      readString(module, 'slug'),
+      readString(module, 'desc'),
+      readString(module, 'category'),
+      joinField(readField(module, 'tag')),
+      readString(module, 'author'),
+      script,
+      readString(module, 'feedbackLabel')
+    );
+    parts.push(...readKeywords(module, 'feedbackKeywords'));
+    parts.push(...readKeywords(module, 'aliases'));
+
+    if (abilities) {
+      for (const ability of abilities) {
+        const lower = ability.toLowerCase();
+        if (lower === 'mitm') continue;
+        if (lower === 'script') parts.push('含脚本 script');
+        else if (lower === 'panel') parts.push('含面板 panel');
+        else if (lower === 'rule') parts.push('规则 rule');
+        else parts.push(ability);
+      }
+      if (abilities.includes('可配参数')) parts.push('可配参数');
+    }
+    if (script.trim()) parts.push('含脚本');
+
+    parts.push('kolaflow 自研', '自研');
+    // 自研模块的 MITM 只认真实字段与能力声明，描述里的“免 MITM”等不参与命中。
+    let text = sanitizeSearchText(parts.join(' ')).replace(/\bmitm\b/g, ' ').replace(/\s+/g, ' ').trim();
+    const rawMitm = readString(module, 'mitm').trim();
+    if (mitmIsPositive(module)) {
+      text = ('mitm ' + normalizeText(rawMitm) + ' ' + text).trim();
+    } else if (rawMitm) {
+      text = (normalizeText(rawMitm) + ' ' + text).trim();
+    }
+    return text;
+  }
+
+  function buildExternalSearchText(item, ownerRefs) {
+    // 上游文本里的自研声明不作为可信能力来源，仅已核定的关联自研模块才补充说明。
+    const rawText = [
+      readString(item, 'name'),
+      readString(item, 'description'),
+      readString(item, 'author'),
+      readString(item, 'category'),
+      joinField(readField(item, 'tags'))
+    ].join(' ').replace(/kolaflow\s*自研(?:版)?/gi, ' ');
+    const parts = [rawText];
+    for (const ref of ownerRefs || []) {
+      const module = ref.module;
+      parts.push(readString(module, 'name'));
+      parts.push(...readKeywords(module, 'feedbackKeywords'));
+      // 不再注入“自研”字样，避免搜索“自研”时把无关外部条目一并混入。
+      parts.push(ref.relation === 'same' ? '外部同类版本' : '相关版本');
+    }
+    return sanitizeSearchText(parts.join(' '));
+  }
+
+  function validExternalRefs(module) {
+    const raw = Array.isArray(readField(module, 'externalVersions'))
+      ? readField(module, 'externalVersions') : [];
+    const seen = new Set();
+    const refs = [];
+    for (const ref of raw) {
+      if (!ref || typeof ref !== 'object') continue;
+      const id = typeof readField(ref, 'id') === 'string' ? readField(ref, 'id').trim() : '';
+      const relation = readField(ref, 'relation');
+      if (!ID_PATTERN.test(id) || seen.has(id)) continue;
+      if (relation !== 'same' && relation !== 'related') continue;
+      seen.add(id);
+      refs.push({ id, relation });
+    }
+    return refs;
+  }
+
+  function moduleName(value) {
+    if (typeof value === 'string') return value;
+    if (!value || typeof value !== 'object') return '';
+    const name = readField(value, 'name');
+    if (typeof name === 'string') return name;
+    if (typeof name === 'number' && Number.isFinite(name)) return String(name);
+    return '';
+  }
+
+  function createIndex(own, external) {
+    const ownList = (Array.isArray(own) ? own : []).filter((item) => item && typeof item === 'object');
+    const extList = (Array.isArray(external) ? external : []).filter((item) => item && typeof item === 'object');
+    const collator = new Intl.Collator('zh-Hans-CN', { numeric: true });
+    const compareName = (a, b) => collator.compare(moduleName(a), moduleName(b));
+    const nameEntry = (value) => {
+      const nameKey = normalizeText(moduleName(value));
+      return { nameKey, compactName: nameKey.replace(/\s+/g, '') };
+    };
+
+    const externalById = new Map();
+    for (const item of extList) {
+      const id = readString(item, 'id').trim();
+      if (!ID_PATTERN.test(id) || externalById.has(id)) continue;
+      externalById.set(id, item);
+    }
+
+    const ownerMap = new Map();
+    for (const module of ownList) {
+      for (const ref of validExternalRefs(module)) {
+        let list = ownerMap.get(ref.id);
+        if (!list) {
+          list = [];
+          ownerMap.set(ref.id, list);
+        }
+        list.push({ module, relation: ref.relation });
+      }
+    }
+    for (const list of ownerMap.values()) {
+      list.sort((a, b) => (a.relation === b.relation ? 0 : a.relation === 'same' ? -1 : 1));
+    }
+
+    function owners(id) {
+      const key = typeof id === 'string' ? id.trim() : '';
+      if (!ID_PATTERN.test(key)) return [];
+      const list = ownerMap.get(key) || [];
+      return list.map((item) => ({ module: item.module, relation: item.relation }));
+    }
+
+    const ownEntries = ownList.map((module) => ({
+      module,
+      text: buildOwnSearchText(module),
+      caps: ownCapabilities(module),
+      ...nameEntry(module)
+    }));
+    const extEntries = extList.map((module) => ({
+      module,
+      text: buildExternalSearchText(module, ownerMap.get(readString(module, 'id').trim()) || []),
+      caps: null,
+      ...nameEntry(module)
+    }));
+    const ownCaps = new Map(ownEntries.map((entry) => [entry.module, entry.caps]));
+    const textByObject = new Map(
+      [...ownEntries, ...extEntries].map((entry) => [entry.module, entry.text])
+    );
+
+    // App 只由自研目录的人工映射与可信别名建立，不按外部名称或关联模块文案模糊归组。
+    const appMap = new Map();
+    for (const module of ownList) {
+      const label = cleanText(readString(module, 'feedbackLabel'), 200).replace(/^module\//i, '').trim();
+      const keywords = readKeywords(module, 'feedbackKeywords');
+      const extraAliases = readKeywords(module, 'aliases');
+      const slug = cleanText(readString(module, 'slug'), 100);
+      const moduleNameText = cleanText(readString(module, 'name'), 200);
+      const rawAppName = label || keywords[0] || moduleNameText || slug;
+      if (!rawAppName) continue;
+      const appName = rawAppName.replace(APP_SUFFIX_PATTERN, '').trim() || rawAppName;
+      // 通用功能模块（如广告联盟拦截器）不作为 App 分组。
+      if (GENERIC_APP_NAME_PATTERN.test(appName)) continue;
+      const key = normalizeText(appName);
+      let app = appMap.get(key);
+      if (!app) {
+        app = {
+          id: '',
+          name: appName,
+          aliases: [],
+          aliasSeen: new Set(),
+          own: []
+        };
+        appMap.set(key, app);
+      }
+      if (!app.id) {
+        app.id = cleanText(readString(module, 'id'), 120) || (slug ? 'kolaflow:' + slug : 'app:' + key);
+      }
+      app.own.push(module);
+      const anchorAliases = hasOwn(APP_ANCHOR_ALIASES, slug) ? APP_ANCHOR_ALIASES[slug] : [];
+      for (const alias of [...keywords, ...extraAliases, ...anchorAliases]) {
+        const aliasText = cleanText(alias, 100);
+        if (!aliasText || app.aliasSeen.has(aliasText)) continue;
+        app.aliasSeen.add(aliasText);
+        app.aliases.push(aliasText);
+      }
+    }
+
+    const appEntries = [];
+    for (const app of appMap.values()) {
+      const relationById = new Map();
+      for (const module of app.own) {
+        for (const ref of validExternalRefs(module)) {
+          const previous = relationById.get(ref.id);
+          if (!previous || ref.relation === 'same') relationById.set(ref.id, ref.relation);
+        }
+      }
+      const same = [];
+      const related = [];
+      for (const [id, relation] of relationById) {
+        const item = externalById.get(id);
+        if (!item) continue;
+        if (relation === 'same') same.push(item);
+        else related.push(item);
+      }
+      same.sort((a, b) => compareName(a, b));
+      related.sort((a, b) => compareName(a, b));
+      const modules = [...app.own, ...same, ...related];
+      appEntries.push({
+        text: normalizeText([app.name, ...app.aliases].join(' ')),
+        caps: app.own.map((module) => ownCaps.get(module)),
+        value: {
+          id: app.id,
+          name: app.name,
+          aliases: app.aliases.slice(),
+          same,
+          related,
+          modules
+        }
+      });
+    }
+    appEntries.sort((a, b) => compareName(a.value, b.value));
+
+    // 作者按署名分组，外部列表与自研模块统一归入对应署名。
+    const authorMap = new Map();
+    const addAuthorModule = (item) => {
+      const author = cleanText(readString(item, 'author'), 500) || '未知作者';
+      let group = authorMap.get(author);
+      if (!group) {
+        group = { name: author, modules: [] };
+        authorMap.set(author, group);
+      }
+      group.modules.push(item);
+    };
+    for (const module of ownList) addAuthorModule(module);
+    for (const item of extList) addAuthorModule(item);
+    const authorGroups = [...authorMap.values()];
+    for (const group of authorGroups) {
+      group.modules.sort((a, b) => compareName(a, b));
+      group.nameText = normalizeText(group.name);
+    }
+    authorGroups.sort((a, b) => compareName(a, b));
+
+    function cloneApp(value) {
+      return {
+        id: value.id,
+        name: value.name,
+        aliases: value.aliases.slice(),
+        same: value.same.slice(),
+        related: value.related.slice(),
+        modules: value.modules.slice()
+      };
+    }
+
+    function createRanker(tokens) {
+      const queryKey = tokens.join(' ');
+      const compactQuery = queryKey.replace(/\s+/g, '');
+      if (!compactQuery) return () => 3;
+      return (entry) => {
+        if (!entry.nameKey) return 3;
+        if (entry.nameKey === queryKey || entry.compactName === compactQuery) return 0;
+        if (entry.nameKey.startsWith(queryKey) || entry.compactName.startsWith(compactQuery)) return 1;
+        if (entry.nameKey.includes(queryKey) || entry.compactName.includes(compactQuery)) return 2;
+        if (tokens.length && tokens.every((token) => entry.nameKey.includes(token))) return 2;
+        return 3;
+      };
+    }
+
+    function sortEntries(entries, ranker) {
+      const scored = entries.map((entry) => ({ entry, rank: ranker(entry) }));
+      scored.sort((a, b) => a.rank - b.rank || compareName(a.entry.module, b.entry.module));
+      return scored.map((item) => item.entry.module);
+    }
+
+    function search(query) {
+      const parsed = parseQuery(query);
+      const tokens = parsed.tokens;
+      const hasCondition = parsed.mitmFree || parsed.scriptFree;
+      const hasQuery = !parsed.empty && (tokens.length > 0 || hasCondition);
+
+      let ownHits;
+      let extHits;
+      if (!hasQuery) {
+        // 空查询保持原始目录顺序，避免外库“推荐”退化为按名称排序。
+        ownHits = ownEntries.map((entry) => entry.module);
+        extHits = extEntries.map((entry) => entry.module);
+      } else {
+        const ranker = createRanker(tokens);
+        const ownMatched = ownEntries.filter((entry) =>
+          matchesTokens(entry.text, tokens) && satisfiesConditions(entry.caps, parsed));
+        // 外部模块没有结构化能力证据，明确条件查询不擅自归类。
+        const extMatched = hasCondition
+          ? []
+          : extEntries.filter((entry) => matchesTokens(entry.text, tokens));
+        ownHits = sortEntries(ownMatched, ranker);
+        extHits = sortEntries(extMatched, ranker);
+      }
+
+      const apps = [];
+      const ownHitSet = new Set(ownHits);
+      const extHitSet = new Set(extHits);
+      for (const entry of appEntries) {
+        if (!hasQuery) {
+          apps.push(cloneApp(entry.value));
+          continue;
+        }
+        const conditionsOk = !hasCondition ||
+          entry.caps.some((cap) => satisfiesConditions(cap, parsed));
+        if (!conditionsOk || !matchesTokens(entry.text, tokens)) continue;
+        const app = cloneApp(entry.value);
+        if (hasCondition) {
+          app.modules = app.modules.filter((item) => ownHitSet.has(item));
+          app.same = app.same.filter((item) => extHitSet.has(item));
+          app.related = app.related.filter((item) => extHitSet.has(item));
+          if (!app.modules.length && !app.same.length && !app.related.length) continue;
+        }
+        apps.push(app);
+      }
+
+      let authors;
+      if (!hasQuery) {
+        authors = authorGroups.map((group) => ({
+          name: group.name,
+          modules: group.modules.slice()
+        }));
+      } else {
+        const nameHits = [];
+        const contentHits = [];
+        for (const group of authorGroups) {
+          const nameHit = tokens.length > 0 && matchesTokens(group.nameText, tokens);
+          if (nameHit) {
+            const modules = hasCondition
+              ? group.modules.filter((item) => satisfiesConditions(ownCaps.get(item), parsed))
+              : group.modules.slice();
+            if (modules.length) nameHits.push({ group, modules });
+            continue;
+          }
+          const modules = group.modules.filter((item) =>
+            satisfiesConditions(ownCaps.get(item), parsed) &&
+            matchesTokens(textByObject.get(item) || '', tokens));
+          if (modules.length) contentHits.push({ group, modules });
+        }
+        nameHits.sort((a, b) => compareName(a.group, b.group));
+        contentHits.sort((a, b) => compareName(a.group, b.group));
+        authors = [...nameHits, ...contentHits].map((hit) => ({
+          name: hit.group.name,
+          modules: hit.modules
+        }));
+      }
+
+      return { own: ownHits, external: extHits, apps, authors };
+    }
+
+    return {
+      search,
+      owners,
+      externalById,
+      compareName
+    };
+  }
+
+  function inspectConfig(text) {
+    const unknown = () => ({
+      valid: false,
+      mitm: '未知',
+      script: '未知',
+      params: '未知',
+      note: CONFIG_NOTE
+    });
+    if (typeof text !== 'string') return unknown();
+    let source = text;
+    if (source.charCodeAt(0) === 0xFEFF) source = source.slice(1);
+    if (source.length > MAX_CONFIG_LENGTH) return unknown();
+    if (!source.trim()) return unknown();
+    if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u061C\u200B-\u200F\u202A-\u202E\u2066-\u2069]/.test(source)) {
+      return unknown();
+    }
+
+    // 网关 HTML / XML 响应不是配置文本。
+    const start = source.trimStart();
+    if (/^(?:<!doctype\b|<html\b|<head\b|<body\b|<script\b|<title\b|<meta\b|<\?xml\b|<!--)/i.test(start)) {
+      return unknown();
+    }
+    let inBlockComment = false;
+    for (const line of source.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (inBlockComment) {
+        if (trimmed.includes('*/')) inBlockComment = false;
+        continue;
+      }
+      if (trimmed.startsWith('/*')) {
+        if (!trimmed.includes('*/')) inBlockComment = true;
+        continue;
+      }
+      if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith(';') ||
+          trimmed.startsWith('//')) continue;
+      if (/^<\s*\/?\s*(?:!doctype|!--|html|head|body|script|title|meta|div|p|h1|pre)\b/i.test(trimmed)) {
+        return unknown();
+      }
+    }
+
+    const trimmedSource = source.trim();
+    if (trimmedSource.startsWith('{')) return unknown();
+    if (trimmedSource.startsWith('[')) {
+      const firstLine = trimmedSource.split(/\r?\n/, 1)[0].trim()
+        .replace(/\s+(?:#|;|\/\/).*$/, '').trim();
+      if (!SECTION_LINE_PATTERN.test(firstLine)) return unknown();
+    }
+
+    let section = '';
+    let hasStructure = false;
+    let mitmActive = false;
+    let scriptActive = false;
+    let paramsActive = false;
+
+    inBlockComment = false;
+    for (const line of source.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      if (inBlockComment) {
+        if (trimmed.includes('*/')) inBlockComment = false;
+        continue;
+      }
+      if (trimmed.startsWith('/*')) {
+        if (!trimmed.includes('*/')) inBlockComment = true;
+        continue;
+      }
+      if (trimmed.startsWith('#')) {
+        if (!trimmed.startsWith('#!')) continue; // 普通注释不参与任何判断
+        hasStructure = true;
+        const directive = trimmed.replace(/\s+(?:#|;).*$/, '').trim();
+        const argMatch = directive.match(/^#!arguments\b\s*(?:=\s*)?(.*)$/i);
+        if (argMatch && argMatch[1].trim()) paramsActive = true;
+        continue;
+      }
+      if (trimmed.startsWith(';') || trimmed.startsWith('//')) continue;
+
+      const content = trimmed.replace(/\s+(?:#|;|\/\/).*$/, '').trim();
+      if (!content) continue;
+      const sectionMatch = SECTION_LINE_PATTERN.exec(content);
+      if (sectionMatch) {
+        section = sectionMatch[1].trim().toLowerCase();
+        hasStructure = true;
+        continue;
+      }
+
+      if (section === 'mitm') {
+        const eq = content.indexOf('=');
+        const value = eq >= 0 ? content.slice(eq + 1).trim() : content;
+        if (value) mitmActive = true;
+      } else if (section === 'script') {
+        scriptActive = true;
+      }
+    }
+
+    if (!hasStructure) return unknown();
+
+    return {
+      valid: true,
+      mitm: mitmActive ? '含 MITM 声明' : '未声明 MITM',
+      script: scriptActive ? '含脚本' : '未声明脚本',
+      params: paramsActive ? '可配参数' : '未声明可配参数',
+      note: CONFIG_NOTE
+    };
+  }
+
+  const api = Object.freeze({
+    normalizeExternalModules,
+    createIndex,
+    facts,
+    inspectConfig
+  });
+  if (typeof window !== 'undefined') window.KolaCatalog = api;
+})();

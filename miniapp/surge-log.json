@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "stable": [
+    {
+      "id": "mac",
+      "name": "Surge Mac",
+      "versions": [
+        {
+          "version": "6.13.0",
+          "build": "13100",
+          "date": "2026年12月14日",
+          "tag": "最新",
+          "summary": "合成示例：演示正式版更新条目。",
+          "items": [
+            "这是合成的 Surge Mac 更新说明，仅用于界面演示。"
+          ],
+          "rawSections": [
+            {
+              "level": 3,
+              "title": "Demo Section",
+              "paras": [
+                "Synthetic release notes for local demo."
+              ],
+              "items": [
+                "Example item one.",
+                "Example item two."
+              ]
+            }
+          ],
+          "itemsLang": "zh",
+          "source": "demo"
+        }
+      ]
+    },
+    {
+      "id": "ios",
+      "name": "Surge iOS",
+      "versions": [
+        {
+          "version": "6.12.0",
+          "build": "13100",
+          "date": "2026年12月01日",
+          "summary": "合成示例：演示 iOS 更新条目。",
+          "items": [
+            "这是合成的 Surge iOS 更新说明，仅用于界面演示。"
+          ],
+          "itemsLang": "zh",
+          "source": "demo"
+        }
+      ]
+    }
+  ],
+  "beta": [
+    {
+      "id": "demo/1",
+      "date": "2026-12-10",
+      "platform": "iOS",
+      "title": "Demo Beta 6.14.0",
+      "items": [
+        "Synthetic beta note for local demo."
+      ],
+      "lang": "en"
+    }
+  ]
+}

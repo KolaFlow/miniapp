@@ -1,0 +1,236 @@
+/* 层顺序：Tabler 在底层提供 Bootstrap 组件骨架，Tide · 潮汐令牌在其上覆盖皮肤。
+   tabler 层里的 !important 工具类仍按 CSS 规范优先于后续普通声明。 */
+@layer tabler, reset, theme, base, components, states, motion, scope;
+
+@property --accent { syntax: '<color>'; inherits: true; initial-value: #006e69; }
+@property --accent-soft { syntax: '<color>'; inherits: true; initial-value: #dbf3ee; }
+
+@layer theme {
+  :root {
+    color-scheme: light dark;
+    interpolate-size: allow-keywords;
+
+    /* Rule layer: spacing and layout rhythm. */
+    --space-0: 0;
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 1rem;
+    --space-4: 1.5rem;
+    --space-5: 2rem;
+    --space-6: 2.5rem;
+    --space-7: 3rem;
+    --space-8: 4rem;
+    --space-9: 5rem;
+    --space-10: 6rem;
+    --space-11: 7rem;
+    --space-12: 8rem;
+    --page-padding: var(--space-3);
+    --page-padding-y: var(--space-4);
+    --grid-gutter: var(--space-3);
+    --stack-gap: var(--space-3);
+
+    /* Rule layer: shared control sizing, with mobile touch targets kept larger. */
+    --control-height-sm: 2rem;
+    --control-height: 2.5rem;
+    --control-height-lg: 3rem;
+    --control-height-xl: 3.5rem;
+    --touch-target: 2.75rem;
+    --control-padding-y-sm: 0.4375rem;
+    --control-padding-x-sm: 0.75rem;
+    --control-padding-y: 0.5625rem;
+    --control-padding-x: 1rem;
+    --control-padding-y-lg: 0.6875rem;
+    --control-padding-x-lg: 1.5rem;
+    --control-padding-y-xl: 0.6875rem;
+    --control-padding-x-xl: 1.75rem;
+    --icon-size-sm: 1rem;
+    --icon-size: 1.25rem;
+    --icon-size-lg: 1.5rem;
+    --icon-size-xl: 1.75rem;
+    --control-border-width: 1px;
+    --mobile-control-font-size: 1rem;
+    --spinner-size: var(--icon-size);
+    --spinner-duration: 0.75s;
+
+    /* Rule layer: typography scale. */
+    --font-size-xs: 0.75rem;
+    --font-size-sm: 0.875rem;
+    --font-size-md: 1rem;
+    --font-size-lg: 1.25rem;
+    --font-size-xl: 1.5rem;
+    --line-height-xs: 1rem;
+    --line-height-sm: 1.25rem;
+    --line-height-md: 1.5rem;
+    --line-height-lg: 1.75rem;
+    --line-height-xl: 2rem;
+
+    /* Rule layer: state semantics. */
+    --focus-ring-width: 2px;
+    --focus-ring-offset: 2px;
+    --focus-ring-inset-offset: -1px;
+    --focus-ring-color: color-mix(in oklab, var(--accent) 50%, transparent);
+    --focus-ring: 0 0 0 var(--focus-ring-width) var(--focus-ring-color);
+    --focus-ring-inset: 0 0 0 var(--focus-ring-width) var(--focus-ring-color);
+    --state-hover-fill: color-mix(in oklab, var(--text) 6%, var(--surface));
+    --state-hover-text: var(--text);
+    --state-hover-border: var(--accent);
+    --state-active-fill: var(--accent-soft);
+    --state-active-text: var(--accent);
+    --state-active-border: var(--accent);
+    --state-active-shadow: inset 0 3px 5px oklch(0 0 0 / 0.125);
+    --state-disabled-fill: var(--neutral-soft);
+    --state-disabled-text: var(--hint);
+    --state-disabled-border: var(--glass-line);
+    --button-disabled-opacity: 0.4;
+    --control-disabled-opacity: 1;
+    --state-readonly-fill: transparent;
+    --state-readonly-border: transparent;
+    --state-readonly-shadow: none;
+    --state-danger-fill: var(--warn-soft);
+    --state-danger-text: var(--warn);
+    --state-danger-border: color-mix(in oklab, var(--warn) 20%, transparent);
+    --state-success-fill: var(--ok-soft);
+    --state-success-text: var(--ok);
+    --state-success-border: color-mix(in oklab, var(--ok) 20%, transparent);
+
+    /* Rule layer: motion vocabulary. */
+    --transition-fast: 0.15s;
+    --transition-base: 0.2s;
+    --transition-slow: 0.3s;
+    --motion-press: 0.12s;
+    --ease-standard: ease-in-out;
+    --ease-emphasized: cubic-bezier(0.22, 1, 0.36, 1);
+
+    /* Visual layer: Tide · 潮汐 palette. */
+    --cola: #006e69;
+    --cola-deep: #113a43;
+    --foam: #f0f7fa;
+    --caramel: #a05a16;
+    --cocoa: #536a76;
+    --accent-hover: color-mix(in oklab, var(--accent) 88%, #000);
+    --accent-press: color-mix(in oklab, var(--accent) 82%, #000);
+    --brand-ink: #122d38;
+
+    /* Visual layer: Tide surfaces, Telegram-aware typography. */
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --bg-elev: var(--tg-theme-secondary-bg-color, #ffffff);
+    --text: var(--tg-theme-text-color, #122d38);
+    --hint: var(--tg-theme-hint-color, #536a76);
+    --line: var(--tg-theme-section-separator-color, #e3eaec);
+    --accent: #006e69;
+    --on-accent: #ffffff;
+    --ok: #2C8A66;
+    --warn: var(--tg-theme-destructive-text-color, #a34232);
+    --neutral: var(--tg-theme-hint-color, #536a76);
+    --surface: var(--bg-elev);
+    --glass: color-mix(in oklab, var(--bg-elev) 84%, transparent);
+    --glass-strong: color-mix(in oklab, var(--bg-elev) 94%, transparent);
+    --glass-line: #e3eaec;
+    --glass-highlight: color-mix(in oklab, #ffffff 55%, transparent);
+    --instrument-fill: color-mix(in oklab, var(--surface) 94%, var(--accent) 6%);
+    --instrument-grid: color-mix(in oklab, var(--text) 7%, transparent);
+    --font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", system-ui, sans-serif;
+    --font-weight-medium: 500;
+    --font-weight-semibold: 600;
+    --font-weight-bold: 700;
+
+    /* Visual layer: Tide geometry, soft colors and elevation. */
+    --radius-control: 14px;
+    --radius-panel: 18px;
+    --radius-sheet: 24px;
+    --radius-badge: 6px;
+    --radius-chip: 100rem;
+    --accent-soft: #dbf3ee;
+    --ok-soft: color-mix(in oklab, var(--ok) 14%, var(--bg));
+    --warn-soft: color-mix(in oklab, var(--warn) 12%, var(--bg));
+    --neutral-soft: #f1f5f6;
+    --shadow: 0 1px 3px oklch(0 0 0 / .06), 0 16px 44px oklch(0 0 0 / .08);
+    --shadow-soft: 0 1px 2px oklch(0 0 0 / .035), 0 10px 30px oklch(0 0 0 / .055);
+    --glow-brand: color-mix(in oklab, var(--accent) 18%, transparent);
+    --glow-caramel: color-mix(in oklab, var(--caramel) 16%, transparent);
+
+    /* Tide 局部表面、海岸插画与辅助色。 */
+    --canvas: var(--bg);
+    --soft: #f1f5f6;
+    --wash: #f6f9fa;
+    --haze: #e1f3ef;
+    --key: var(--accent);
+    --keybg: var(--accent-soft);
+    --blue: #3362b4;
+    --gold: #a05a16;
+    --plum: #7c52af;
+    --sea-ink: #113a43;
+    --sea-soft: #255761;
+    --sky0: #b2e2eb;
+    --sky1: #fff2cd;
+    --sky2: #f9b594;
+    --shine: #fff1c0;
+    --tsun: #ff9b5c;
+    --bsun: #ffcb83;
+    --cloud: #fff9df;
+    --bird: #122b45;
+    --ridge: #6d9fc0;
+    --near: #3e86a3;
+    --tsea: #70c6c1;
+    --bsea: #167b91;
+
+    /* Platform layer: Telegram safe areas and stable viewport. */
+    --safe-top: max(env(safe-area-inset-top, 0px), var(--tg-content-safe-area-inset-top, 0px));
+    --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--tg-content-safe-area-inset-bottom, 0px));
+    --vh: var(--tg-viewport-stable-height, 100svh);
+  }
+
+  html[data-theme="dark"] {
+    --on-accent: #0c3534;
+    --bg: #0e1921;
+    --bg-elev: #11212b;
+    --text: #f0f7fa;
+    --hint: #a7b9c5;
+    --line: #253945;
+    --accent: #76dfcb;
+    --accent-soft: #143e3c;
+    --ok: #76d3ad;
+    --warn: #f08a7a;
+    --neutral: #a7b9c5;
+    --neutral-soft: #192933;
+    --soft: #192933;
+    --wash: #11212b;
+    --haze: #153945;
+    --keybg: #143e3c;
+    --blue: #99b9ff;
+    --gold: #f8bc77;
+    --plum: #cfadff;
+    --sea-ink: #f1fffb;
+    --sea-soft: #ceebe9;
+    --glass-line: #253945;
+    --glass-highlight: color-mix(in oklab, #ffffff 8%, transparent);
+    --sky0: #102c55;
+    --sky1: #37658a;
+    --sky2: #ed9b87;
+    --shine: #e6e3d2;
+    --tsun: #ffefbf;
+    --bsun: #ffcf90;
+    --cloud: #c3c8cf;
+    --bird: #122b45;
+    --ridge: #356785;
+    --near: #1c506f;
+    --tsea: #297a90;
+    --bsea: #0c384e;
+    --shadow: 0 16px 38px oklch(0 0 0 / .44);
+    --shadow-soft: 0 8px 24px oklch(0 0 0 / .3);
+  }
+
+  /* Telegram 主题色优先；缺省仍回落到 Tide 夜间色，避免深色下闪白。 */
+  html[data-tg][data-theme="dark"] {
+    --bg: var(--tg-theme-bg-color, #0e1921);
+    --bg-elev: var(--tg-theme-secondary-bg-color, #11212b);
+    --text: var(--tg-theme-text-color, #f0f7fa);
+    --hint: var(--tg-theme-hint-color, #a7b9c5);
+    --line: var(--tg-theme-section-separator-color, #253945);
+    --accent: #76dfcb;
+    --accent-soft: #143e3c;
+    --on-accent: #0c3534;
+    --canvas: var(--bg);
+    --surface: var(--bg-elev);
+  }
+}

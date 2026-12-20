@@ -1,0 +1,135 @@
+/*!
+ * Tabler → Luma 桥接层（v3.7.1）
+ *
+ * Tabler 1.7 的所有组件都通过 --tblr-* 变量取色、取圆角与阴影。
+ * 这一层只做一件事：把 Tabler 的设计令牌映射到 tokens.css 的 Luma 令牌，
+ * 让 Bootstrap 5 / Tabler 的组件骨架保留下来，皮肤仍是 v3.x 的 Luma·流光。
+ *
+ * 加载顺序：vendor/tabler.css（@layer tabler）→ tokens.css（层顺序）→ 本文件 → app.css
+ * 层级优先级：tabler < reset < theme < base < components < views < states < motion < scope
+ */
+
+@layer theme {
+  :root {
+    /* 字体与正文：Mini App 以 16px 起步，避免 iOS 输入缩放。 */
+    --tblr-font-sans-serif: var(--font-family);
+    --tblr-font-monospace: ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, monospace;
+    --tblr-body-font-family: var(--font-family);
+    --tblr-body-font-size: 1rem;
+    --tblr-body-font-weight: 400;
+    --tblr-body-line-height: 1.5;
+    --tblr-body-bg: var(--bg);
+    --tblr-body-color: var(--text);
+    --tblr-heading-color: var(--text);
+    --tblr-emphasis-color: var(--text);
+    --tblr-secondary-color: var(--hint);
+    --tblr-tertiary-color: color-mix(in oklab, var(--hint) 72%, transparent);
+    --tblr-disabled-color: color-mix(in oklab, var(--hint) 60%, transparent);
+    --tblr-active-bg: var(--accent-soft);
+
+    /* 品牌色：Tabler 的 primary 直接吃 Luma 陶土色。 */
+    --tblr-primary: var(--accent);
+    --tblr-primary-fg: var(--on-accent);
+    --tblr-primary-darken: var(--accent-press);
+    --tblr-primary-lt: var(--accent-soft);
+    --tblr-primary-200: color-mix(in oklab, var(--accent) 22%, transparent);
+    --tblr-secondary: var(--hint);
+    --tblr-secondary-fg: var(--on-accent);
+    --tblr-success: var(--ok);
+    --tblr-success-fg: var(--on-accent);
+    --tblr-success-lt: var(--ok-soft);
+    --tblr-warning: var(--caramel);
+    --tblr-warning-fg: oklch(0.24 0.04 60);
+    --tblr-warning-lt: color-mix(in oklab, var(--caramel) 16%, var(--bg));
+    --tblr-danger: var(--warn);
+    --tblr-danger-fg: var(--on-accent);
+    --tblr-danger-lt: var(--warn-soft);
+    --tblr-info: var(--accent);
+    --tblr-info-fg: var(--on-accent);
+    --tblr-info-lt: var(--accent-soft);
+    --tblr-link-color: var(--accent);
+    --tblr-link-hover-color: var(--accent-hover);
+
+    /* 表面、边框与分隔线。 */
+    --tblr-bg-surface: var(--surface);
+    --tblr-bg-surface-primary: var(--bg-elev);
+    --tblr-bg-surface-secondary: var(--bg-elev);
+    --tblr-bg-surface-tertiary: var(--neutral-soft);
+    --tblr-bg-forms: var(--surface);
+    --tblr-bg-forms-disabled: var(--neutral-soft);
+    --tblr-border-color: var(--line);
+    --tblr-border-color-translucent: var(--glass-line);
+    --tblr-border-width: 1px;
+    --tblr-border-style: solid;
+
+    /* Luma 几何：控件 14px、卡片 22px、弹层 28px、胶囊 100rem。 */
+    --tblr-border-radius: var(--radius-control);
+    --tblr-border-radius-xs: 4px;
+    --tblr-border-radius-sm: 10px;
+    --tblr-border-radius-md: var(--radius-control);
+    --tblr-border-radius-lg: var(--radius-panel);
+    --tblr-border-radius-xl: var(--radius-sheet);
+    --tblr-border-radius-xxl: var(--radius-sheet);
+    --tblr-border-radius-pill: var(--radius-chip);
+    --tblr-border-radius-scale: 1;
+
+    /* 阴影与聚焦环。 */
+    --tblr-shadow-color: oklch(0.2 0.03 40);
+    --tblr-shadow: var(--shadow);
+    --tblr-shadow-card: var(--shadow-soft);
+    --tblr-shadow-card-hover: var(--shadow);
+    --tblr-shadow-input: inset 0 1px 0 var(--glass-highlight);
+    --tblr-shadow-dropdown: var(--shadow);
+    --tblr-focus-ring-width: var(--focus-ring-width);
+    --tblr-focus-ring-offset: var(--focus-ring-offset);
+    --tblr-focus-ring-color: var(--focus-ring-color);
+
+    /* 布局与控件节奏。 */
+    --tblr-page-padding: var(--space-4);
+    --tblr-page-padding-y: var(--space-4);
+    --tblr-font-weight-headings: var(--font-weight-bold);
+    --tblr-status-color: var(--hint);
+    --tblr-icon-color: var(--hint);
+    --tblr-backdrop-bg: var(--text);
+    --tblr-backdrop-opacity: 0.45;
+    --tblr-backdrop-filter: none;
+    --tblr-bg-surface-dark: var(--bg-elev);
+
+    /* 表单：44px 触控高度 + 16px 输入字号。 */
+    --tblr-btn-input-padding-y: 0.5625rem;
+    --tblr-btn-input-padding-x: 0.875rem;
+    --tblr-btn-input-font-size: 1rem;
+    --tblr-btn-input-line-height: 1.375rem;
+    --tblr-btn-input-border-radius: var(--radius-control);
+    --tblr-btn-input-bg: var(--surface);
+    --tblr-btn-input-fg: var(--text);
+
+    /* 导航：与 Luma 的 44px 触控目标对齐。 */
+    --tblr-nav-link-padding-y: 0.625rem;
+    --tblr-nav-link-padding-x: 0.875rem;
+    --tblr-nav-link-font-size: 0.875rem;
+    --tblr-nav-link-font-weight: 600;
+    --tblr-nav-link-color: var(--hint);
+    --tblr-nav-link-hover-color: var(--text);
+  }
+
+  /* Tabler 的 dark 变量会被这一层的 :root 覆盖；这里只同步 color-scheme，
+     light-dark() 才能与 Luma 的 data-theme 一起切换。 */
+  html[data-bs-theme="light"] { color-scheme: light; }
+  html[data-bs-theme="dark"] { color-scheme: dark; }
+
+  /* Telegram 注入的 --tg-theme-* 优先于 Luma 默认值，桥接层不重复声明。 */
+  body {
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: var(--font-family);
+    font-size: var(--font-size-md);
+    line-height: 1.5;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+}

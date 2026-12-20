@@ -1,0 +1,11 @@
+#!name=示例去广告
+#!desc=v1.2.0（2026-12-01）合成示例：拦截两个示例广告域名，仅用于本地演示，不访问真实网络。
+#!author=KolaFlow
+#!tag=去广告,示例
+#!date=2026-12-01
+#!arguments=policy:REJECT
+
+# 合成示例模块：域名全部使用 .invalid 保留域名。
+[Rule]
+DOMAIN,ads.demo.invalid,REJECT
+DOMAIN,track.demo.invalid,REJECT

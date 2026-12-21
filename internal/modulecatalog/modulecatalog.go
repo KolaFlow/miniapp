@@ -50,7 +50,7 @@ type Module struct {
 
 // appVersion 是 Mini App 的展示版本，由维护者手动递增。
 // 与 BuildID（数据内容哈希）分工：BuildID 管缓存刷新，appVersion 管给用户看的版本更迭。
-const appVersion = "4.0.3"
+const appVersion = "4.1.0"
 
 // changelogEntry 是一条版本变更记录。
 type changelogEntry struct {
@@ -62,6 +62,11 @@ type changelogEntry struct {
 // appChangelog 按版本倒序（新在前），供「我的 → 版本更新日志」展示。
 // 公开仓库仅保留合成示例条目。
 var appChangelog = []changelogEntry{
+	{"4.1.0", "2026-12-22", []string{
+		"首页新增横滑精选合集轨道（scroll-snap），展示无证书套装、面板监控与社区精选",
+		"模块详情 Sheet 新增滚动吸顶缩略栏，下滑查看长配置与日志时头部平滑收缩",
+		"小程序更新日志升级为语义节点时间轴（新增 / 优化 / 修复色标），并补齐海岸 Hero 滚动景深视差与夜间玻璃高光边",
+	}},
 	{"4.0.3", "2026-12-22", []string{
 		"外部模块列表与详情补齐五色和谐首字母徽章（海青 / 雾蓝 / 苔绿 / 琥珀 / 暮紫），统一 Squircle 圆角与内描边",
 		"更新页顶部新增紧凑目录同步状态条（自研库 / 外部库 / Surge 日志状态点与最近更新日期）",

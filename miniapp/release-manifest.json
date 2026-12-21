@@ -9,7 +9,7 @@
     },
     {
       "path": "miniapp/index.html",
-      "sha256": "b776b89efa9d67008b4d6351174b00888828225a964d09bfb1b2516f16986642",
+      "sha256": "352107ba6e5b3b22d75ba45e820aa7a808e321f982bd110efacbe627e34080b2",
       "bytes": 23581
     },
     {
@@ -151,8 +151,8 @@
     },
     {
       "path": "miniapp/tide.css",
-      "sha256": "285e64aa0711c536f2de17f3d59f8141230db8010b82e1bd03c0257adedffe33",
-      "bytes": 38877
+      "sha256": "9d9aea260eda183b39c926d9c31183ff168a87169c3df48dba86d89856e464ad",
+      "bytes": 39203
     },
     {
       "path": "miniapp/tokens.css",

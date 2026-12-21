@@ -1671,12 +1671,8 @@
     }
   }
 
-  // ---- 外部模块库（P1）：仓库每日快照优先，源站索引实时兜底 ----
-  // 快照由 external-library-sync workflow 每天 02:10（北京时间）更新并随 Mini App 部署。
+  // ---- 外部模块库：仅读取同源静态快照（已移除历史单一外部源实时兜底） ----
   const EXT_LOCAL_URL = 'external-modules.json';
-  const EXT_REMOTE_URL = 'https://son.zhiaon.top/data/modules.json';
-  // 演示模式（demo/server.mjs）把该开关设为 false，禁用源站实时兜底，避免真实外网请求。
-  const EXT_REMOTE_FALLBACK = !(typeof window !== 'undefined' && window.__KOLAFLOW_REMOTE_FALLBACK__ === false);
   const EXT_CACHE_KEY = 'ext:modules:v2';
   const EXT_TTL = 24 * 3600 * 1000;
   const EXT_DATE_FORMATTER = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -2766,14 +2762,7 @@
           }
           return extRowsToObject(parsed);
         };
-        let list;
-        try {
-          list = await fetchList(EXT_LOCAL_URL);
-        } catch (err) {
-          if (err?.staleIdentity || err?.sessionExpired || sessionExpired || !externalIdentityValid()) throw err;
-          if (!EXT_REMOTE_FALLBACK) throw err;
-          list = await fetchList(EXT_REMOTE_URL);
-        }
+        const list = await fetchList(EXT_LOCAL_URL);
         if (request !== extLoadRequest || !externalIdentityValid()) return extAll;
         extSnapshotStale = false;
         extAll = normalizeExternalModules(list);

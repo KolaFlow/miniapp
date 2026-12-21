@@ -390,23 +390,43 @@
     return /^v/i.test(text) ? text : 'v' + text;
   }
 
+  const TONE_PALETTE = ['teal', 'blue', 'green', 'amber', 'plum'];
+
+  function hashTone(seed) {
+    const str = String(seed || 'kolaflow');
+    let h = 0;
+    for (let i = 0; i < str.length; i += 1) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+    return TONE_PALETTE[h % TONE_PALETTE.length];
+  }
+
+  function ownTone(m) {
+    const cat = String(m?.category || '');
+    if (cat === '去广告' || cat === '广告拦截') return 'teal';
+    if (cat === '面板') return 'blue';
+    if (cat === '代理' || cat === '网络工具') return 'plum';
+    if (m?.mitm === '需要') return 'amber';
+    if (m?.mitm === '不需要') return 'green';
+    return 'teal';
+  }
+
   function ownPic(m) {
     const iconId = typeof m?.iconId === 'string' && m.iconId ? m.iconId : 'i-box';
     const fallback = `<svg aria-hidden="true" viewBox="0 0 48 48"><use href="/icons.svg#${esc(iconId)}"></use></svg>`;
     const img = typeof m?.icon === 'string' && m.icon
       ? `<img src="${esc(m.icon)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-explore-fallback-icon>`
       : '';
-    return `<span class="pic tide-pic" aria-hidden="true">${fallback}${img}</span>`;
+    return `<span class="pic tide-pic" data-tone="${ownTone(m)}" aria-hidden="true">${fallback}${img}</span>`;
   }
 
   function extPic(x) {
     const author = String(x?.author || '').trim() || '社区作者';
     const initial = Array.from(author)[0]?.toUpperCase() || '·';
     const owner = String(x?.avatarOwner || '').trim();
+    const tone = hashTone(author + '|' + extCategory(x));
     const img = owner
       ? `<img src="https://github.com/${encodeURIComponent(owner)}.png?size=80" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-explore-ext-avatar>`
       : '';
-    return `<span class="pic extpic tide-pic tide-extpic" aria-hidden="true"><span class="tide-extpic-initial">${esc(initial)}</span>${img}</span>`;
+    return `<span class="pic extpic tide-pic tide-extpic" data-tone="${tone}" aria-hidden="true"><span class="tide-extpic-initial">${esc(initial)}</span>${img}</span>`;
   }
 
   function favButton(kind, id, name) {

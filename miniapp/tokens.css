@@ -130,6 +130,11 @@
     --glass-highlight: color-mix(in oklab, #ffffff 88%, transparent);
     --card-shadow: 0 1px 2px oklch(0.24 0.03 210 / .04), 0 6px 18px oklch(0.24 0.03 210 / .045);
     --card-specular: inset 0 1px 0 color-mix(in oklab, #ffffff 90%, transparent);
+    --scrim: rgba(12, 34, 44, 0.28);
+    --dock-h: 78px;
+    --tone-blue-soft: #e6eefb;
+    --tone-green-soft: #e3f3e8;
+    --tone-plum-soft: #f0eaf8;
     --instrument-fill: color-mix(in oklab, var(--surface) 94%, var(--accent) 6%);
     --instrument-grid: color-mix(in oklab, var(--text) 7%, transparent);
     --font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", system-ui, sans-serif;
@@ -212,6 +217,10 @@
     --glass-highlight: color-mix(in oklab, #ffffff 9%, transparent);
     --card-shadow: 0 2px 6px oklch(0 0 0 / .28), 0 12px 28px oklch(0 0 0 / .22);
     --card-specular: inset 0 1px 0 oklch(1 0 0 / .08);
+    --scrim: rgba(2, 8, 12, 0.62);
+    --tone-blue-soft: rgba(153, 185, 255, 0.16);
+    --tone-green-soft: rgba(118, 211, 173, 0.16);
+    --tone-plum-soft: rgba(207, 173, 255, 0.16);
     --sky0: #102c55;
     --sky1: #37658a;
     --sky2: #ed9b87;

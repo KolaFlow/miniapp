@@ -13,6 +13,19 @@ body {
   font-size: 15px;
   line-height: 1.45;
   -webkit-text-size-adjust: 100%;
+  padding-block-end: calc(var(--dock-h, 78px) + 18px + var(--safe-bottom));
+}
+
+/* 后台 WebView / 减弱动效统一坍缩到终态，防止 opacity:0 入场动画冻结白屏。 */
+html[data-motion="off"] .tide-home-list > .tide-row,
+html[data-motion="off"] .tide-items > .tide-item {
+  opacity: 1 !important;
+  transform: none !important;
+  animation: none !important;
+}
+html[data-motion="off"] * {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.001ms !important;
 }
 
 /* 基础重置放在 reset 层：无层规则会压过 app.css 的 components 层，
@@ -231,14 +244,20 @@ html[data-theme="dark"] .tide-topic .button {
 .tide-pic {
   position: relative; display: grid; place-items: center; flex: 0 0 auto;
   inline-size: 46px; block-size: 46px; border-radius: 13px; overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--accent) 16%, transparent);
-  background: color-mix(in srgb, var(--accent) 11%, var(--bg-elev));
+  border: 1px solid color-mix(in srgb, var(--icon-c, var(--accent)) 20%, transparent);
+  background: var(--icon-bg, color-mix(in srgb, var(--accent) 12%, var(--bg-elev)));
   box-shadow: var(--card-specular);
-  color: var(--accent); font-size: 19px; font-weight: 680;
+  color: var(--icon-c, var(--accent)); font-size: 19px; font-weight: 680;
 }
+/* 五色和谐潮汐图标容器（对齐 V4.3 Demo：海青 / 雾蓝 / 苔绿 / 琥珀 / 暮紫） */
+:is(.tide-pic, .modal-icon)[data-tone="teal"] { --icon-c: var(--accent); --icon-bg: var(--accent-soft); }
+:is(.tide-pic, .modal-icon)[data-tone="blue"] { --icon-c: var(--blue); --icon-bg: var(--tone-blue-soft); }
+:is(.tide-pic, .modal-icon)[data-tone="green"] { --icon-c: var(--ok); --icon-bg: var(--tone-green-soft); }
+:is(.tide-pic, .modal-icon)[data-tone="amber"] { --icon-c: var(--amber); --icon-bg: var(--amber-soft); }
+:is(.tide-pic, .modal-icon)[data-tone="plum"] { --icon-c: var(--plum); --icon-bg: var(--tone-plum-soft); }
 .tide-pic > svg, .tide-pic svg.sprite-icon { inline-size: 100%; block-size: 100%; display: block; }
 .tide-pic img { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: cover; }
-.tide-pic .icon { inline-size: 100%; block-size: 100%; border-radius: 13px; font-size: 19px; background: var(--accent-soft); color: var(--accent); }
+.tide-pic .icon { inline-size: 100%; block-size: 100%; border-radius: 13px; font-size: 19px; background: var(--icon-bg, var(--accent-soft)); color: var(--icon-c, var(--accent)); }
 .tide-pic .icon img { inline-size: 100%; block-size: 100%; border-radius: 13px; }
 /* 本地回退图标先显示，远程图标加载成功后覆盖；失败时移除 img 或由 error 监听恢复回退。 */
 .icon { position: relative; }
@@ -247,9 +266,9 @@ html[data-theme="dark"] .tide-topic .button {
 }
 .icon > .icon-glyph {
   display: grid; place-items: center; inline-size: 100%; block-size: 100%;
-  background: var(--accent-soft); color: var(--accent);
+  background: var(--icon-bg, var(--accent-soft)); color: var(--icon-c, var(--accent));
 }
-.tide-extpic { background: var(--accent-soft); color: var(--accent); }
+.tide-extpic { background: var(--icon-bg, var(--accent-soft)); color: var(--icon-c, var(--accent)); }
 .tide-extpic-initial { display: grid; place-items: center; inline-size: 100%; block-size: 100%; }
 .tide-extpic img { border-radius: inherit; }
 
@@ -684,7 +703,10 @@ html[data-theme="dark"] .dock {
   .tide-topic .button { background: #103e46; }
   html[data-theme="dark"] .tide-topic .button { background: #d9f6ee; }
 }
-.toast { border-radius: 14px; background: var(--text); color: var(--bg); }
+.toast {
+  border-radius: 14px; background: var(--text); color: var(--bg);
+  inset-block-end: calc(var(--dock-h, 78px) + 6px + var(--safe-bottom));
+}
 body.auth-expired #explore { display: none !important; }
 .profile { padding-inline: 18px; }
 

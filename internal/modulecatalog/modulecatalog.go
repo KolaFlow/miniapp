@@ -50,7 +50,7 @@ type Module struct {
 
 // appVersion 是 Mini App 的展示版本，由维护者手动递增。
 // 与 BuildID（数据内容哈希）分工：BuildID 管缓存刷新，appVersion 管给用户看的版本更迭。
-const appVersion = "4.0.1"
+const appVersion = "4.0.2"
 
 // changelogEntry 是一条版本变更记录。
 type changelogEntry struct {
@@ -62,6 +62,11 @@ type changelogEntry struct {
 // appChangelog 按版本倒序（新在前），供「我的 → 版本更新日志」展示。
 // 公开仓库仅保留合成示例条目。
 var appChangelog = []changelogEntry{
+	{"4.0.2", "2026-12-22", []string{
+		"对齐 V4.3 原型：模块详情 Sheet 重构为三段固定布局（固定头部 + 独立滚动正文 + 固定底部「复制 / 收藏 / 导入 Surge」三按钮玻璃栏）",
+		"引入五色和谐潮汐图标容器（海青 / 雾蓝 / 苔绿 / 琥珀 / 暮紫），按分类与作者哈希自动配色",
+		"补齐 html[data-motion=\"off\"] 后台 WebView 动效冻结防空白兜底，统一 --dock-h 与柔暗 --scrim 遮罩令牌",
+	}},
 	{"4.0.1", "2026-12-21", []string{
 		"视觉层次升级：建立日夜三级表面色阶（画布 / 卡片 / 控件），统一全站潮汐卡片与语义能力徽章",
 		"光感与导航重构：海岸灯塔插画新增轻量微动态，底部升级为悬浮毛玻璃导航岛，详情弹层固定吸底导入栏",

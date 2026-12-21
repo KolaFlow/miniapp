@@ -11,7 +11,49 @@ dialog#config-dialog {
 dialog#modal::backdrop,
 dialog#ext-detail::backdrop,
 dialog#config-dialog::backdrop {
-  background: color-mix(in srgb, #081a27 46%, transparent);
+  background: var(--scrim, rgba(12, 34, 44, 0.28));
+}
+
+/* 三段式固定详情 Sheet（对齐 V4.3 Demo：固定头部 + 独立滚动正文 + 固定底部三按钮栏） */
+dialog#modal[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  max-block-size: min(86svh, calc(var(--vh, 100svh) - 16px));
+}
+
+dialog#modal::before {
+  flex: 0 0 auto;
+  margin: 10px auto 6px;
+}
+
+dialog#modal .modal-head {
+  flex: 0 0 auto;
+  padding: 6px 18px 13px;
+  margin-block-end: 0;
+  border-block-end: 1px solid var(--glass-line, var(--line, #dde6e9));
+  background: var(--bg-elev, #fff);
+}
+
+dialog#modal .modal-body {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px 18px 18px;
+}
+
+dialog#modal .modal-body:has(.sheet-sticky-cta) {
+  padding-block-end: 98px;
+}
+
+dialog#modal .modal-icon[data-tone] {
+  border-color: color-mix(in srgb, var(--icon-c, var(--accent)) 22%, transparent);
+  background: var(--icon-bg, var(--accent-soft));
+  box-shadow:
+    0 8px 22px color-mix(in srgb, var(--icon-c, var(--accent)) 18%, transparent),
+    var(--card-specular, inset 0 1px 0 rgba(255, 255, 255, .4));
 }
 
 dialog#modal [hidden],
@@ -469,17 +511,68 @@ dialog#modal:has(.sheet-sticky-cta) {
 }
 
 .sheet-primary-action.sheet-sticky-cta {
-  position: sticky;
+  position: fixed;
+  inset-inline: 0;
   inset-block-end: 0;
-  z-index: 12;
+  z-index: 20;
   display: grid;
   gap: 8px;
-  margin: 14px -20px 0;
-  padding: 11px 20px calc(14px + var(--safe-bottom));
-  border-block-start: 1px solid var(--glass-line, var(--line, #e3eaec));
+  margin: 0;
+  padding: 10px 16px calc(12px + var(--safe-bottom));
+  border-block-start: 1px solid var(--glass-line, var(--line, #dde6e9));
   background: color-mix(in srgb, var(--bg-elev, #fff) 86%, transparent);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(190%) blur(22px);
+  backdrop-filter: saturate(190%) blur(22px);
+}
+
+.sheet-cta-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.sheet-cta-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  inline-size: 46px;
+  block-size: 46px;
+  padding: 0;
+  border: 1px solid var(--glass-line, var(--line, #dde6e9));
+  border-radius: 14px;
+  background: var(--bg-elev, #fff);
+  color: var(--text, #122d38);
+  cursor: pointer;
+  box-shadow: var(--card-specular, none);
+  transition: color .15s, background-color .15s, border-color .15s, transform .14s;
+}
+
+.sheet-cta-icon:active { transform: scale(.94); }
+.sheet-cta-icon:disabled { opacity: .45; cursor: default; }
+.sheet-cta-icon .tabler-icon { inline-size: 19px; block-size: 19px; }
+
+.sheet-cta-icon[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--accent, #006e69) 38%, transparent);
+  background: var(--accent-soft, #dbf3ee);
+  color: var(--accent, #006e69);
+}
+
+.sheet-cta-icon[aria-pressed="true"] .tabler-icon { fill: currentColor; }
+
+.sheet-cta-row .detail-import {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  min-block-size: 46px;
+  margin: 0;
+  border-radius: 14px;
+  font-size: 14.5px;
+  font-weight: 700;
+}
+
+.sheet-sticky-cta .detail-unlock {
+  margin: 0;
+  min-block-size: 40px;
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

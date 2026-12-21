@@ -3,8 +3,9 @@
 .shelf-card {
   background: var(--bg-elev, #fff);
   color: var(--text, #122d38);
-  border: 1px solid var(--line, #e3eaec);
-  border-radius: 18px;
+  border: 1px solid var(--glass-line, var(--line, #dde6e9));
+  border-radius: var(--radius-panel, 18px);
+  box-shadow: var(--card-shadow, none);
   padding: 14px 16px;
   margin: 12px 0;
 }
@@ -331,9 +332,10 @@
 .shelf-updates {
   margin: 12px 0 4px;
   padding: 14px 16px;
-  border: 1px solid var(--line, #e3eaec);
-  border-radius: 18px;
+  border: 1px solid var(--glass-line, var(--line, #dde6e9));
+  border-radius: var(--radius-panel, 18px);
   background: var(--bg-elev, #fff);
+  box-shadow: var(--card-shadow, none);
   color: var(--text, #122d38);
 }
 

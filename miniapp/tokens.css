@@ -112,21 +112,24 @@
     --brand-ink: #122d38;
 
     /* Visual layer: Tide surfaces, Telegram-aware typography. */
-    --bg: var(--tg-theme-bg-color, #ffffff);
+    --bg: var(--tg-theme-bg-color, #f3f7f8);
     --bg-elev: var(--tg-theme-secondary-bg-color, #ffffff);
     --text: var(--tg-theme-text-color, #122d38);
     --hint: var(--tg-theme-hint-color, #536a76);
-    --line: var(--tg-theme-section-separator-color, #e3eaec);
+    --line: var(--tg-theme-section-separator-color, #dde6e9);
     --accent: #006e69;
     --on-accent: #ffffff;
     --ok: #2C8A66;
     --warn: var(--tg-theme-destructive-text-color, #a34232);
+    --amber: #a05a16;
     --neutral: var(--tg-theme-hint-color, #536a76);
     --surface: var(--bg-elev);
     --glass: color-mix(in oklab, var(--bg-elev) 84%, transparent);
     --glass-strong: color-mix(in oklab, var(--bg-elev) 94%, transparent);
-    --glass-line: #e3eaec;
-    --glass-highlight: color-mix(in oklab, #ffffff 55%, transparent);
+    --glass-line: rgba(17, 58, 67, 0.09);
+    --glass-highlight: color-mix(in oklab, #ffffff 88%, transparent);
+    --card-shadow: 0 1px 2px oklch(0.24 0.03 210 / .04), 0 6px 18px oklch(0.24 0.03 210 / .045);
+    --card-specular: inset 0 1px 0 color-mix(in oklab, #ffffff 90%, transparent);
     --instrument-fill: color-mix(in oklab, var(--surface) 94%, var(--accent) 6%);
     --instrument-grid: color-mix(in oklab, var(--text) 7%, transparent);
     --font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", system-ui, sans-serif;
@@ -141,9 +144,10 @@
     --radius-badge: 6px;
     --radius-chip: 100rem;
     --accent-soft: #dbf3ee;
-    --ok-soft: color-mix(in oklab, var(--ok) 14%, var(--bg));
-    --warn-soft: color-mix(in oklab, var(--warn) 12%, var(--bg));
-    --neutral-soft: #f1f5f6;
+    --ok-soft: color-mix(in oklab, var(--ok) 14%, var(--bg-elev));
+    --warn-soft: color-mix(in oklab, var(--warn) 12%, var(--bg-elev));
+    --amber-soft: color-mix(in oklab, var(--amber) 13%, var(--bg-elev));
+    --neutral-soft: #e9f0f2;
     --shadow: 0 1px 3px oklch(0 0 0 / .06), 0 16px 44px oklch(0 0 0 / .08);
     --shadow-soft: 0 1px 2px oklch(0 0 0 / .035), 0 10px 30px oklch(0 0 0 / .055);
     --glow-brand: color-mix(in oklab, var(--accent) 18%, transparent);
@@ -151,8 +155,8 @@
 
     /* Tide 局部表面、海岸插画与辅助色。 */
     --canvas: var(--bg);
-    --soft: #f1f5f6;
-    --wash: #f6f9fa;
+    --soft: #e9f0f2;
+    --wash: #eef5f5;
     --haze: #e1f3ef;
     --key: var(--accent);
     --keybg: var(--accent-soft);
@@ -182,19 +186,21 @@
 
   html[data-theme="dark"] {
     --on-accent: #0c3534;
-    --bg: #0e1921;
-    --bg-elev: #11212b;
+    --bg: #091218;
+    --bg-elev: #12212b;
     --text: #f0f7fa;
     --hint: #a7b9c5;
-    --line: #253945;
+    --line: #233846;
     --accent: #76dfcb;
     --accent-soft: #143e3c;
     --ok: #76d3ad;
     --warn: #f08a7a;
+    --amber: #f8bc77;
+    --amber-soft: color-mix(in oklab, var(--amber) 15%, var(--bg-elev));
     --neutral: #a7b9c5;
-    --neutral-soft: #192933;
-    --soft: #192933;
-    --wash: #11212b;
+    --neutral-soft: #1a2c37;
+    --soft: #1a2c37;
+    --wash: #142632;
     --haze: #153945;
     --keybg: #143e3c;
     --blue: #99b9ff;
@@ -202,8 +208,10 @@
     --plum: #cfadff;
     --sea-ink: #f1fffb;
     --sea-soft: #ceebe9;
-    --glass-line: #253945;
-    --glass-highlight: color-mix(in oklab, #ffffff 8%, transparent);
+    --glass-line: rgba(167, 203, 218, 0.12);
+    --glass-highlight: color-mix(in oklab, #ffffff 9%, transparent);
+    --card-shadow: 0 2px 6px oklch(0 0 0 / .28), 0 12px 28px oklch(0 0 0 / .22);
+    --card-specular: inset 0 1px 0 oklch(1 0 0 / .08);
     --sky0: #102c55;
     --sky1: #37658a;
     --sky2: #ed9b87;
@@ -222,11 +230,11 @@
 
   /* Telegram 主题色优先；缺省仍回落到 Tide 夜间色，避免深色下闪白。 */
   html[data-tg][data-theme="dark"] {
-    --bg: var(--tg-theme-bg-color, #0e1921);
-    --bg-elev: var(--tg-theme-secondary-bg-color, #11212b);
+    --bg: var(--tg-theme-bg-color, #091218);
+    --bg-elev: var(--tg-theme-secondary-bg-color, #12212b);
     --text: var(--tg-theme-text-color, #f0f7fa);
     --hint: var(--tg-theme-hint-color, #a7b9c5);
-    --line: var(--tg-theme-section-separator-color, #253945);
+    --line: var(--tg-theme-section-separator-color, #233846);
     --accent: #76dfcb;
     --accent-soft: #143e3c;
     --on-accent: #0c3534;

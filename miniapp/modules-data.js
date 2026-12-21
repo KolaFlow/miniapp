@@ -131,12 +131,12 @@ window.MODULES = [
   }
 ];
 // 内容哈希：index.html 的 script 地址带上它，换版本即换 URL。
-window.MODULES_BUILD = "f7aba628ceb2";
+window.MODULES_BUILD = "f7168bc5153c";
 
 // 群组、频道与 bot 链接（事实源 miniapp/links.json；空串渲染为 null，前端隐藏对应入口）
 window.LINKS = { group: null, channel: null, group_id: null, channel_id: null, bot: "https://t.me/kolaflow_miniapp_demo_bot" };
 // 一键安装基地址（示例值；部署方替换为自己的端点），为空则按钮禁用
 window.INSTALL_BASE = 'https://miniapp.example.invalid';
 // Mini App 版本与变更日志：每次前端改动由维护者递增 appVersion 并追加一条。
-window.APP_VERSION = "4.0.0";
-window.APP_CHANGELOG = [{"version":"4.0.0","date":"2026-12-20","items":["Tide · 潮汐开源示例版本：使用合成模块目录、外部目录与 Surge 更新日志样例运行完整前端","提供会员、非会员、会话过期与服务错误四种演示模式"]}];
+window.APP_VERSION = "4.0.1";
+window.APP_CHANGELOG = [{"version":"4.0.1","date":"2026-12-21","items":["视觉层次升级：建立日夜三级表面色阶（画布 / 卡片 / 控件），统一全站潮汐卡片与语义能力徽章","光感与导航重构：海岸灯塔插画新增轻量微动态，底部升级为悬浮毛玻璃导航岛，详情弹层固定吸底导入栏","原生手感融合：补齐收藏/关注弹簧微交互、来源分段滑块、Shimmer 骨架屏与 Telegram 顶底系统栏色同步"]},{"version":"4.0.0","date":"2026-12-20","items":["Tide · 潮汐开源示例版本：使用合成模块目录、外部目录与 Surge 更新日志样例运行完整前端","提供会员、非会员、会话过期与服务错误四种演示模式"]}];

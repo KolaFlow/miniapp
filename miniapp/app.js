@@ -38,13 +38,14 @@
     if (!inTelegram) return;
     const p = tg.themeParams || {};
     try {
-      // 兜底色与 tokens.css 的 Tide 默认值保持一致，避免原生头部/背景与页面分叉。
-      const fallback = tg.colorScheme === 'dark' ? '#0e1921' : '#ffffff';
-      tg.setHeaderColor(p.secondary_bg_color || fallback);
-      tg.setBackgroundColor(p.bg_color || fallback);
+      // 兜底色与 tokens.css 的 Tide 三级画布色保持一致，消除原生顶底栏与页面色差断层。
+      const fallback = tg.colorScheme === 'dark' ? '#091218' : '#f3f7f8';
+      const canvasColor = p.bg_color || fallback;
+      tg.setHeaderColor(canvasColor);
+      tg.setBackgroundColor(canvasColor);
     } catch (_) { /* 旧版本不支持 */ }
     if (supports('7.10')) {
-      try { tg.setBottomBarColor(p.secondary_bg_color || 'secondary_bg_color'); } catch (_) { /* 忽略 */ }
+      try { tg.setBottomBarColor(p.bg_color || (tg.colorScheme === 'dark' ? '#091218' : '#f3f7f8')); } catch (_) { /* 忽略 */ }
     }
   }
 
@@ -53,6 +54,7 @@
     try {
       const fb = tg.HapticFeedback;
       if (kind === 'notify') fb.notificationOccurred('success');
+      else if (kind === 'warning') fb.notificationOccurred('warning');
       else if (kind === 'error') fb.notificationOccurred('error');
       else if (kind === 'selection') fb.selectionChanged();
       else fb.impactOccurred(kind ?? 'light');
@@ -1421,6 +1423,19 @@
     return counts;
   }
 
+  function tideFactsPills(m) {
+    const pills = ['<span class="tide-pill is-own">自研</span>'];
+    const abilities = Array.isArray(m?.abilities) ? m.abilities : [];
+    if (m?.mitm === '不需要') pills.push('<span class="tide-pill is-ok">免 MITM</span>');
+    else if (m?.mitm === '需要') pills.push('<span class="tide-pill is-warn">需 MITM</span>');
+    else if (abilities.includes('Panel')) pills.push('<span class="tide-pill">面板</span>');
+    else if (m?.mitm === '不涉及') pills.push('<span class="tide-pill">纯规则</span>');
+    if (m?.script || abilities.includes('Script')) pills.push('<span class="tide-pill">含脚本</span>');
+    if (abilities.includes('可配参数')) pills.push('<span class="tide-pill">可配参数</span>');
+    if (m?.updated) pills.push(`<span class="tide-meta-note">${esc(String(m.updated).slice(5))}</span>`);
+    return pills.join('');
+  }
+
   function tideHomeRow(m) {
     const key = readKey(m);
     const isFav = favs.has(key);
@@ -1429,7 +1444,7 @@
         <span class="pic tide-pic">${moduleIconMarkup(m)}</span>
         <span class="content tide-copy">
           <span class="title tide-title"><span class="name">${esc(m.name)}</span>${m.version ? `<span class="ver">${esc(m.version)}</span>` : ''}</span>
-          <span class="meta">${esc(catalogFactsText(m))}</span>
+          <span class="meta tide-pills">${tideFactsPills(m)}</span>
         </span>
       </button>
       <button class="mark tide-mark" type="button" data-self-fav="${esc(key)}" aria-label="${isFav ? '取消收藏' : '收藏'} ${esc(m.name)}" aria-pressed="${isFav}">${svgIcon('bookmark')}</button>
@@ -4215,8 +4230,6 @@
       </section>
       ${riskMarkup}
       <div class="detail-next-step" role="status"><b>下一步</b><span>${esc(nextStepText)}</span></div>
-      <div class="sheet-primary-action">${installAction}</div>
-      ${permissionAction}
       <div class="sheet-actions${canShare ? ' sheet-actions--two' : ''}">
         ${shareAction}
         ${copyAction}
@@ -4248,7 +4261,8 @@
           <h3>更新日志</h3>
           ${hist || '<div class="detail-empty">暂无记录</div>'}
         </section>
-      </div>`;
+      </div>
+      <div class="sheet-primary-action sheet-sticky-cta">${installAction}${permissionAction}</div>`;
   }
 
   function markSeen(target) {
@@ -4313,6 +4327,16 @@
 
   function detailLoadingMarkup(resolved) {
     return `
+      <div class="detail-skeleton" aria-hidden="true">
+        <div class="tide-skeleton-bar is-title"></div>
+        <div class="tide-skeleton-bar is-sub"></div>
+        <div class="detail-skeleton-grid">
+          <div class="tide-skeleton-bar detail-skeleton-tile"></div>
+          <div class="tide-skeleton-bar detail-skeleton-tile"></div>
+          <div class="tide-skeleton-bar detail-skeleton-tile"></div>
+        </div>
+        <div class="tide-skeleton-bar detail-skeleton-cta"></div>
+      </div>
       <div class="loading detail-loading" role="status"><span class="thinking-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>正在整理模块信息…</span></div>
       ${resolved ? otherVersionsSection(resolved) : ''}`;
   }
@@ -4688,10 +4712,18 @@
       document.getElementById('profile').hidden = !isMe;
       const dock = document.getElementById('dock');
       if (dock) dock.hidden = false;
+      const segOrder = ['explore', 'lib', 'external'];
+      const segIdx = segOrder.indexOf(v);
+      if (sourceSegmentEl && segIdx >= 0) {
+        sourceSegmentEl.style.setProperty('--seg-idx', String(segIdx));
+      }
       for (const b of document.querySelectorAll('.source-btn')) {
         b.setAttribute('aria-pressed', String(b.getAttribute('data-source') === v));
       }
       const dockView = inCatalog ? 'explore' : v;
+      const dockOrder = ['home', 'explore', 'surge', 'me'];
+      const dockIdx = Math.max(0, dockOrder.indexOf(dockView));
+      if (dock) dock.style.setProperty('--dock-idx', String(dockIdx));
       for (const b of document.querySelectorAll('.dock-btn')) {
         if (b.getAttribute('data-view') === dockView) b.setAttribute('aria-current', 'page');
         else b.removeAttribute('aria-current');
@@ -6010,4 +6042,30 @@
       prefs.set('seenVersion', curVer);
     }
   }
+
+  // 滚动超过 8px 时为顶栏开启磨砂底衬，零重排 passive 监听。
+  const heroAppBarEl = document.querySelector('.hero.appbar');
+  if (heroAppBarEl) {
+    let scrolled = false;
+    const syncAppBarScroll = () => {
+      const next = window.scrollY > 8;
+      if (next !== scrolled) {
+        scrolled = next;
+        heroAppBarEl.classList.toggle('is-scrolled', next);
+      }
+    };
+    window.addEventListener('scroll', syncAppBarScroll, { passive: true });
+    syncAppBarScroll();
+  }
+
+  // 收藏与关注按钮轻弹簧反馈，遵循 prefers-reduced-motion。
+  document.addEventListener('click', (event) => {
+    if (reduceMotion?.matches) return;
+    const btn = event.target?.closest?.('.tide-mark, .ext-mark, .detail-shelf-btn, .tide-follow-author');
+    if (!btn || btn.disabled) return;
+    btn.classList.remove('is-popping');
+    void btn.offsetWidth;
+    btn.classList.add('is-popping');
+    setTimeout(() => btn.classList.remove('is-popping'), 380);
+  });
 })();

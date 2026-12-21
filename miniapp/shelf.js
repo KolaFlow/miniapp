@@ -6,7 +6,7 @@
 
   const STORAGE_PREFIX = 'kola-shelf-v1:';
   const UID_RE = /^[A-Za-z0-9_-]{1,64}$/;
-  // 稳定 ID：字母数字开头，允许 . _ : ~ -（与目录索引 zhiaon slug 规则一致），拒绝空白、引号、尖括号等注入字符。
+  // 稳定 ID：字母数字开头，允许 . _ : ~ -（与多源目录 <sourceId>:<slug> 规则一致），拒绝空白、引号、尖括号等注入字符。
   const ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:~-]{0,127}$/;
   const LIMITS = Object.freeze({
     externalFavs: 200,

@@ -1262,6 +1262,7 @@
 
 
   // 自研与外部版本只按契约中的人工核定映射整合，不按名称模糊归组。
+  const EXT_ID_RE = /^(?!kolaflow:)[a-z0-9][a-z0-9-]*:[A-Za-z0-9._~-]+$/;
   // same = 同 App、同主要功能；related = 签到/解锁/桌面/综合包等相邻功能。
   function externalVersionRefs(m) {
     const refs = Array.isArray(m?.externalVersions) ? m.externalVersions : [];
@@ -1269,7 +1270,7 @@
     return refs.filter((ref) => {
       if (!ref || typeof ref !== 'object') return false;
       const id = typeof ref.id === 'string' ? ref.id.trim() : '';
-      if (!/^zhiaon:[A-Za-z0-9._~-]+$/.test(id) || seenIds.has(id)) return false;
+      if (!EXT_ID_RE.test(id) || seenIds.has(id)) return false;
       if (ref.relation !== 'same' && ref.relation !== 'related') return false;
       seenIds.add(id);
       return true;
@@ -1918,7 +1919,7 @@
     const author = rawAuthor || '社区作者';
     const key = extItemId(x);
     const stableKey = typeof x.id === 'string' ? x.id.trim() : '';
-    const shelfKey = /^zhiaon:[A-Za-z0-9._~-]+$/.test(stableKey) ? stableKey : '';
+    const shelfKey = EXT_ID_RE.test(stableKey) ? stableKey : '';
     const lifeKey = shelfKey || stableKey;
     const lifecycle = moduleLifecycle(x, lifeKey ? seen[lifeKey] : '');
     const origin = String(x.source || EXT_SOURCE).trim() || EXT_SOURCE;
@@ -2070,9 +2071,9 @@
   function extSourceVerified(x) {
     if (!x || typeof x !== 'object' || x.status === 'removed') return false;
     const source = String(x.source || '').trim();
-    if (source && source !== EXT_SOURCE) return false;
+    if (source === 'kolaflow') return false;
     const id = typeof x.id === 'string' ? x.id.trim() : '';
-    if (!/^zhiaon:[A-Za-z0-9._~-]+$/.test(id)) return false;
+    if (!EXT_ID_RE.test(id)) return false;
     return Boolean(extSafeRawUrl(x));
   }
 
@@ -4682,7 +4683,7 @@
       if (inCatalog) lastCatalogView = v;
       const heroSub = document.getElementById('hero-sub');
       if (heroSub) heroSub.textContent = isExt
-        ? 'Zhiaon 社区索引'
+        ? '社区模块索引'
         : isSurge
           ? 'Surge 6 与小程序更新'
           : isExplore

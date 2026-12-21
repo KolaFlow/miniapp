@@ -465,7 +465,7 @@
     const wrap = img.parentElement;
     if (!wrap) return;
     const iconId = img.getAttribute('data-fallback-icon') || 'i-box';
-    wrap.innerHTML = `<svg class="sprite-icon" aria-hidden="true"><use href="/icons.svg#${esc(iconId)}"></use></svg>`;
+    wrap.innerHTML = `<svg class="sprite-icon" aria-hidden="true"><use href="icons.svg#${esc(iconId)}"></use></svg>`;
   }, true);
   discoverEl?.addEventListener('error', (event) => {
     const img = event.target;
@@ -473,7 +473,7 @@
     const wrap = img.parentElement;
     if (!wrap) return;
     const iconId = img.getAttribute('data-fallback-icon') || 'i-box';
-    wrap.innerHTML = `<svg class="sprite-icon" aria-hidden="true"><use href="/icons.svg#${esc(iconId)}"></use></svg>`;
+    wrap.innerHTML = `<svg class="sprite-icon" aria-hidden="true"><use href="icons.svg#${esc(iconId)}"></use></svg>`;
   }, true);
 
   const isModuleActive = (m) => Boolean(m) && m.status !== 'removed';
@@ -556,7 +556,7 @@
 
   // Tabler Icons 本地 sprite 的薄封装：只产出带 aria-hidden 的 <svg><use>。
   function svgIcon(name, cls = '') {
-    return `<svg class="tabler-icon${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/tabler-icons.svg#ti-${esc(name)}"></use></svg>`;
+    return `<svg class="tabler-icon${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="tabler-icons.svg#ti-${esc(name)}"></use></svg>`;
   }
 
   // ---- 个人空间：本地隔离数据层桥接、统一事件代理与局部刷新 ----
@@ -1092,7 +1092,7 @@
   function moduleIconMarkup(m) {
     // 先输出本地回退图标，远程 App 图标成功加载后再覆盖其上；图标只承担识别，不嵌套额外链接。
     const fallback = m.iconId
-      ? `<svg class="sprite-icon" aria-hidden="true"><use href="/icons.svg#${esc(m.iconId)}"></use></svg>`
+      ? `<svg class="sprite-icon" aria-hidden="true"><use href="icons.svg#${esc(m.iconId)}"></use></svg>`
       : `<span class="icon-glyph" aria-hidden="true">${esc(CATEGORY_ICON[m.category] || '其')}</span>`;
     const image = m.icon
       ? `<img src="${esc(m.icon)}" width="38" height="38" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-fallback-icon="${esc(m.iconId || 'i-box')}">`
@@ -2326,17 +2326,22 @@
             <input type="checkbox" id="ext-unverified-ack">
             <span>我已知晓：原始配置尚未核实，MITM、脚本与参数声明未知，仍要交给 Surge 确认</span>
           </label>
-          <div class="ext-detail-actions">
-            <div class="ext-detail-import"><button class="btn btn-primary ext-install" id="ext-install-confirm" data-ext-install-id="${esc(extItemId(x))}" type="button" disabled>${svgIcon('download', 'tabler-icon-sm')}<span id="ext-install-label">正在核对配置…</span></button></div>
-            <button class="btn btn-outline-secondary ext-detail-copy-link" type="button" data-ext-detail-copy${hasVerifiedIdentity() ? '' : ' disabled title="需先完成 Telegram 身份验证"'}>${svgIcon('link')}<span>复制第三方链接</span></button>
-          </div>
           <p class="ext-confirm-note" id="ext-install-gate" role="status"></p>
         </section>`
-      : `<div class="ext-source-blocked" role="note">${svgIcon('alert-circle', 'tabler-icon-sm')}<span>来源未核实：已禁用安装与复制，请勿导入未核实的配置。</span></div>
-        <div class="ext-detail-actions">
-          <div class="ext-detail-import"><button class="btn btn-primary ext-install" type="button" disabled>${svgIcon('download', 'tabler-icon-sm')}无可用安装地址</button></div>
-          <button class="btn btn-outline-secondary ext-detail-copy-link" type="button" disabled>${svgIcon('link')}<span>复制第三方链接</span></button>
-        </div>`;
+      : `<div class="ext-source-blocked" role="note">${svgIcon('alert-circle', 'tabler-icon-sm')}<span>来源未核实：已禁用安装与复制，请勿导入未核实的配置。</span></div>`;
+    const extCopyFooterBtn = verifiedSource
+      ? `<button class="sheet-cta-icon" type="button" data-ext-detail-copy aria-label="复制第三方链接" title="复制第三方链接"${hasVerifiedIdentity() ? '' : ' disabled'}>${svgIcon('link')}</button>`
+      : `<button class="sheet-cta-icon" type="button" aria-label="复制第三方链接不可用" title="来源未核实" disabled>${svgIcon('link')}</button>`;
+    const extFavFooterBtn = stableId
+      ? `<button class="sheet-cta-icon" type="button" data-shelf-fav="${esc(stableId)}" aria-pressed="${isFav}" aria-label="${isFav ? '取消收藏' : '收藏'} ${esc(ownName)}" title="${isFav ? '取消收藏' : '收藏'}">${svgIcon('bookmark')}</button>`
+      : '';
+    const extInstallFooterBtn = verifiedSource
+      ? `<button class="btn btn-primary detail-import ext-install" id="ext-install-confirm" data-ext-install-id="${esc(extItemId(x))}" type="button" disabled>${svgIcon('download', 'tabler-icon-sm')}<span id="ext-install-label">正在核对配置…</span></button>`
+      : `<button class="btn btn-primary detail-import ext-install" type="button" disabled>${svgIcon('download', 'tabler-icon-sm')}无可用安装地址</button>`;
+    const stickyFooterMarkup = `
+      <div class="sheet-primary-action sheet-sticky-cta ext-sticky-cta">
+        <div class="sheet-cta-row">${extCopyFooterBtn}${extFavFooterBtn}${extInstallFooterBtn}</div>
+      </div>`;
     extDetailBodyEl.innerHTML = `
       <section class="ext-detail-block" aria-label="来源与署名">
         <div class="ext-detail-source">
@@ -2387,7 +2392,8 @@
           <pre id="ext-config-text" tabindex="0">加载中…</pre>
         </div>
       </section>
-      <p class="ext-detail-note">配置来自${esc(originText)}，著作权归原作者所有。页面只读取文本做静态摘要，不执行外部脚本；转交行为与步骤均以 Surge 内二次确认为准。</p>`;
+      <p class="ext-detail-note">配置来自${esc(originText)}，著作权归原作者所有。页面只读取文本做静态摘要，不执行外部脚本；转交行为与步骤均以 Surge 内二次确认为准。</p>
+      ${stickyFooterMarkup}`;
     extDetailReturnFocus = trigger || (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     setBackdropInert(true);
     extDetailEl.showModal();
@@ -2467,7 +2473,7 @@
       if (!identityStillValid(snapshot) || request !== extDetailRequest || !extDetailEl.open || extDetailModule !== x) return;
       extDetailConfig = config;
       status.textContent = `${config.split('\n').length} 行`;
-      text.textContent = config || '暂无内容';
+      renderConfigCodeInto(text, config, '暂无内容');
       copy.disabled = !config;
       // 只做静态文本分析，不执行配置中的任何脚本，也不把原文插入 HTML。
       const info = config ? catalogInspectConfig(config) : null;
@@ -3218,10 +3224,10 @@
     configReturnFocus = null;
   }
 
-  function renderConfigCode(configText) {
-    clearElement(configDialogContent);
+  function renderConfigCodeInto(targetEl, configText, emptyText = '暂无配置') {
+    clearElement(targetEl);
     if (!configText) {
-      configDialogContent.textContent = '暂无配置';
+      targetEl.textContent = emptyText;
       return;
     }
     const code = document.createElement('code');
@@ -3256,7 +3262,11 @@
       }
       code.appendChild(row);
     });
-    configDialogContent.appendChild(code);
+    targetEl.appendChild(code);
+  }
+
+  function renderConfigCode(configText) {
+    renderConfigCodeInto(configDialogContent, configText, '暂无配置');
   }
 
   let configDialogConfigText = '';
@@ -4089,7 +4099,7 @@
     const wrap = img.parentElement;
     if (!wrap) return;
     const iconId = img.getAttribute('data-fallback-icon') || 'i-box';
-    wrap.innerHTML = `<svg class="sprite-icon" aria-hidden="true"><use href="/icons.svg#${esc(iconId)}"></use></svg>`;
+    wrap.innerHTML = `<svg class="sprite-icon" aria-hidden="true"><use href="icons.svg#${esc(iconId)}"></use></svg>`;
   };
   modalIconEl.addEventListener('error', repairDetailIcon, true);
   modalBody.addEventListener('error', repairDetailIcon, true);

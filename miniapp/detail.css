@@ -1204,22 +1204,78 @@ dialog#config-dialog {
   border-radius: 14px;
 }
 
-.config-dialog-body pre .sg-sec { color: #76dfcb; }
-.config-dialog-body pre .sg-comment { color: #84a0af; }
-.config-dialog-body pre .sg-key { color: #99b9ff; }
-.config-dialog-body pre .sg-eq { color: #96aebc; }
-.config-dialog-body pre .sg-val { color: #f8bc77; }
-.config-dialog-body pre .sg-url { color: #8be0d5; }
+.config-dialog-body pre .syn-section,
+.ext-config pre .syn-section { color: #76dfcb; font-weight: 700; }
+.config-dialog-body pre .syn-directive,
+.ext-config pre .syn-directive { color: #99b9ff; }
+.config-dialog-body pre .syn-comment,
+.ext-config pre .syn-comment { color: #7f9aab; }
+.config-dialog-body pre .syn-rule,
+.ext-config pre .syn-rule { color: #7ee2b8; }
+.config-dialog-body pre .syn-keyword,
+.ext-config pre .syn-keyword { color: #c7a6ff; }
+.config-dialog-body pre .syn-value,
+.ext-config pre .syn-value { color: #f8bc77; }
+.config-dialog-body pre .syn-policy,
+.ext-config pre .syn-policy { color: #84d8f7; }
+.config-dialog-body pre .syn-modifier,
+.ext-config pre .syn-modifier { color: #f29a8a; }
+.config-dialog-body pre .syn-string,
+.ext-config pre .syn-string { color: #9ae5cf; }
 
-/* ---- 外部详情 ---- */
+/* 纯 CSS 行号列：不污染 textContent，保留复制原文一致性校验 */
+:is(.config-dialog-body, .ext-config) pre code {
+  display: block;
+  counter-reset: cfg-line;
+}
+:is(.config-dialog-body, .ext-config) pre .config-code-line {
+  display: inline-block;
+  min-inline-size: 100%;
+  counter-increment: cfg-line;
+}
+:is(.config-dialog-body, .ext-config) pre .config-code-line::before {
+  content: counter(cfg-line);
+  display: inline-block;
+  inline-size: 3ch;
+  margin-inline-end: 12px;
+  color: #567080;
+  text-align: end;
+  -webkit-user-select: none;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- 外部详情：对齐自研三段式固定 Sheet + 吸底三按钮栏 ---- */
 dialog#ext-detail {
   background: var(--bg-elev, #fff);
   color: var(--text, #122d38);
   border-color: var(--line, #e3eaec);
 }
 
+dialog#ext-detail[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  max-block-size: min(88svh, calc(var(--vh, 100svh) - 16px));
+}
+
+dialog#ext-detail::before {
+  content: "";
+  display: block;
+  flex: 0 0 auto;
+  inline-size: 38px;
+  block-size: 5px;
+  margin: 10px auto 6px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--text, #122d38) 26%, transparent);
+}
+
 .ext-detail-head {
-  border-block-end-color: var(--line, #e3eaec);
+  flex: 0 0 auto;
+  padding: 6px 18px 13px;
+  border-block-end: 1px solid var(--glass-line, var(--line, #e3eaec));
+  background: var(--bg-elev, #fff);
 }
 
 .ext-detail-copy .ext-eyebrow {
@@ -1229,12 +1285,20 @@ dialog#ext-detail {
 
 .ext-detail-body {
   display: grid;
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   align-content: start;
   /* 固定行高基线：详情正文与折叠配置块带 overflow:hidden，
      在可滚动的定高 grid 中按 min-content 计算会塌成 0 高度。 */
   grid-auto-rows: max-content;
   gap: 12px;
-  padding-block-start: 14px;
+  padding: 14px 18px 18px;
+}
+
+dialog#ext-detail .ext-detail-body:has(.ext-sticky-cta) {
+  padding-block-end: calc(var(--dock-h, 78px) + 20px + var(--safe-bottom, 0px));
 }
 
 .ext-detail-block {

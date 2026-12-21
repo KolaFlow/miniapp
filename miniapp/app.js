@@ -1164,14 +1164,27 @@
     return modules.some((m) => m && typeof m === 'object' && (readKey(m) === target || m.name === target));
   }
 
+  function moduleIconTone(m) {
+    const cat = String(m?.category || '');
+    if (cat === '去广告' || cat === '广告拦截') return 'teal';
+    if (cat === '面板') return 'blue';
+    if (cat === '代理' || cat === '网络工具') return 'plum';
+    if (m?.mitm === '需要') return 'amber';
+    if (m?.mitm === '不需要') return 'green';
+    return 'teal';
+  }
+
   function setModalIcon(module) {
     const m = resolveModule(module);
     modalIconEl.hidden = !m;
+    if (m) modalIconEl.dataset.tone = moduleIconTone(m);
+    else delete modalIconEl.dataset.tone;
     modalIconEl.innerHTML = m ? moduleIconMarkup(m) : '';
   }
 
   function clearModalIcon() {
     modalIconEl.hidden = true;
+    delete modalIconEl.dataset.tone;
     modalIconEl.innerHTML = '';
   }
 
@@ -1440,9 +1453,10 @@
   function tideHomeRow(m) {
     const key = readKey(m);
     const isFav = favs.has(key);
+    const tone = moduleIconTone(m);
     return `<article class="tide-row">
       <button class="hit tide-hit" data-detail="${esc(key)}" type="button" aria-label="查看 ${esc(m.name)} 详情">
-        <span class="pic tide-pic">${moduleIconMarkup(m)}</span>
+        <span class="pic tide-pic" data-tone="${tone}">${moduleIconMarkup(m)}</span>
         <span class="content tide-copy">
           <span class="title tide-title"><span class="name">${esc(m.name)}</span>${m.version ? `<span class="ver">${esc(m.version)}</span>` : ''}</span>
           <span class="meta tide-pills">${tideFactsPills(m)}</span>
@@ -4218,6 +4232,12 @@
     else if (!canConfig) nextStepText = '尚未取得可导入的在线配置，请稍后重试；配置未就绪时不会开放导入。';
     else if (!installBase) nextStepText = '当前环境缺少导入入口，暂不可转交 Surge。';
     else nextStepText = `${installDisabledLabel}；请确认身份与配置后再导入。`;
+    const copyFooterBtn = canCopy
+      ? `<button class="sheet-cta-icon" data-copy="${esc(moduleName)}" aria-label="复制模块链接" title="复制模块链接" type="button">${svgIcon('link')}</button>`
+      : `<button class="sheet-cta-icon" aria-label="复制链接不可用" title="${esc(copyDisabledTitle)}" type="button" disabled>${svgIcon('link')}</button>`;
+    const favFooterBtn = moduleKey
+      ? `<button class="sheet-cta-icon" data-self-fav="${esc(moduleKey)}" aria-pressed="${isFav}" aria-label="${isFav ? '取消收藏' : '收藏'} ${esc(moduleName)}" title="${isFav ? '取消收藏' : '收藏'}" type="button">${svgIcon('bookmark')}</button>`
+      : '';
     return `
       <div class="detail-top">
         <p class="detail-lede${descLong ? ' is-clamped' : ''}${descText ? '' : ' is-empty'}" id="detail-lede">${esc(descText || '暂无功能说明，请以原始配置为准。')}</p>
@@ -4263,7 +4283,10 @@
           ${hist || '<div class="detail-empty">暂无记录</div>'}
         </section>
       </div>
-      <div class="sheet-primary-action sheet-sticky-cta">${installAction}${permissionAction}</div>`;
+      <div class="sheet-primary-action sheet-sticky-cta">
+        <div class="sheet-cta-row">${copyFooterBtn}${favFooterBtn}${installAction}</div>
+        ${permissionAction}
+      </div>`;
   }
 
   function markSeen(target) {
@@ -6059,10 +6082,18 @@
     syncAppBarScroll();
   }
 
-  // 收藏与关注按钮轻弹簧反馈，遵循 prefers-reduced-motion。
+  // 收藏与关注按钮轻弹簧反馈，遵循 prefers-reduced-motion 与后台冻结保护。
+  const syncMotionPolicy = () => {
+    const off = document.visibilityState === 'hidden' || Boolean(reduceMotion?.matches);
+    document.documentElement.dataset.motion = off ? 'off' : 'on';
+  };
+  document.addEventListener('visibilitychange', syncMotionPolicy);
+  if (reduceMotion?.addEventListener) reduceMotion.addEventListener('change', syncMotionPolicy);
+  syncMotionPolicy();
+
   document.addEventListener('click', (event) => {
-    if (reduceMotion?.matches) return;
-    const btn = event.target?.closest?.('.tide-mark, .ext-mark, .detail-shelf-btn, .tide-follow-author');
+    if (document.documentElement.dataset.motion === 'off') return;
+    const btn = event.target?.closest?.('.tide-mark, .ext-mark, .detail-shelf-btn, .tide-follow-author, .sheet-cta-icon');
     if (!btn || btn.disabled) return;
     btn.classList.remove('is-popping');
     void btn.offsetWidth;

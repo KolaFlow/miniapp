@@ -131,12 +131,12 @@ window.MODULES = [
   }
 ];
 // 内容哈希：index.html 的 script 地址带上它，换版本即换 URL。
-window.MODULES_BUILD = "f7168bc5153c";
+window.MODULES_BUILD = "e5e49b551093";
 
 // 群组、频道与 bot 链接（事实源 miniapp/links.json；空串渲染为 null，前端隐藏对应入口）
 window.LINKS = { group: null, channel: null, group_id: null, channel_id: null, bot: "https://t.me/kolaflow_miniapp_demo_bot" };
 // 一键安装基地址（示例值；部署方替换为自己的端点），为空则按钮禁用
 window.INSTALL_BASE = 'https://miniapp.example.invalid';
 // Mini App 版本与变更日志：每次前端改动由维护者递增 appVersion 并追加一条。
-window.APP_VERSION = "4.0.1";
-window.APP_CHANGELOG = [{"version":"4.0.1","date":"2026-12-21","items":["视觉层次升级：建立日夜三级表面色阶（画布 / 卡片 / 控件），统一全站潮汐卡片与语义能力徽章","光感与导航重构：海岸灯塔插画新增轻量微动态，底部升级为悬浮毛玻璃导航岛，详情弹层固定吸底导入栏","原生手感融合：补齐收藏/关注弹簧微交互、来源分段滑块、Shimmer 骨架屏与 Telegram 顶底系统栏色同步"]},{"version":"4.0.0","date":"2026-12-20","items":["Tide · 潮汐开源示例版本：使用合成模块目录、外部目录与 Surge 更新日志样例运行完整前端","提供会员、非会员、会话过期与服务错误四种演示模式"]}];
+window.APP_VERSION = "4.0.2";
+window.APP_CHANGELOG = [{"version":"4.0.2","date":"2026-12-22","items":["对齐 V4.3 原型：模块详情 Sheet 重构为三段固定布局（固定头部 + 独立滚动正文 + 固定底部「复制 / 收藏 / 导入 Surge」三按钮玻璃栏）","引入五色和谐潮汐图标容器（海青 / 雾蓝 / 苔绿 / 琥珀 / 暮紫），按分类与作者哈希自动配色","补齐 html[data-motion=\"off\"] 后台 WebView 动效冻结防空白兜底，统一 --dock-h 与柔暗 --scrim 遮罩令牌"]},{"version":"4.0.1","date":"2026-12-21","items":["视觉层次升级：建立日夜三级表面色阶（画布 / 卡片 / 控件），统一全站潮汐卡片与语义能力徽章","光感与导航重构：海岸灯塔插画新增轻量微动态，底部升级为悬浮毛玻璃导航岛，详情弹层固定吸底导入栏","原生手感融合：补齐收藏/关注弹簧微交互、来源分段滑块、Shimmer 骨架屏与 Telegram 顶底系统栏色同步"]},{"version":"4.0.0","date":"2026-12-20","items":["Tide · 潮汐开源示例版本：使用合成模块目录、外部目录与 Surge 更新日志样例运行完整前端","提供会员、非会员、会话过期与服务错误四种演示模式"]}];

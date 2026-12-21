@@ -260,6 +260,7 @@
   </section>
 
   <nav class="dock" id="dock" aria-label="主导航">
+    <span class="dock-indicator" aria-hidden="true"></span>
     <button class="nav-link dock-btn" data-view="home" type="button" aria-current="page">
       <svg class="tabler-icon dock-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-home"></use></svg><span>发现</span>
     </button>
@@ -290,7 +291,7 @@
   <path fill="url(#t-sky)" d="M0 0h720v340H0Z"/>
   <circle cx="495" cy="134" r="76" fill="var(--shine,#fff1c0)" opacity=".35"/>
   <circle cx="495" cy="134" r="59" fill="url(#t-sun)"/>
-  <g fill="var(--cloud,#fff9df)">
+  <g class="tide-clouds" fill="var(--cloud,#fff9df)">
     <path opacity=".86" d="M320 96h75q4-6 21-6 8-17 31-6 18-2 25 6l36 3-38 2-1 2H320ZM653 59h17q10-8 19-5 14-16 31-14v22h-91Z"/>
     <path opacity=".72" d="M397 159q51-5 114 0l-13 2h-37l-5 3-37-2-71-1ZM526 118h32c8-6 24-6 30-2l37 3-72 2ZM329 60l26-2 21 2-19 2Z"/>
   </g>
@@ -301,7 +302,7 @@
   <path fill="var(--ridge,#94c4c3)" d="M0 190l244-13 50 29 54-8 28-12 15 2 17-8 11 2 30 18 20 9 32-6 49-21 14 2 52-37 20 3 31-16 53-17v110H0Z"/>
   <path fill="var(--near,#4895a3)" d="M0 208l231-11 61 12 45-2 35-9 32-2 18 9 14-1 48 20 51-11 109-48 76-3v94H0Z"/>
   <path fill="url(#t-sea)" d="M0 220h720v120H0Z"/>
-  <g fill="var(--glint,#fff3c7)">
+  <g class="tide-glint" fill="var(--glint,#fff3c7)">
     <path d="M0 220h567l-55 2 9 2-64 1-63-2H0ZM457 231l43-2 36 2-23 2 6 3-62 1 12-3ZM437 246l54-3 42 2-55 3ZM483 252l35-1-9 2 4 2-37 1ZM474 265l28-1-18 3ZM467 274h20l-5 2h-34ZM439 284h17l6 2h-38ZM305 239h74l-12 2h-71ZM360 261h32l-8 2h-34ZM339 276l24-2-6 3h-39ZM293 298l41-2-10 3h-50ZM376 314l29-2-10 3h-32Z"/>
     <path opacity=".7" d="M257 249h46l18 2h-73ZM381 235h38l-6 2h-25ZM412 269h27l-11 2h-21ZM377 297h36l-6 2h-33ZM335 310h20l-15 3h-16ZM196 326h66l-43 4h-45Z"/>
   </g>

@@ -4228,8 +4228,6 @@
       </section>
       ${riskMarkup}
       <div class="detail-next-step" role="status"><b>下一步</b><span>${esc(nextStepText)}</span></div>
-      <div class="sheet-primary-action">${installAction}</div>
-      ${permissionAction}
       <div class="sheet-actions${canShare ? ' sheet-actions--two' : ''}">
         ${shareAction}
         ${copyAction}
@@ -4261,7 +4259,8 @@
           <h3>更新日志</h3>
           ${hist || '<div class="detail-empty">暂无记录</div>'}
         </section>
-      </div>`;
+      </div>
+      <div class="sheet-primary-action sheet-sticky-cta">${installAction}${permissionAction}</div>`;
   }
 
   function markSeen(target) {
@@ -4705,6 +4704,9 @@
         b.setAttribute('aria-pressed', String(b.getAttribute('data-source') === v));
       }
       const dockView = inCatalog ? 'explore' : v;
+      const dockOrder = ['home', 'explore', 'surge', 'me'];
+      const dockIdx = Math.max(0, dockOrder.indexOf(dockView));
+      if (dock) dock.style.setProperty('--dock-idx', String(dockIdx));
       for (const b of document.querySelectorAll('.dock-btn')) {
         if (b.getAttribute('data-view') === dockView) b.setAttribute('aria-current', 'page');
         else b.removeAttribute('aria-current');
@@ -6022,5 +6024,20 @@
       // 版本升级保持静默：只记录已见版本，不自动弹窗或打断操作；完整日志由用户手动打开。
       prefs.set('seenVersion', curVer);
     }
+  }
+
+  // 滚动超过 8px 时为顶栏开启磨砂底衬，零重排 passive 监听。
+  const heroAppBarEl = document.querySelector('.hero.appbar');
+  if (heroAppBarEl) {
+    let scrolled = false;
+    const syncAppBarScroll = () => {
+      const next = window.scrollY > 8;
+      if (next !== scrolled) {
+        scrolled = next;
+        heroAppBarEl.classList.toggle('is-scrolled', next);
+      }
+    };
+    window.addEventListener('scroll', syncAppBarScroll, { passive: true });
+    syncAppBarScroll();
   }
 })();

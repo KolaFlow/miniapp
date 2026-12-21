@@ -9,8 +9,8 @@
     },
     {
       "path": "miniapp/index.html",
-      "sha256": "4403f6bf72ed02b929c69b4d5084bb69995f0571c5d348ea3ac7a0cac1e1695f",
-      "bytes": 23380
+      "sha256": "183e81fc6592d709ea4a5ffd1ce1444d15c924d3fbf8e8f47a1b78cc275cb24f",
+      "bytes": 23479
     },
     {
       "path": "miniapp/module-catalog.json",
@@ -71,8 +71,8 @@
     },
     {
       "path": "internal/artifact/index.template.html",
-      "sha256": "33f8dc2467ef40e800721cb97cc1a4f01408b0506641d1aad6958a1166bfc4c0",
-      "bytes": 23185
+      "sha256": "771f93a5cb32f8225b6e8ec9f9652ef399744d753dbfe681c698bbb5c79613ae",
+      "bytes": 23284
     },
     {
       "path": "internal/artifact/schema.go",
@@ -101,8 +101,8 @@
     },
     {
       "path": "miniapp/app.js",
-      "sha256": "14da7da72193bdb859cc580f7e7f1c099e4d8be52f1525267c8747b375465caf",
-      "bytes": 283373
+      "sha256": "b9e51db74dc18e7ab4676a0bc880021847aba0fd59f1a6741cbb29b2665c116b",
+      "bytes": 284084
     },
     {
       "path": "miniapp/catalog-core.js",
@@ -116,8 +116,8 @@
     },
     {
       "path": "miniapp/detail.css",
-      "sha256": "54b266c4ca8b3bf6f2a7c1c4dca3b42bb08c7c868c7bfd9691ca9fd4b6716094",
-      "bytes": 34073
+      "sha256": "c34fc37a3e5a7f2dee0f61d12f7b8171f5ee1a13a9afd5bca670abd0821f95b0",
+      "bytes": 35617
     },
     {
       "path": "miniapp/explore.js",
@@ -151,8 +151,8 @@
     },
     {
       "path": "miniapp/tide.css",
-      "sha256": "9e9a21a26e3dcfc74535699b7fd966af512d451799593fc03b61c36565a14a20",
-      "bytes": 28809
+      "sha256": "0bf8a4bbedb24c8cbe4f4011506901c7d28806280a6337f84f3f8cbf6c5def06",
+      "bytes": 32785
     },
     {
       "path": "miniapp/tokens.css",

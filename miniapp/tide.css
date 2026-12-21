@@ -33,14 +33,28 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 
 /* ---- 顶栏：KolaFlow 品牌 + 收藏书签 + 服务端头像 ---- */
 .hero {
+  position: relative;
   padding: calc(8px + var(--safe-top)) 18px 0;
   background: transparent;
 }
-.hero-top { min-block-size: 58px; gap: 8px; align-items: center; }
+.hero-top {
+  position: sticky; inset-block-start: 0; z-index: 35;
+  min-block-size: 58px; gap: 8px; align-items: center;
+  margin-inline: -18px; padding-inline: 18px;
+  border-block-end: 1px solid transparent;
+  transition: background-color .22s ease, border-color .22s ease, backdrop-filter .22s ease;
+}
+.hero.is-scrolled .hero-top {
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  border-block-end-color: var(--glass-line);
+  -webkit-backdrop-filter: saturate(180%) blur(18px);
+  backdrop-filter: saturate(180%) blur(18px);
+}
 .brand-lockup { display: flex; align-items: center; gap: 9px; min-inline-size: 0; font-size: 0; }
 .brand-badge {
-  inline-size: 32px; block-size: 32px; border-radius: 9px;
-  border: 0; box-shadow: none; background: transparent; overflow: hidden;
+  inline-size: 32px; block-size: 32px; border-radius: 10px;
+  border: 0; overflow: hidden; background: transparent;
+  box-shadow: 0 4px 12px color-mix(in oklab, var(--accent) 24%, transparent), inset 0 1px 0 oklch(1 0 0 / .25);
 }
 .brand-mark { inline-size: 32px; block-size: 32px; border-radius: 9px; }
 .brand-name {
@@ -88,16 +102,40 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .tide-topic {
   display: flex; align-items: stretch; position: relative; overflow: hidden; isolation: isolate;
   width: 100%; min-height: 172px; margin: 17px 0 0; padding: 19px 18px;
-  border: 1px solid var(--glass-line); border-radius: 21px; background: var(--haze); color: var(--sea-ink); text-align: left;
-  box-shadow: var(--card-shadow);
-  transition: transform .16s var(--ease-emphasized);
+  border: 1px solid color-mix(in oklab, var(--accent) 18%, var(--glass-line));
+  border-radius: 21px; background: var(--haze); color: var(--sea-ink); text-align: left;
+  box-shadow: 0 10px 28px color-mix(in oklab, var(--accent) 12%, transparent), var(--card-specular);
+  transition: transform .16s var(--ease-emphasized), box-shadow .22s ease;
 }
-.tide-topic:active { transform: scale(.99); }
+html[data-theme="dark"] .tide-topic {
+  box-shadow: 0 14px 34px oklch(0 0 0 / .42), inset 0 1px 0 color-mix(in oklab, var(--accent) 24%, transparent);
+}
+.tide-topic:active { transform: scale(.988); }
 .tide-topic .tide-coast { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
 .tide-topic .tide-stars, .tide-topic .tide-beam { display: none; }
 html[data-theme="dark"] .tide-topic .tide-stars,
 html[data-theme="dark"] .tide-topic .tide-beam { display: block; }
 html[data-theme="dark"] .tide-topic .tide-isle { filter: brightness(.77) saturate(.86); }
+@keyframes tideGlintShimmer {
+  0%, 100% { opacity: .92; transform: translateX(0); }
+  50% { opacity: .52; transform: translateX(3px); }
+}
+@keyframes tideCloudDrift {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(8px); }
+}
+@keyframes tideBeamSweep {
+  0%, 100% { opacity: .22; transform: rotate(0deg); }
+  50% { opacity: .48; transform: rotate(-2.4deg); }
+}
+@keyframes tideStarsTwinkle {
+  0%, 100% { opacity: .95; }
+  50% { opacity: .38; }
+}
+.tide-topic .tide-glint { animation: tideGlintShimmer 4.8s ease-in-out infinite; }
+.tide-topic .tide-clouds { animation: tideCloudDrift 12s ease-in-out infinite; }
+.tide-topic .tide-beam { transform-origin: 595px 85px; animation: tideBeamSweep 5.6s ease-in-out infinite; }
+.tide-topic .tide-stars { animation: tideStarsTwinkle 4s ease-in-out infinite; }
 .tide-topic-copy { display: flex; flex-direction: column; align-items: flex-start; position: relative; z-index: 1; max-inline-size: 76%; }
 .tide-topic .tagline {
   display: flex; align-items: center; gap: 5px;
@@ -109,10 +147,16 @@ html[data-theme="dark"] .tide-topic .tide-isle { filter: brightness(.77) saturat
 .tide-topic .button {
   display: inline-flex; align-items: center; gap: 9px;
   margin-top: 16px; min-height: 36px; width: max-content; padding: 0 14px;
-  border-radius: 99px; background: #103e46; color: #ffffff; font-size: 13px; font-weight: 600;
+  border-radius: 99px; background: rgba(16, 62, 70, 0.86); color: #ffffff;
+  font-size: 13px; font-weight: 600;
+  box-shadow: 0 6px 16px rgba(16, 62, 70, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
 }
 .tide-topic .button .tabler-icon { inline-size: 17px; block-size: 17px; }
-html[data-theme="dark"] .tide-topic .button { background: #d9f6ee; color: #143b44; }
+html[data-theme="dark"] .tide-topic .button {
+  background: rgba(217, 246, 238, 0.9); color: #143b44;
+  box-shadow: 0 6px 18px rgba(118, 223, 203, 0.25);
+}
 
 .tide-quick {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -496,38 +540,82 @@ dialog#ext-filter, dialog#ext-detail, dialog#modal, dialog#config-dialog {
   background: var(--bg-elev); color: var(--text);
 }
 
-/* ---- 底部四栏 Dock：Tide 配色与 activity 更新图标 ---- */
+/* ---- 底部四栏 Dock：悬浮潮汐毛玻璃岛 + 滑动高亮指示器 ---- */
 .dock {
-  position: fixed; inset-inline: 0; inset-block-end: 0; margin-inline: auto;
-  inline-size: min(100%, 460px); padding: 8px 10px calc(8px + var(--safe-bottom));
-  border: 0; border-top: 1px solid var(--line); border-radius: 0;
-  background: color-mix(in srgb, var(--bg) 96%, transparent);
-  box-shadow: none; -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+  position: fixed; inset-inline: 0;
+  inset-block-end: max(10px, calc(var(--safe-bottom) + 6px));
+  margin-inline: auto;
+  inline-size: min(420px, calc(100% - 24px));
+  padding: 5px;
+  border: 1px solid var(--glass-line); border-radius: 24px;
+  background: color-mix(in srgb, var(--bg-elev) 82%, transparent);
+  box-shadow: 0 12px 32px oklch(0.2 0.04 210 / .14), var(--card-specular);
+  -webkit-backdrop-filter: saturate(190%) blur(24px);
+  backdrop-filter: saturate(190%) blur(24px);
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+html[data-theme="dark"] .dock {
+  background: color-mix(in srgb, var(--bg-elev) 78%, transparent);
+  box-shadow: 0 16px 38px oklch(0 0 0 / .48), var(--card-specular);
+}
+.dock-indicator {
+  position: absolute;
+  inset-block: 5px; inset-inline-start: 5px;
+  inline-size: calc((100% - 10px) / 4);
+  border-radius: 19px;
+  background: color-mix(in oklab, var(--accent) 13%, transparent);
+  transform: translateX(calc(var(--dock-idx, 0) * 100%));
+  transition: transform .28s var(--ease-emphasized);
+  pointer-events: none;
 }
 .dock-btn {
-  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 4px; min-block-size: 54px; border-radius: 0; background: transparent;
-  color: var(--hint); font-size: 12px; font-weight: 520; padding: 1px 0;
+  position: relative; z-index: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 3px; min-block-size: 52px; border-radius: 19px; background: transparent;
+  color: var(--hint); font-size: 11.5px; font-weight: 550; padding: 2px 0;
+  transition: color .18s ease, transform .14s var(--ease-emphasized);
 }
-.dock-btn .dock-ico { inline-size: 24px; block-size: 24px; color: currentColor; }
+.dock-btn .dock-ico {
+  inline-size: 22px; block-size: 22px; color: currentColor;
+  transition: transform .2s var(--ease-emphasized);
+}
 .dock-btn[aria-current="page"] { color: var(--accent); font-weight: 700; background: transparent; }
-.dock-btn[aria-current="page"]::before {
-  content: ""; position: absolute; top: -9px; left: calc(50% - 12px);
-  inline-size: 24px; block-size: 3px; border-radius: 3px; background: var(--accent);
-}
-.dock-btn::after { display: none; }
+.dock-btn[aria-current="page"] .dock-ico { transform: translateY(-1px) scale(1.05); }
+.dock-btn::before, .dock-btn::after { display: none; }
 
-/* ---- 其他视图的表面统一为 Tide 三级色阶，清理残留 Luma 暖光 ---- */
+/* ---- 其他视图的表面统一为 Tide 三级色阶，延伸潮汐青绿光感 ---- */
 .updates-hero {
-  background: var(--bg-elev); border: 1px solid var(--glass-line);
-  border-radius: var(--radius-panel); box-shadow: var(--card-shadow);
+  background:
+    radial-gradient(circle at 92% 8%, color-mix(in oklab, var(--accent) 17%, transparent), transparent 60%),
+    linear-gradient(135deg, var(--bg-elev), var(--wash));
+  border: 1px solid color-mix(in oklab, var(--accent) 18%, var(--glass-line));
+  border-radius: var(--radius-panel);
+  box-shadow: var(--card-shadow), var(--card-specular);
 }
 .surge-ver, .surge-day, .surge-beta-item {
   border-color: var(--glass-line); box-shadow: var(--card-shadow);
 }
-.profile-head, .profile-actions, .profile-card, .session-card {
+.profile-head {
+  background:
+    radial-gradient(circle at 90% 0%, color-mix(in oklab, var(--accent) 18%, transparent), transparent 58%),
+    var(--bg-elev);
+  border-color: color-mix(in oklab, var(--accent) 16%, var(--glass-line));
+  border-radius: var(--radius-panel); box-shadow: var(--card-shadow), var(--card-specular);
+}
+.profile-actions, .profile-card, .session-card {
   background: var(--bg-elev); border-color: var(--glass-line);
   border-radius: var(--radius-panel); box-shadow: var(--card-shadow);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .dock, .hero.is-scrolled .hero-top { background: var(--bg-elev); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .dock, .hero.is-scrolled .hero-top, .tide-topic .button {
+    background: var(--bg-elev);
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  .tide-topic .button { background: #103e46; }
+  html[data-theme="dark"] .tide-topic .button { background: #d9f6ee; }
 }
 .toast { border-radius: 14px; background: var(--text); color: var(--bg); }
 body.auth-expired #explore { display: none !important; }
@@ -536,6 +624,7 @@ body.auth-expired #explore { display: none !important; }
 /* ---- 响应式：359 / 390px ---- */
 @media (max-width: 370px) {
   .hero { padding-inline: 15px; }
+  .hero-top { margin-inline: -15px; padding-inline: 15px; }
   .discover, .explore { padding-inline: 15px; }
   .profile { padding-inline: 15px; }
   .source-segment { margin-inline: 15px; }
@@ -557,11 +646,14 @@ body.auth-expired #explore { display: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
   .tide-mark, .tide-chip, .tide-kind, .tide-item-hit, .tide-hit,
-  .tide-more, .dock-btn, .source-btn, .tide-home-search, .tide-topic,
-  .tide-quick .tile, .tide-row, .tide-item { transition: none !important; animation: none !important; }
+  .tide-more, .dock-btn, .dock-btn .dock-ico, .dock-indicator, .source-btn,
+  .tide-home-search, .tide-topic, .tide-quick .tile, .tide-row, .tide-item,
+  .tide-topic .tide-glint, .tide-topic .tide-clouds,
+  .tide-topic .tide-beam, .tide-topic .tide-stars { transition: none !important; animation: none !important; }
   .tide-row:active .tide-mark, .tide-mark:active,
   .tide-home-search:active, .tide-topic:active,
-  .tide-quick button:active .tile { transform: none !important; }
+  .tide-quick button:active .tile,
+  .dock-btn[aria-current="page"] .dock-ico { transform: none !important; }
 }
 
 @media (prefers-contrast: more) {

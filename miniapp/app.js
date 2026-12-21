@@ -1699,6 +1699,7 @@
   const extDetailSubEl = document.getElementById('ext-detail-sub');
   const extDetailAvatarEl = document.getElementById('ext-detail-avatar');
   const extDetailBodyEl = document.getElementById('ext-detail-body');
+  const extDetailFooterEl = document.getElementById('ext-detail-footer');
   const extInitial = new URLSearchParams(location.search);
   const EXT_PAGE_SIZE = 40;
   let extAll = [];
@@ -2338,10 +2339,7 @@
     const extInstallFooterBtn = verifiedSource
       ? `<button class="btn btn-primary detail-import ext-install" id="ext-install-confirm" data-ext-install-id="${esc(extItemId(x))}" type="button" disabled>${svgIcon('download', 'tabler-icon-sm')}<span id="ext-install-label">正在核对配置…</span></button>`
       : `<button class="btn btn-primary detail-import ext-install" type="button" disabled>${svgIcon('download', 'tabler-icon-sm')}无可用安装地址</button>`;
-    const stickyFooterMarkup = `
-      <div class="sheet-primary-action sheet-sticky-cta ext-sticky-cta">
-        <div class="sheet-cta-row">${extCopyFooterBtn}${extFavFooterBtn}${extInstallFooterBtn}</div>
-      </div>`;
+    const stickyFooterRowMarkup = `<div class="sheet-cta-row">${extCopyFooterBtn}${extFavFooterBtn}${extInstallFooterBtn}</div>`;
     extDetailBodyEl.innerHTML = `
       <section class="ext-detail-block" aria-label="来源与署名">
         <div class="ext-detail-source">
@@ -2392,8 +2390,11 @@
           <pre id="ext-config-text" tabindex="0">加载中…</pre>
         </div>
       </section>
-      <p class="ext-detail-note">配置来自${esc(originText)}，著作权归原作者所有。页面只读取文本做静态摘要，不执行外部脚本；转交行为与步骤均以 Surge 内二次确认为准。</p>
-      ${stickyFooterMarkup}`;
+      <p class="ext-detail-note">配置来自${esc(originText)}，著作权归原作者所有。页面只读取文本做静态摘要，不执行外部脚本；转交行为与步骤均以 Surge 内二次确认为准。</p>`;
+    if (extDetailFooterEl) {
+      extDetailFooterEl.innerHTML = stickyFooterRowMarkup;
+      extDetailFooterEl.hidden = false;
+    }
     extDetailReturnFocus = trigger || (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     setBackdropInert(true);
     extDetailEl.showModal();
@@ -2998,11 +2999,15 @@
     syncTgBack();
     if (!selfModalOpen && supports('7.7')) { try { tg.enableVerticalSwipes(); } catch { /* 忽略 */ } }
     syncButtons();
+    if (extDetailFooterEl) {
+      extDetailFooterEl.innerHTML = '';
+      extDetailFooterEl.hidden = true;
+    }
     const target = extDetailReturnFocus;
     extDetailReturnFocus = null;
     if (!skipFocus && target?.isConnected) target.focus({ preventScroll: true });
   });
-  extDetailBodyEl.addEventListener('click', (e) => {
+  extDetailEl.addEventListener('click', (e) => {
     const selfBtn = e.target.closest('[data-self-detail-id]');
     if (selfBtn) {
       const selfId = selfBtn.getAttribute('data-self-detail-id');
@@ -3112,8 +3117,15 @@
     parent.appendChild(token);
   }
 
+  function isIdentStart(ch) {
+    return (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z');
+  }
+  function isIdentChar(ch) {
+    return isIdentStart(ch) || (ch >= '0' && ch <= '9') || ch === '_' || ch === '.' || ch === '-';
+  }
+
   // [Map Local] / [Script] / [* Rewrite] 是 Surge 声明语法，不是 JS：按
-  // key=value、URL/pattern、引号字符串、数字与 %APPEND% 着色；注释是 # 而不是 //。
+  // key=value、URL/pattern、引号字符串、数字与 %APPEND% 着色；严格线性扫描，避免长无等号行回溯。
   function highlightDeclarationLine(parent, line) {
     const commentAt = line.search(/\s+#/);
     const code = commentAt < 0 ? line : line.slice(0, commentAt);
@@ -3126,15 +3138,24 @@
       appendCodeToken(parent, leading[2], 'syn-string');
       cursor = leading[0].length;
     }
-    const keyRe = /([A-Za-z][\w.-]*)\s*=\s*/g;
     let last = cursor;
-    while (true) {
-      keyRe.lastIndex = last;
-      const match = keyRe.exec(code);
-      if (!match) break;
-      appendCodeToken(parent, code.slice(last, match.index));
-      appendCodeToken(parent, match[1] + match[0].slice(match[1].length), 'syn-rule');
-      let valueEnd = match.index + match[0].length;
+    while (last < code.length) {
+      const eqAt = code.indexOf('=', last);
+      if (eqAt < 0) break;
+      let keyEnd = eqAt;
+      while (keyEnd > last && /\s/.test(code[keyEnd - 1])) keyEnd -= 1;
+      let keyStart = keyEnd;
+      while (keyStart > last && isIdentChar(code[keyStart - 1])) keyStart -= 1;
+      if (keyStart === keyEnd || !isIdentStart(code[keyStart])) {
+        appendCodeToken(parent, code.slice(last, eqAt + 1));
+        last = eqAt + 1;
+        continue;
+      }
+      let valueStart = eqAt + 1;
+      while (valueStart < code.length && /\s/.test(code[valueStart])) valueStart += 1;
+      appendCodeToken(parent, code.slice(last, keyStart));
+      appendCodeToken(parent, code.slice(keyStart, valueStart), 'syn-rule');
+      let valueEnd = valueStart;
       const quote = code[valueEnd];
       if (quote === '"' || quote === "'" || quote === '`') {
         valueEnd += 1;
@@ -3146,7 +3167,7 @@
       } else {
         while (valueEnd < code.length && code[valueEnd] !== ',' && !/\s/.test(code[valueEnd])) valueEnd += 1;
       }
-      const value = code.slice(match.index + match[0].length, valueEnd);
+      const value = code.slice(valueStart, valueEnd);
       const className = /^["'`]/.test(value) ? 'syn-string'
         : /^\^?(?:https?\??|wss?\??):(?:\\?\/){2}/.test(value) ? 'syn-string'
           : /^%[A-Z]+%$/.test(value) ? 'syn-keyword'
@@ -3224,15 +3245,24 @@
     configReturnFocus = null;
   }
 
+  const MAX_HIGHLIGHT_CHARS = 100000;
+  const MAX_HIGHLIGHT_LINES = 2000;
+  const MAX_HIGHLIGHT_LINE_CHARS = 2000;
+
   function renderConfigCodeInto(targetEl, configText, emptyText = '暂无配置') {
     clearElement(targetEl);
     if (!configText) {
       targetEl.textContent = emptyText;
       return;
     }
+    const lines = configText.length <= MAX_HIGHLIGHT_CHARS ? configText.split('\n') : null;
+    if (!lines || lines.length > MAX_HIGHLIGHT_LINES || lines.some((l) => l.length > MAX_HIGHLIGHT_LINE_CHARS)) {
+      targetEl.textContent = configText;
+      return;
+    }
     const code = document.createElement('code');
     let section = '';
-    configText.split('\n').forEach((line, index) => {
+    lines.forEach((line, index) => {
       if (index) code.appendChild(document.createTextNode('\n'));
       const row = document.createElement('span');
       row.className = 'config-code-line';

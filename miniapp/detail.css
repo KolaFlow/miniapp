@@ -1306,8 +1306,15 @@ dialog#ext-detail::before {
   padding: 14px 18px 18px;
 }
 
-dialog#ext-detail .ext-detail-body:has(.ext-sticky-cta) {
-  padding-block-end: calc(var(--dock-h, 78px) + 20px + var(--safe-bottom, 0px));
+.sheet-primary-action.sheet-sticky-cta.ext-sticky-cta {
+  position: static;
+  inset: auto;
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+dialog#ext-detail .ext-detail-body {
+  padding-block-end: 18px;
 }
 
 .ext-detail-block {

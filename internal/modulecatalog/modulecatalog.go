@@ -50,7 +50,7 @@ type Module struct {
 
 // appVersion 是 Mini App 的展示版本，由维护者手动递增。
 // 与 BuildID（数据内容哈希）分工：BuildID 管缓存刷新，appVersion 管给用户看的版本更迭。
-const appVersion = "4.0.2"
+const appVersion = "4.0.3"
 
 // changelogEntry 是一条版本变更记录。
 type changelogEntry struct {
@@ -62,6 +62,12 @@ type changelogEntry struct {
 // appChangelog 按版本倒序（新在前），供「我的 → 版本更新日志」展示。
 // 公开仓库仅保留合成示例条目。
 var appChangelog = []changelogEntry{
+	{"4.0.3", "2026-12-22", []string{
+		"外部模块列表与详情补齐五色和谐首字母徽章（海青 / 雾蓝 / 苔绿 / 琥珀 / 暮紫），统一 Squircle 圆角与内描边",
+		"更新页顶部新增紧凑目录同步状态条（自研库 / 外部库 / Surge 日志状态点与最近更新日期）",
+		"自研与外部配置预览升级为带顶栏（文件名、行数、复制反馈）的深色等宽代码卡",
+		"收口全站 --scrim 与 --dock-h 令牌，精校浅色语义徽章 WCAG AA 对比度并统一 tabular-nums 数字排版",
+	}},
 	{"4.0.2", "2026-12-22", []string{
 		"对齐 V4.3 原型：模块详情 Sheet 重构为三段固定布局（固定头部 + 独立滚动正文 + 固定底部「复制 / 收藏 / 导入 Surge」三按钮玻璃栏）",
 		"引入五色和谐潮汐图标容器（海青 / 雾蓝 / 苔绿 / 琥珀 / 暮紫），按分类与作者哈希自动配色",
@@ -737,14 +743,14 @@ func RenderScriptVersions(html, miniappDir, buildID string) (string, error) {
 // ---- CSS 资产版本 ----
 
 var cssLinkRes = map[string]*regexp.Regexp{
-	"tokens.css":      regexp.MustCompile(`href="/tokens\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
-	"tabler-luma.css": regexp.MustCompile(`href="/tabler-luma\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
-	"app.css":         regexp.MustCompile(`href="/app\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
-	"tide.css":        regexp.MustCompile(`href="/tide\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
-	"detail.css":      regexp.MustCompile(`href="/detail\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
-	"shelf.css":       regexp.MustCompile(`href="/shelf\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
+	"tokens.css":      regexp.MustCompile(`href="/?tokens\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
+	"tabler-luma.css": regexp.MustCompile(`href="/?tabler-luma\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
+	"app.css":         regexp.MustCompile(`href="/?app\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
+	"tide.css":        regexp.MustCompile(`href="/?tide\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
+	"detail.css":      regexp.MustCompile(`href="/?detail\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
+	"shelf.css":       regexp.MustCompile(`href="/?shelf\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
 }
-var vendorLinkRe = regexp.MustCompile(`href="/vendor/tabler\.css(?:\?v=[0-9A-Za-z._-]+)?"`)
+var vendorLinkRe = regexp.MustCompile(`href="/?vendor/tabler\.css(?:\?v=[0-9A-Za-z._-]+)?"`)
 
 // Tabler 全量 CSS 683 KB，按顶层规则边界切成两片，
 // 仍然按原顺序在同一个 @layer 里加载，级联结果与单文件一致。
@@ -804,12 +810,12 @@ func replaceUniqueAssetLink(html string, re *regexp.Regexp, replacement, label s
 }
 
 func replaceAssetLinks(html string, wrapperHash string, css map[string]string) (string, error) {
-	out, err := replaceUniqueAssetLink(html, vendorLinkRe, `href="/vendor/tabler.css?v=`+wrapperHash+`"`, "/vendor/tabler.css")
+	out, err := replaceUniqueAssetLink(html, vendorLinkRe, `href="vendor/tabler.css?v=`+wrapperHash+`"`, "vendor/tabler.css")
 	if err != nil {
 		return "", err
 	}
 	for name, re := range cssLinkRes {
-		out, err = replaceUniqueAssetLink(out, re, `href="/`+name+`?v=`+css[name]+`"`, "/"+name)
+		out, err = replaceUniqueAssetLink(out, re, `href="`+name+`?v=`+css[name]+`"`, name)
 		if err != nil {
 			return "", err
 		}

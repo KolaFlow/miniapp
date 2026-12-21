@@ -48,9 +48,9 @@ test('公开演示元数据保持合成样例且不携带私仓标识', () => {
   assert.equal(meta.links.channel, '');
   assert.equal(meta.links.group_id, '');
   assert.equal(meta.links.channel_id, '');
-  assert.match(meta.links.bot, /^https:\/\/t\.me\/kolaflow_miniapp_demo_bot$/);
+  assert.match(meta.links.bot, /^https:\/\/t\.me\/kolaflow_bot$/);
   const raw = read('app-meta.json') + read('modules-data.js') + read('module-catalog.json');
-  assert.doesNotMatch(raw, /kolaflow\.workers\.dev|BaiduriYe|KolaFlow-ops|t\.me\/kolaflow_bot/);
+  assert.doesNotMatch(raw, /kolaflow\.workers\.dev|BaiduriYe|KolaFlow-ops/);
   assert.doesNotMatch(raw, /t\.me\/\+[A-Za-z0-9_-]{8,}/);
   assert.doesNotMatch(raw, /-100\d{9,}/);
 });

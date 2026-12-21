@@ -465,7 +465,7 @@
     const wrap = img.parentElement;
     if (!wrap) return;
     const iconId = img.getAttribute('data-fallback-icon') || 'i-box';
-    wrap.innerHTML = `<svg class="sprite-icon" aria-hidden="true"><use href="/icons.svg#${esc(iconId)}"></use></svg>`;
+    wrap.innerHTML = `<svg class="sprite-icon" aria-hidden="true"><use href="icons.svg#${esc(iconId)}"></use></svg>`;
   }, true);
   discoverEl?.addEventListener('error', (event) => {
     const img = event.target;
@@ -473,7 +473,7 @@
     const wrap = img.parentElement;
     if (!wrap) return;
     const iconId = img.getAttribute('data-fallback-icon') || 'i-box';
-    wrap.innerHTML = `<svg class="sprite-icon" aria-hidden="true"><use href="/icons.svg#${esc(iconId)}"></use></svg>`;
+    wrap.innerHTML = `<svg class="sprite-icon" aria-hidden="true"><use href="icons.svg#${esc(iconId)}"></use></svg>`;
   }, true);
 
   const isModuleActive = (m) => Boolean(m) && m.status !== 'removed';
@@ -556,7 +556,7 @@
 
   // Tabler Icons 本地 sprite 的薄封装：只产出带 aria-hidden 的 <svg><use>。
   function svgIcon(name, cls = '') {
-    return `<svg class="tabler-icon${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/tabler-icons.svg#ti-${esc(name)}"></use></svg>`;
+    return `<svg class="tabler-icon${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="tabler-icons.svg#ti-${esc(name)}"></use></svg>`;
   }
 
   // ---- 个人空间：本地隔离数据层桥接、统一事件代理与局部刷新 ----
@@ -1092,7 +1092,7 @@
   function moduleIconMarkup(m) {
     // 先输出本地回退图标，远程 App 图标成功加载后再覆盖其上；图标只承担识别，不嵌套额外链接。
     const fallback = m.iconId
-      ? `<svg class="sprite-icon" aria-hidden="true"><use href="/icons.svg#${esc(m.iconId)}"></use></svg>`
+      ? `<svg class="sprite-icon" aria-hidden="true"><use href="icons.svg#${esc(m.iconId)}"></use></svg>`
       : `<span class="icon-glyph" aria-hidden="true">${esc(CATEGORY_ICON[m.category] || '其')}</span>`;
     const image = m.icon
       ? `<img src="${esc(m.icon)}" width="38" height="38" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-fallback-icon="${esc(m.iconId || 'i-box')}">`
@@ -1699,6 +1699,7 @@
   const extDetailSubEl = document.getElementById('ext-detail-sub');
   const extDetailAvatarEl = document.getElementById('ext-detail-avatar');
   const extDetailBodyEl = document.getElementById('ext-detail-body');
+  const extDetailFooterEl = document.getElementById('ext-detail-footer');
   const extInitial = new URLSearchParams(location.search);
   const EXT_PAGE_SIZE = 40;
   let extAll = [];
@@ -1761,7 +1762,18 @@
     return rows.map((row) => Object.fromEntries(fields.map((field, i) => [field, row[i] ?? ''])));
   }
 
-  const EXT_SOURCE = 'zhiaon';
+  function extSourceLabel(x) {
+    const name = String(x?.sourceName || '').trim();
+    if (name && !/zhiaon/i.test(name)) return name;
+    const source = String(x?.source || '').trim();
+    if (!source || /zhiaon/i.test(source) || source === 'community') return '社区';
+    return source;
+  }
+
+  function extSourceText(x) {
+    const label = extSourceLabel(x);
+    return label.endsWith('索引') || label.endsWith('库') || label.endsWith('来源') ? label : `${label}索引`;
+  }
 
   // 规范化与稳定身份由 catalog-core 统一处理，避免 app.js 与搜索索引各维护一份规则。
   function normalizeExternalModules(list) {
@@ -1793,14 +1805,35 @@
     lsSet(EXT_CACHE_KEY, JSON.stringify({ t: Date.now(), d: list }));
   }
 
+  const EXT_TONES = ['teal', 'blue', 'green', 'amber', 'plum'];
+  function extTone(x) {
+    const seed = `${String(x?.author || '').trim() || '社区作者'}|${extCategory(x)}`;
+    let h = 0;
+    for (let i = 0; i < seed.length; i += 1) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+    return EXT_TONES[h % EXT_TONES.length];
+  }
+
   function extAvatar(x) {
     const author = String(x.author || '').trim() || '社区作者';
     const initial = Array.from(author)[0]?.toUpperCase() || '·';
     const owner = String(x.avatarOwner || '').trim();
+    const tone = extTone(x);
     const image = owner
       ? `<img src="https://github.com/${encodeURIComponent(owner)}.png?size=80" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-ext-avatar-image>`
       : '';
-    return `<span class="ext-avatar avatar" aria-hidden="true"><span class="ext-avatar-fallback">${esc(initial)}</span>${image}</span>`;
+    return `<span class="ext-avatar avatar" data-tone="${tone}" aria-hidden="true"><span class="ext-avatar-fallback">${esc(initial)}</span>${image}</span>`;
+  }
+
+  function extConfigFilename(x) {
+    const raw = String(x?.rawUrl || '').trim();
+    if (raw) {
+      try {
+        const last = new URL(raw).pathname.split('/').pop() || '';
+        if (last.endsWith('.sgmodule') && last.length < 80) return last;
+      } catch { /* ignore */ }
+    }
+    const name = String(x?.name || 'module').trim().replace(/[\\/:*?"<>|\s]+/g, '-').slice(0, 48);
+    return `${name || 'module'}.sgmodule`;
   }
 
   function extUpdated(x) {
@@ -1932,7 +1965,7 @@
     const shelfKey = EXT_ID_RE.test(stableKey) ? stableKey : '';
     const lifeKey = shelfKey || stableKey;
     const lifecycle = moduleLifecycle(x, lifeKey ? seen[lifeKey] : '');
-    const origin = String(x.source || EXT_SOURCE).trim() || EXT_SOURCE;
+    const originText = extSourceText(x);
     const tags = Array.isArray(x.tags) ? x.tags.filter((tag) => typeof tag === 'string') : [];
     const visibleTags = tags.slice(0, 3);
     const hiddenTagCount = tags.length - visibleTags.length;
@@ -1974,7 +2007,7 @@
         ${tagMarkup}
         ${ownerMarkup}
         <footer class="ext-card-foot">
-          <div class="ext-byline">${authorMarkup}<span class="ext-origin text-secondary">${esc(origin)} 索引</span></div>
+          <div class="ext-byline">${authorMarkup}<span class="ext-origin text-secondary">${esc(originText)}</span></div>
           ${extUpdated(x)}
           <div class="ext-actions">
             ${verify}
@@ -2256,7 +2289,7 @@
     const desc = String(x.description ?? '').replace(/\s+/g, ' ').trim();
     const tags = Array.isArray(x.tags) ? x.tags.filter((tag) => typeof tag === 'string') : [];
     const author = String(x.author || '').trim();
-    const origin = String(x.source || EXT_SOURCE).trim() || EXT_SOURCE;
+    const originText = extSourceText(x);
     const stableId = typeof x.id === 'string' ? x.id.trim() : '';
     const verifiedSource = extSourceVerified(x);
     const version = detailVersionText(x.version);
@@ -2272,7 +2305,7 @@
     extDetailConfigState = 'loading';
     extInstallHandedOff = false;
     extDetailTitleEl.textContent = ownName;
-    extDetailSubEl.textContent = [`第三方 · ${origin} 索引`, cat, version, updated !== '未知' ? '更新 ' + updated : '']
+    extDetailSubEl.textContent = [`第三方 · ${originText}`, cat, version, updated !== '未知' ? '更新 ' + updated : '']
       .filter(Boolean).join(' · ');
     extDetailAvatarEl.innerHTML = extAvatar(x);
     const authorMarkup = author
@@ -2294,22 +2327,24 @@
             <input type="checkbox" id="ext-unverified-ack">
             <span>我已知晓：原始配置尚未核实，MITM、脚本与参数声明未知，仍要交给 Surge 确认</span>
           </label>
-          <div class="ext-detail-actions">
-            <div class="ext-detail-import"><button class="btn btn-primary ext-install" id="ext-install-confirm" data-ext-install-id="${esc(extItemId(x))}" type="button" disabled>${svgIcon('download', 'tabler-icon-sm')}<span id="ext-install-label">正在核对配置…</span></button></div>
-            <button class="btn btn-outline-secondary ext-detail-copy-link" type="button" data-ext-detail-copy${hasVerifiedIdentity() ? '' : ' disabled title="需先完成 Telegram 身份验证"'}>${svgIcon('link')}<span>复制第三方链接</span></button>
-          </div>
           <p class="ext-confirm-note" id="ext-install-gate" role="status"></p>
         </section>`
-      : `<div class="ext-source-blocked" role="note">${svgIcon('alert-circle', 'tabler-icon-sm')}<span>来源未核实：已禁用安装与复制，请勿导入未核实的配置。</span></div>
-        <div class="ext-detail-actions">
-          <div class="ext-detail-import"><button class="btn btn-primary ext-install" type="button" disabled>${svgIcon('download', 'tabler-icon-sm')}无可用安装地址</button></div>
-          <button class="btn btn-outline-secondary ext-detail-copy-link" type="button" disabled>${svgIcon('link')}<span>复制第三方链接</span></button>
-        </div>`;
+      : `<div class="ext-source-blocked" role="note">${svgIcon('alert-circle', 'tabler-icon-sm')}<span>来源未核实：已禁用安装与复制，请勿导入未核实的配置。</span></div>`;
+    const extCopyFooterBtn = verifiedSource
+      ? `<button class="sheet-cta-icon" type="button" data-ext-detail-copy aria-label="复制第三方链接" title="复制第三方链接"${hasVerifiedIdentity() ? '' : ' disabled'}>${svgIcon('link')}</button>`
+      : `<button class="sheet-cta-icon" type="button" aria-label="复制第三方链接不可用" title="来源未核实" disabled>${svgIcon('link')}</button>`;
+    const extFavFooterBtn = stableId
+      ? `<button class="sheet-cta-icon" type="button" data-shelf-fav="${esc(stableId)}" aria-pressed="${isFav}" aria-label="${isFav ? '取消收藏' : '收藏'} ${esc(ownName)}" title="${isFav ? '取消收藏' : '收藏'}">${svgIcon('bookmark')}</button>`
+      : '';
+    const extInstallFooterBtn = verifiedSource
+      ? `<button class="btn btn-primary detail-import ext-install" id="ext-install-confirm" data-ext-install-id="${esc(extItemId(x))}" type="button" disabled>${svgIcon('download', 'tabler-icon-sm')}<span id="ext-install-label">正在核对配置…</span></button>`
+      : `<button class="btn btn-primary detail-import ext-install" type="button" disabled>${svgIcon('download', 'tabler-icon-sm')}无可用安装地址</button>`;
+    const stickyFooterRowMarkup = `<div class="sheet-cta-row">${extCopyFooterBtn}${extFavFooterBtn}${extInstallFooterBtn}</div>`;
     extDetailBodyEl.innerHTML = `
       <section class="ext-detail-block" aria-label="来源与署名">
         <div class="ext-detail-source">
           <span class="ext-source-badge">第三方来源</span>
-          <span class="ext-origin-text">${esc(origin)} 社区索引</span>
+          <span class="ext-origin-text">${esc(originText)}</span>
         </div>
         <div class="ext-byline-row">
           <span class="ext-byline-label">作者</span>
@@ -2325,14 +2360,14 @@
       <section class="ext-facts ext-facts-card" aria-labelledby="ext-facts-title">
         <h3 id="ext-facts-title">来源与授权核对</h3>
         <div class="detail-facts">
-          <div class="detail-fact-row"><span class="detail-fact-key">来源</span><div class="detail-fact-value"><b>第三方 · ${esc(origin)} 社区索引</b></div></div>
+          <div class="detail-fact-row"><span class="detail-fact-key">来源</span><div class="detail-fact-value"><b>第三方 · ${esc(originText)}</b></div></div>
           <div class="detail-fact-row"><span class="detail-fact-key">作者</span><div class="detail-fact-value"><b>${esc(author || '未署名')}</b></div></div>
           <div class="detail-fact-row"><span class="detail-fact-key">分类</span><div class="detail-fact-value"><b>${esc(cat)}</b></div></div>
           <div class="detail-fact-row"><span class="detail-fact-key">版本</span><div class="detail-fact-value"><b>${esc(version || '未知')}</b></div></div>
           <div class="detail-fact-row"><span class="detail-fact-key">更新时间</span><div class="detail-fact-value"><b>${esc(updated)}</b></div></div>
           <div class="detail-fact-row"><span class="detail-fact-key">适配与授权</span><div class="detail-fact-value"><b>未核实，需自行核对原始内容</b></div></div>
         </div>
-        <div class="ext-risk-note" role="note">${svgIcon('alert-circle', 'tabler-icon-sm')}<p>来自第三方索引（${esc(origin)}），<b>未核实适配与授权状态</b>。静态声明检测不执行脚本，也不代表安全背书；请自行核对原始内容与授权范围。</p></div>
+        <div class="ext-risk-note" role="note">${svgIcon('alert-circle', 'tabler-icon-sm')}<p>来自第三方${esc(originText)}，<b>未核实适配与授权状态</b>。静态声明检测不执行脚本，也不代表安全背书；请自行核对原始内容与授权范围。</p></div>
       </section>
       ${ownersMarkup}
       ${actionMarkup}
@@ -2343,7 +2378,10 @@
         </button>
         <div class="ext-config-panel" id="ext-config-panel" hidden>
           <div class="ext-config-toolbar">
-            <span id="ext-config-status" role="status">加载中…</span>
+            <div class="ext-config-meta">
+              <span class="ext-config-file">${esc(extConfigFilename(x))}</span>
+              <span id="ext-config-status" role="status">加载中…</span>
+            </div>
             <div>
               <button class="btn btn-sm btn-outline-secondary ext-config-retry" id="ext-config-retry" type="button" hidden>重试</button>
               <button class="btn btn-sm btn-outline-primary ext-config-copy" id="ext-config-copy" type="button" disabled><span class="ext-config-copy-label">复制配置</span></button>
@@ -2352,7 +2390,11 @@
           <pre id="ext-config-text" tabindex="0">加载中…</pre>
         </div>
       </section>
-      <p class="ext-detail-note">配置来自 ${esc(origin)} 社区索引，著作权归原作者所有。页面只读取文本做静态摘要，不执行外部脚本；转交行为与步骤均以 Surge 内二次确认为准。</p>`;
+      <p class="ext-detail-note">配置来自${esc(originText)}，著作权归原作者所有。页面只读取文本做静态摘要，不执行外部脚本；转交行为与步骤均以 Surge 内二次确认为准。</p>`;
+    if (extDetailFooterEl) {
+      extDetailFooterEl.innerHTML = stickyFooterRowMarkup;
+      extDetailFooterEl.hidden = false;
+    }
     extDetailReturnFocus = trigger || (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     setBackdropInert(true);
     extDetailEl.showModal();
@@ -2432,7 +2474,7 @@
       if (!identityStillValid(snapshot) || request !== extDetailRequest || !extDetailEl.open || extDetailModule !== x) return;
       extDetailConfig = config;
       status.textContent = `${config.split('\n').length} 行`;
-      text.textContent = config || '暂无内容';
+      renderConfigCodeInto(text, config, '暂无内容');
       copy.disabled = !config;
       // 只做静态文本分析，不执行配置中的任何脚本，也不把原文插入 HTML。
       const info = config ? catalogInspectConfig(config) : null;
@@ -2738,6 +2780,7 @@
           renderExternal();
           syncExternalGrouping();
           renderExplore();
+          renderSyncStatusBar();
         }
       }
       try {
@@ -2774,6 +2817,7 @@
         renderExternal();
         syncExternalGrouping();
         renderExplore();
+        renderSyncStatusBar();
       } catch (err) {
         if (request !== extLoadRequest || !externalIdentityValid() || err?.staleIdentity) return extAll;
         if (err?.sessionExpired || sessionExpired) return extAll;
@@ -2783,6 +2827,7 @@
           syncExtPageStatus();
           syncExternalGrouping();
           renderExplore();
+          renderSyncStatusBar();
         } else {
           // 两源都挂且无缓存：明确错误态 + 重试，不能说成「没有匹配的模块」。
           extLoaded = false;
@@ -2793,6 +2838,7 @@
           extListEl.innerHTML = errorState('外部模块索引加载失败，请检查网络后重试', 'data-ext-retry', '重新加载');
           syncExternalGrouping();
           renderExplore();
+          renderSyncStatusBar();
         }
       }
       return extAll;
@@ -2953,11 +2999,15 @@
     syncTgBack();
     if (!selfModalOpen && supports('7.7')) { try { tg.enableVerticalSwipes(); } catch { /* 忽略 */ } }
     syncButtons();
+    if (extDetailFooterEl) {
+      extDetailFooterEl.innerHTML = '';
+      extDetailFooterEl.hidden = true;
+    }
     const target = extDetailReturnFocus;
     extDetailReturnFocus = null;
     if (!skipFocus && target?.isConnected) target.focus({ preventScroll: true });
   });
-  extDetailBodyEl.addEventListener('click', (e) => {
+  extDetailEl.addEventListener('click', (e) => {
     const selfBtn = e.target.closest('[data-self-detail-id]');
     if (selfBtn) {
       const selfId = selfBtn.getAttribute('data-self-detail-id');
@@ -3067,8 +3117,15 @@
     parent.appendChild(token);
   }
 
+  function isIdentStart(ch) {
+    return (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z');
+  }
+  function isIdentChar(ch) {
+    return isIdentStart(ch) || (ch >= '0' && ch <= '9') || ch === '_' || ch === '.' || ch === '-';
+  }
+
   // [Map Local] / [Script] / [* Rewrite] 是 Surge 声明语法，不是 JS：按
-  // key=value、URL/pattern、引号字符串、数字与 %APPEND% 着色；注释是 # 而不是 //。
+  // key=value、URL/pattern、引号字符串、数字与 %APPEND% 着色；严格线性扫描，避免长无等号行回溯。
   function highlightDeclarationLine(parent, line) {
     const commentAt = line.search(/\s+#/);
     const code = commentAt < 0 ? line : line.slice(0, commentAt);
@@ -3081,15 +3138,24 @@
       appendCodeToken(parent, leading[2], 'syn-string');
       cursor = leading[0].length;
     }
-    const keyRe = /([A-Za-z][\w.-]*)\s*=\s*/g;
     let last = cursor;
-    while (true) {
-      keyRe.lastIndex = last;
-      const match = keyRe.exec(code);
-      if (!match) break;
-      appendCodeToken(parent, code.slice(last, match.index));
-      appendCodeToken(parent, match[1] + match[0].slice(match[1].length), 'syn-rule');
-      let valueEnd = match.index + match[0].length;
+    while (last < code.length) {
+      const eqAt = code.indexOf('=', last);
+      if (eqAt < 0) break;
+      let keyEnd = eqAt;
+      while (keyEnd > last && /\s/.test(code[keyEnd - 1])) keyEnd -= 1;
+      let keyStart = keyEnd;
+      while (keyStart > last && isIdentChar(code[keyStart - 1])) keyStart -= 1;
+      if (keyStart === keyEnd || !isIdentStart(code[keyStart])) {
+        appendCodeToken(parent, code.slice(last, eqAt + 1));
+        last = eqAt + 1;
+        continue;
+      }
+      let valueStart = eqAt + 1;
+      while (valueStart < code.length && /\s/.test(code[valueStart])) valueStart += 1;
+      appendCodeToken(parent, code.slice(last, keyStart));
+      appendCodeToken(parent, code.slice(keyStart, valueStart), 'syn-rule');
+      let valueEnd = valueStart;
       const quote = code[valueEnd];
       if (quote === '"' || quote === "'" || quote === '`') {
         valueEnd += 1;
@@ -3101,7 +3167,7 @@
       } else {
         while (valueEnd < code.length && code[valueEnd] !== ',' && !/\s/.test(code[valueEnd])) valueEnd += 1;
       }
-      const value = code.slice(match.index + match[0].length, valueEnd);
+      const value = code.slice(valueStart, valueEnd);
       const className = /^["'`]/.test(value) ? 'syn-string'
         : /^\^?(?:https?\??|wss?\??):(?:\\?\/){2}/.test(value) ? 'syn-string'
           : /^%[A-Z]+%$/.test(value) ? 'syn-keyword'
@@ -3179,15 +3245,24 @@
     configReturnFocus = null;
   }
 
-  function renderConfigCode(configText) {
-    clearElement(configDialogContent);
+  const MAX_HIGHLIGHT_CHARS = 100000;
+  const MAX_HIGHLIGHT_LINES = 2000;
+  const MAX_HIGHLIGHT_LINE_CHARS = 2000;
+
+  function renderConfigCodeInto(targetEl, configText, emptyText = '暂无配置') {
+    clearElement(targetEl);
     if (!configText) {
-      configDialogContent.textContent = '暂无配置';
+      targetEl.textContent = emptyText;
+      return;
+    }
+    const lines = configText.length <= MAX_HIGHLIGHT_CHARS ? configText.split('\n') : null;
+    if (!lines || lines.length > MAX_HIGHLIGHT_LINES || lines.some((l) => l.length > MAX_HIGHLIGHT_LINE_CHARS)) {
+      targetEl.textContent = configText;
       return;
     }
     const code = document.createElement('code');
     let section = '';
-    configText.split('\n').forEach((line, index) => {
+    lines.forEach((line, index) => {
       if (index) code.appendChild(document.createTextNode('\n'));
       const row = document.createElement('span');
       row.className = 'config-code-line';
@@ -3217,7 +3292,11 @@
       }
       code.appendChild(row);
     });
-    configDialogContent.appendChild(code);
+    targetEl.appendChild(code);
+  }
+
+  function renderConfigCode(configText) {
+    renderConfigCodeInto(configDialogContent, configText, '暂无配置');
   }
 
   let configDialogConfigText = '';
@@ -3227,7 +3306,10 @@
   function renderConfigDialog(module, d) {
     const configText = typeof d?.config === 'string' ? d.config : '';
     const meta = resolveModule(module);
-    configDialogSub.textContent = `${meta?.name || module} · ${configText ? configText.split('\n').length : 0} 行`;
+    const lineCount = configText ? configText.split('\n').length : 0;
+    const rawFile = String(meta?.slug || meta?.name || module || 'module').trim().replace(/[\\/:*?"<>|\s]+/g, '-');
+    const fileLabel = rawFile.endsWith('.sgmodule') ? rawFile : `${rawFile}.sgmodule`;
+    configDialogSub.textContent = `${meta?.name || module} · ${lineCount} 行`;
     renderConfigCode(configText);
     // 复制配置只在本次实时校验并已展示的配置上开放，不读取离线缓存。
     const allowed = Boolean(configText && !sessionExpired && whitelisted && verifiedUid &&
@@ -3240,13 +3322,17 @@
       copyBar = document.createElement('div');
       copyBar.id = 'config-copy-bar';
       copyBar.className = 'config-copy-bar';
-      copyBar.innerHTML = `<span class="config-copy-hint">仅复制当前展示的配置</span><button class="btn btn-sm btn-outline-primary config-copy-btn" id="config-copy" type="button">${svgIcon('copy', 'tabler-icon-sm')}<span class="config-copy-label">复制配置</span></button>`;
+      copyBar.innerHTML = `<div class="config-copy-meta"><span class="config-copy-file" id="config-copy-file"></span><span class="config-copy-lines" id="config-copy-lines"></span></div><button class="btn btn-sm btn-outline-primary config-copy-btn" id="config-copy" type="button">${svgIcon('copy', 'tabler-icon-sm')}<span class="config-copy-label">复制配置</span></button>`;
       if (configDialogContent?.parentNode === configDialogBody) {
         configDialogBody.insertBefore(copyBar, configDialogContent);
       } else {
         configDialogBody.appendChild(copyBar);
       }
     }
+    const copyFileEl = document.getElementById('config-copy-file');
+    const copyLinesEl = document.getElementById('config-copy-lines');
+    if (copyFileEl) copyFileEl.textContent = fileLabel;
+    if (copyLinesEl) copyLinesEl.textContent = `${lineCount} 行`;
     const copyBtn = document.getElementById('config-copy');
     if (copyBtn) copyBtn.disabled = !allowed;
     const copyLabel = copyBtn?.querySelector('.config-copy-label');
@@ -4043,7 +4129,7 @@
     const wrap = img.parentElement;
     if (!wrap) return;
     const iconId = img.getAttribute('data-fallback-icon') || 'i-box';
-    wrap.innerHTML = `<svg class="sprite-icon" aria-hidden="true"><use href="/icons.svg#${esc(iconId)}"></use></svg>`;
+    wrap.innerHTML = `<svg class="sprite-icon" aria-hidden="true"><use href="icons.svg#${esc(iconId)}"></use></svg>`;
   };
   modalIconEl.addEventListener('error', repairDetailIcon, true);
   modalBody.addEventListener('error', repairDetailIcon, true);
@@ -5163,8 +5249,52 @@
     switchView('surge', true);
   }
 
+  function latestDateShort(values) {
+    let best = '';
+    for (const raw of values) {
+      const m = String(raw || '').match(/\d{4}-\d{2}-\d{2}/);
+      if (m && m[0] > best) best = m[0];
+    }
+    return best ? best.slice(5) : '';
+  }
+
+  function renderSyncStatusBar() {
+    const bar = document.getElementById('sync-status-bar');
+    if (!bar) return;
+    const ownDate = latestDateShort((Array.isArray(data) ? data : []).map((m) => m?.updated));
+    const ownState = Array.isArray(data) && data.length ? 'is-ok' : 'is-warn';
+    const ownTime = ownDate || (Array.isArray(data) && data.length ? `${data.length} 项` : '空目录');
+
+    let extState = 'is-loading';
+    let extTime = '同步中';
+    if (extLoadFailed) {
+      extState = 'is-error';
+      extTime = '加载失败';
+    } else if (extSnapshotStale) {
+      extState = 'is-warn';
+      extTime = '离线缓存';
+    } else if (extLoaded) {
+      extState = 'is-ok';
+      extTime = latestDateShort(extAll.map((x) => x?.updatedAt)) || `${extAll.length} 项`;
+    }
+
+    let surgeState = 'is-loading';
+    let surgeTime = '加载中';
+    if (window.SURGE_LOG) {
+      const log = window.SURGE_LOG || {};
+      const betaDates = (Array.isArray(log.beta) ? log.beta : []).map((b) => b?.date);
+      surgeState = 'is-ok';
+      surgeTime = latestDateShort(betaDates) || '已就绪';
+    }
+
+    const pill = (state, label, time) =>
+      `<span class="sync-pill ${state}"><span class="sync-dot" aria-hidden="true"></span><span class="sync-pill-label">${esc(label)}</span><span class="sync-pill-time">${esc(time)}</span></span>`;
+    bar.innerHTML = pill(ownState, '自研库', ownTime) + pill(extState, '外部库', extTime) + pill(surgeState, 'Surge 日志', surgeTime);
+  }
+
   function renderSurge() {
     if (!surgeBodyEl) return;
+    renderSyncStatusBar();
     ensureShelfUpdatesContainer();
     syncShelfUpdatesPanel();
     ensureShelfExternalNames();

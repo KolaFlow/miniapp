@@ -117,7 +117,7 @@
   }
 
   function icon(name, cls = '') {
-    return `<svg class="tabler-icon${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/tabler-icons.svg#ti-${esc(name)}"></use></svg>`;
+    return `<svg class="tabler-icon${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="tabler-icons.svg#ti-${esc(name)}"></use></svg>`;
   }
 
   function normalize(value) {
@@ -411,7 +411,7 @@
 
   function ownPic(m) {
     const iconId = typeof m?.iconId === 'string' && m.iconId ? m.iconId : 'i-box';
-    const fallback = `<svg aria-hidden="true" viewBox="0 0 48 48"><use href="/icons.svg#${esc(iconId)}"></use></svg>`;
+    const fallback = `<svg aria-hidden="true" viewBox="0 0 48 48"><use href="icons.svg#${esc(iconId)}"></use></svg>`;
     const img = typeof m?.icon === 'string' && m.icon
       ? `<img src="${esc(m.icon)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-explore-fallback-icon>`
       : '';
@@ -498,7 +498,11 @@
     const author = String(x.author || '').trim() || '社区作者';
     const category = extCategory(x);
     const version = versionLabel(x.version, true);
-    const source = String(x.sourceName || x.source || '社区来源');
+    const rawSourceName = String(x.sourceName || '').trim();
+    const rawSource = String(x.source || '').trim();
+    const source = (rawSourceName && !/zhiaon/i.test(rawSourceName))
+      ? rawSourceName
+      : ((rawSource && !/zhiaon/i.test(rawSource) && rawSource !== 'community') ? rawSource : '社区来源');
     const owners = ownersLabel(index, id);
     return `<article class="tide-item tide-item-ext">
       <button class="hit tide-item-hit" type="button" data-explore-ext="${esc(key)}" aria-label="查看 ${esc(name)} 详情" title="查看 ${esc(name)} 详情">

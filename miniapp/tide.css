@@ -18,7 +18,9 @@ body {
 
 /* 后台 WebView / 减弱动效统一坍缩到终态，防止 opacity:0 入场动画冻结白屏。 */
 html[data-motion="off"] .tide-home-list > .tide-row,
-html[data-motion="off"] .tide-items > .tide-item {
+html[data-motion="off"] .tide-items > .tide-item,
+html[data-motion="off"] .sync-pill,
+html[data-motion="off"] .tide-skeleton-bar {
   opacity: 1 !important;
   transform: none !important;
   animation: none !important;
@@ -250,11 +252,11 @@ html[data-theme="dark"] .tide-topic .button {
   color: var(--icon-c, var(--accent)); font-size: 19px; font-weight: 680;
 }
 /* 五色和谐潮汐图标容器（对齐 V4.3 Demo：海青 / 雾蓝 / 苔绿 / 琥珀 / 暮紫） */
-:is(.tide-pic, .modal-icon)[data-tone="teal"] { --icon-c: var(--accent); --icon-bg: var(--accent-soft); }
-:is(.tide-pic, .modal-icon)[data-tone="blue"] { --icon-c: var(--blue); --icon-bg: var(--tone-blue-soft); }
-:is(.tide-pic, .modal-icon)[data-tone="green"] { --icon-c: var(--ok); --icon-bg: var(--tone-green-soft); }
-:is(.tide-pic, .modal-icon)[data-tone="amber"] { --icon-c: var(--amber); --icon-bg: var(--amber-soft); }
-:is(.tide-pic, .modal-icon)[data-tone="plum"] { --icon-c: var(--plum); --icon-bg: var(--tone-plum-soft); }
+:is(.tide-pic, .modal-icon, .ext-avatar)[data-tone="teal"] { --icon-c: var(--accent); --icon-bg: var(--accent-soft); }
+:is(.tide-pic, .modal-icon, .ext-avatar)[data-tone="blue"] { --icon-c: var(--blue); --icon-bg: var(--tone-blue-soft); }
+:is(.tide-pic, .modal-icon, .ext-avatar)[data-tone="green"] { --icon-c: var(--ok); --icon-bg: var(--tone-green-soft); }
+:is(.tide-pic, .modal-icon, .ext-avatar)[data-tone="amber"] { --icon-c: var(--amber); --icon-bg: var(--amber-soft); }
+:is(.tide-pic, .modal-icon, .ext-avatar)[data-tone="plum"] { --icon-c: var(--plum); --icon-bg: var(--tone-plum-soft); }
 .tide-pic > svg, .tide-pic svg.sprite-icon { inline-size: 100%; block-size: 100%; display: block; }
 .tide-pic img { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: cover; }
 .tide-pic .icon { inline-size: 100%; block-size: 100%; border-radius: 13px; font-size: 19px; background: var(--icon-bg, var(--accent-soft)); color: var(--icon-c, var(--accent)); }
@@ -282,7 +284,7 @@ html[data-theme="dark"] .tide-topic .button {
 .tide-item .ver, .tide-row .ver {
   flex: none; margin-inline-start: 0; max-inline-size: 95px; overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap; color: var(--hint);
-  font-size: 12px; font-weight: 450;
+  font-size: 12px; font-weight: 450; font-variant-numeric: tabular-nums;
 }
 .tide-item .meta, .tide-row .meta {
   display: block; margin: 0; color: var(--hint); font-size: 12px;
@@ -297,7 +299,7 @@ html[data-theme="dark"] .tide-topic .button {
   padding: 1px 7px; border-radius: 999px;
   background: var(--soft); color: var(--hint);
   font-size: 11px; font-weight: 600; line-height: 1.45;
-  white-space: nowrap;
+  white-space: nowrap; font-variant-numeric: tabular-nums;
 }
 .tide-pill.is-own { background: var(--accent-soft); color: var(--accent); }
 .tide-pill.is-ext { background: color-mix(in srgb, var(--blue) 13%, var(--bg-elev)); color: var(--blue); }
@@ -601,7 +603,14 @@ html[data-theme="dark"] .tide-topic .button {
   background: var(--bg-elev); box-shadow: var(--card-shadow);
 }
 .ext-card-head { align-items: flex-start; gap: 10px; }
-.ext-avatar { inline-size: 38px; block-size: 38px; background: var(--accent-soft); color: var(--accent); border-color: var(--line); box-shadow: none; }
+.ext-avatar {
+  inline-size: 40px; block-size: 40px; border-radius: 13px;
+  background: var(--icon-bg, var(--accent-soft));
+  color: var(--icon-c, var(--accent));
+  border: 1px solid color-mix(in srgb, var(--icon-c, var(--accent)) 20%, transparent);
+  box-shadow: var(--card-specular);
+  font-weight: 700;
+}
 .ext-marks { display: flex; align-items: center; flex: 0 0 auto; margin: -6px -6px 0 0; }
 .ext-mark {
   display: grid; place-items: center; flex: 0 0 auto;
@@ -624,6 +633,17 @@ html[data-theme="dark"] .tide-topic .button {
 .ext-self-link { border-color: color-mix(in srgb, var(--accent) 24%, var(--line)); }
 dialog#ext-filter, dialog#ext-detail, dialog#modal, dialog#config-dialog {
   background: var(--bg-elev); color: var(--text);
+}
+dialog#ext-filter::backdrop,
+.surge-cal-pop::backdrop {
+  background: var(--scrim);
+}
+@media (prefers-reduced-transparency: no-preference) {
+  dialog#ext-filter::backdrop,
+  .surge-cal-pop::backdrop {
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+  }
 }
 
 /* ---- 底部四栏 Dock：悬浮潮汐毛玻璃岛 + 滑动高亮指示器 ---- */
@@ -677,6 +697,73 @@ html[data-theme="dark"] .dock {
   border: 1px solid color-mix(in oklab, var(--accent) 18%, var(--glass-line));
   border-radius: var(--radius-panel);
   box-shadow: var(--card-shadow), var(--card-specular);
+}
+.updates-hero p,
+.ext-version,
+.surge-plat-note,
+.surge-day-date,
+.surge-ver-no,
+.surge-ver-build,
+.profile-stat {
+  font-variant-numeric: tabular-nums;
+}
+/* 更新页顶部紧凑目录同步状态条 */
+.sync-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 12px;
+}
+.sync-status-bar:empty { display: none; }
+.sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--hint);
+  font-size: 11.5px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.sync-pill-label { font-weight: 650; }
+.sync-pill-time { opacity: .88; }
+.sync-dot {
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  flex: none;
+  background: currentColor;
+}
+.sync-pill.is-ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 18%, transparent);
+}
+.sync-pill.is-warn {
+  background: var(--amber-soft);
+  color: var(--amber);
+  border-color: color-mix(in srgb, var(--amber) 18%, transparent);
+}
+.sync-pill.is-error {
+  background: var(--warn-soft);
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 18%, transparent);
+}
+.sync-pill.is-loading {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.sync-pill.is-loading .sync-dot {
+  animation: tidePulse 1.4s ease-in-out infinite;
+}
+@keyframes tidePulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .35; }
 }
 .surge-ver, .surge-day, .surge-beta-item {
   border-color: var(--glass-line); box-shadow: var(--card-shadow);

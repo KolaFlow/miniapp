@@ -21,6 +21,16 @@ test('M4: explore.js 与 app.js 使用中性社区文案并兼容多源稳定 ID
 
   const app = read('miniapp/app.js');
   assert.ok(!app.includes('Zhiaon 社区索引'), 'app.js 不应保留旧品牌副标题');
+  assert.ok(!/EXT_SOURCE\s*=\s*['"]zhiaon['"]/i.test(app), 'app.js 不应保留 zhiaon 默认来源常量');
+  assert.ok(app.includes('extSourceText('), 'app.js 应统一经 extSourceText 输出外部来源展示文案');
   assert.ok(app.includes('社区模块索引'));
   assert.ok(app.includes('EXT_ID_RE'));
+});
+
+test('外部模块卡片与详情屏蔽历史 zhiaon 来源展示字段', () => {
+  const app = read('miniapp/app.js');
+  const explore = read('miniapp/explore.js');
+  assert.ok(!/第三方\s*·\s*\$\{origin\}\s*索引/.test(app));
+  assert.ok(!/来自第三方索引（\$\{esc\(origin\)\}）/.test(app));
+  assert.match(explore, /\/zhiaon\/i\.test/);
 });

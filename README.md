@@ -103,7 +103,7 @@ npm run test:go       # Go 单元与集成测试
 npm run test:node     # Node 测试
 ```
 
-测试覆盖：模块表解析与能力推导、元数据校验、构建确定性与漂移收敛、manifest 摘要清单、schema 漂移拒绝、公开源码无私仓标识/真实快照检查、目录核心（外部模块白名单与 strict rawUrl）、本地书架 UID 隔离、只读用户控制台、演示服务器全部模拟接口与四种状态。
+测试覆盖：模块表解析与能力推导、元数据校验、构建确定性与漂移收敛、manifest 摘要清单、schema 漂移拒绝、公开源码无私仓标识/真实快照检查、版本元数据一致性（`app-meta.json` 与 `APP_VERSION`/`APP_CHANGELOG` 及 index 缓存键）、目录核心（外部模块白名单与 strict rawUrl）、本地书架 UID 隔离、只读用户控制台、演示服务器全部模拟接口与四种状态。
 
 ## 模拟 API 约定
 

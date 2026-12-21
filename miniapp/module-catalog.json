@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "build": "f7aba628ceb2",
+  "build": "f7168bc5153c",
   "modules": [
     {
       "id": "kolaflow:demo-adblock",

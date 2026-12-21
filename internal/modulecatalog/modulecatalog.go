@@ -743,14 +743,14 @@ func RenderScriptVersions(html, miniappDir, buildID string) (string, error) {
 // ---- CSS 资产版本 ----
 
 var cssLinkRes = map[string]*regexp.Regexp{
-	"tokens.css":      regexp.MustCompile(`href="/tokens\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
-	"tabler-luma.css": regexp.MustCompile(`href="/tabler-luma\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
-	"app.css":         regexp.MustCompile(`href="/app\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
-	"tide.css":        regexp.MustCompile(`href="/tide\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
-	"detail.css":      regexp.MustCompile(`href="/detail\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
-	"shelf.css":       regexp.MustCompile(`href="/shelf\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
+	"tokens.css":      regexp.MustCompile(`href="/?tokens\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
+	"tabler-luma.css": regexp.MustCompile(`href="/?tabler-luma\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
+	"app.css":         regexp.MustCompile(`href="/?app\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
+	"tide.css":        regexp.MustCompile(`href="/?tide\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
+	"detail.css":      regexp.MustCompile(`href="/?detail\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
+	"shelf.css":       regexp.MustCompile(`href="/?shelf\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
 }
-var vendorLinkRe = regexp.MustCompile(`href="/vendor/tabler\.css(?:\?v=[0-9A-Za-z._-]+)?"`)
+var vendorLinkRe = regexp.MustCompile(`href="/?vendor/tabler\.css(?:\?v=[0-9A-Za-z._-]+)?"`)
 
 // Tabler 全量 CSS 683 KB，按顶层规则边界切成两片，
 // 仍然按原顺序在同一个 @layer 里加载，级联结果与单文件一致。
@@ -810,12 +810,12 @@ func replaceUniqueAssetLink(html string, re *regexp.Regexp, replacement, label s
 }
 
 func replaceAssetLinks(html string, wrapperHash string, css map[string]string) (string, error) {
-	out, err := replaceUniqueAssetLink(html, vendorLinkRe, `href="/vendor/tabler.css?v=`+wrapperHash+`"`, "/vendor/tabler.css")
+	out, err := replaceUniqueAssetLink(html, vendorLinkRe, `href="vendor/tabler.css?v=`+wrapperHash+`"`, "vendor/tabler.css")
 	if err != nil {
 		return "", err
 	}
 	for name, re := range cssLinkRes {
-		out, err = replaceUniqueAssetLink(out, re, `href="/`+name+`?v=`+css[name]+`"`, "/"+name)
+		out, err = replaceUniqueAssetLink(out, re, `href="`+name+`?v=`+css[name]+`"`, name)
 		if err != nil {
 			return "", err
 		}

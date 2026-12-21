@@ -131,10 +131,10 @@ window.MODULES = [
   }
 ];
 // 内容哈希：index.html 的 script 地址带上它，换版本即换 URL。
-window.MODULES_BUILD = "963fe15fe7ee";
+window.MODULES_BUILD = "01e8522dd148";
 
 // 群组、频道与 bot 链接（事实源 miniapp/links.json；空串渲染为 null，前端隐藏对应入口）
-window.LINKS = { group: null, channel: null, group_id: null, channel_id: null, bot: "https://t.me/kolaflow_miniapp_demo_bot" };
+window.LINKS = { group: null, channel: null, group_id: null, channel_id: null, bot: "https://t.me/kolaflow_bot" };
 // 一键安装基地址（示例值；部署方替换为自己的端点），为空则按钮禁用
 window.INSTALL_BASE = 'https://miniapp.example.invalid';
 // Mini App 版本与变更日志：每次前端改动由维护者递增 appVersion 并追加一条。

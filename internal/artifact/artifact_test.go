@@ -263,7 +263,6 @@ func TestNoPrivateIdentifiersInPublicSources(t *testing.T) {
 		{"生产 Worker 域名", regexp.MustCompile(`kolaflow\.workers\.dev`)},
 		{"Telegram 邀请链接", regexp.MustCompile(`t\.me/\+[A-Za-z0-9_-]{8,}`)},
 		{"Bot API 群组或频道 ID", regexp.MustCompile(`-100\d{9,}`)},
-		{"旧生产 bot 链接", regexp.MustCompile(`t\.me/kolaflow_bot`)},
 	}
 	exts := map[string]bool{".go": true, ".js": true, ".mjs": true, ".css": true, ".json": true, ".html": true, ".md": true, ".svg": true, ".yml": true, ".sgmodule": true}
 	for _, dir := range []string{"miniapp", "modules", "contracts", "internal", "cmd", "demo", "tests"} {

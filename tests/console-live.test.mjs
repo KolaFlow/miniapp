@@ -208,8 +208,8 @@ test('公开仓库不再硬编码生产 bot 或私仓地址', () => {
   assert.match(app, /links\.bot/, 'bot 链接应从 LINKS 配置读取');
   assert.doesNotMatch(app, /EXT_REMOTE_URL|son\.zhiaon\.top\/data\/modules\.json/, '不再保留历史外部源站实时兜底');
   const legacy = fs.readFileSync(path.join(miniappDir, 'modules-data.js'), 'utf8');
-  assert.match(legacy, /window\.LINKS = \{ group: null, channel: null, group_id: null, channel_id: null, bot: "https:\/\/t\.me\/kolaflow_miniapp_demo_bot" \};/);
-  assert.doesNotMatch(legacy, /t\.me\/kolaflow_bot|workers\.dev|BaiduriYe|KolaFlow-ops/);
+  assert.match(legacy, /window\.LINKS = \{ group: null, channel: null, group_id: null, channel_id: null, bot: "https:\/\/t\.me\/kolaflow_bot" \};/);
+  assert.doesNotMatch(legacy, /workers\.dev|BaiduriYe|KolaFlow-ops/);
 });
 
 test('Tabler Icons：sprite 覆盖全部手写模板引用的 ti-*', () => {

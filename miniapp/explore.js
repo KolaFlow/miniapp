@@ -117,7 +117,7 @@
   }
 
   function icon(name, cls = '') {
-    return `<svg class="tabler-icon${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/tabler-icons.svg#ti-${esc(name)}"></use></svg>`;
+    return `<svg class="tabler-icon${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="tabler-icons.svg#ti-${esc(name)}"></use></svg>`;
   }
 
   function normalize(value) {
@@ -411,7 +411,7 @@
 
   function ownPic(m) {
     const iconId = typeof m?.iconId === 'string' && m.iconId ? m.iconId : 'i-box';
-    const fallback = `<svg aria-hidden="true" viewBox="0 0 48 48"><use href="/icons.svg#${esc(iconId)}"></use></svg>`;
+    const fallback = `<svg aria-hidden="true" viewBox="0 0 48 48"><use href="icons.svg#${esc(iconId)}"></use></svg>`;
     const img = typeof m?.icon === 'string' && m.icon
       ? `<img src="${esc(m.icon)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-explore-fallback-icon>`
       : '';

@@ -9,15 +9,15 @@
   <meta name="theme-color" content="#091218" media="(prefers-color-scheme: dark)">
   <title>KolaFlow · Tide 潮汐</title>
   <link rel="dns-prefetch" href="https://is1-ssl.mzstatic.com">
-  <script src="/telegram-web-app.js" defer fetchpriority="low"></script>
+  <script src="telegram-web-app.js" defer fetchpriority="low"></script>
   <!-- Tabler 1.7.5（Bootstrap 5 兼容组件底座）+ Tide · 潮汐令牌与组件层 -->
-  <link rel="stylesheet" href="/vendor/tabler.css">
-  <link rel="stylesheet" href="/tokens.css">
-  <link rel="stylesheet" href="/tabler-luma.css">
-  <link rel="stylesheet" href="/app.css">
-  <link rel="stylesheet" href="/tide.css">
-  <link rel="stylesheet" href="/detail.css">
-  <link rel="stylesheet" href="/shelf.css">
+  <link rel="stylesheet" href="vendor/tabler.css">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="tabler-luma.css">
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="tide.css">
+  <link rel="stylesheet" href="detail.css">
+  <link rel="stylesheet" href="shelf.css">
   <script>
     // 首帧前同步明暗标记，避免深色模式闪白；Telegram 内由 app.js 校正。
     (() => {
@@ -33,19 +33,19 @@
   <header class="hero appbar">
     <div class="hero-top">
       <div class="brand-lockup">
-        <span class="brand-badge"><img class="brand-mark" src="/kolaflow-icon.png" width="32" height="32" alt="" decoding="async"></span>
+        <span class="brand-badge"><img class="brand-mark" src="kolaflow-icon.png" width="32" height="32" alt="" decoding="async"></span>
         <span class="brand-name">KolaFlow</span>
         <span class="role-badge" id="role-badge" role="status" hidden aria-label="身份未确认"></span>
       </div>
       <div class="tide-actions">
         <button class="tide-icon-btn" id="tide-favs" type="button" aria-label="我的收藏">
-          <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-bookmark"></use></svg>
+          <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-bookmark"></use></svg>
         </button>
         <button class="who btn btn-ghost-secondary" id="who" type="button" aria-label="进入我的" hidden>
           <span class="who-initial" id="who-initial" hidden></span>
           <img class="who-avatar" id="who-avatar" alt="" hidden>
           <span class="who-name" id="who-name"></span>
-          <svg class="tabler-icon who-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-chevron-right"></use></svg>
+          <svg class="tabler-icon who-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-chevron-right"></use></svg>
         </button>
       </div>
     </div>
@@ -68,7 +68,7 @@
 
   <section class="explore" id="explore" hidden aria-label="搜索与发现" tabindex="-1">
     <label class="lookup tide-lookup">
-      <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-search"></use></svg>
+      <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-search"></use></svg>
       <input id="explore-search" type="search" placeholder="搜索模块、作者或功能" aria-label="搜索模块、作者或功能" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
     </label>
     <div class="tide-kinds" id="explore-kinds" role="group" aria-label="结果分类">
@@ -84,17 +84,17 @@
   <div class="toolbar" id="tabs" role="search" aria-label="自研模块筛选" hidden>
     <label class="library-search input-icon">
       <span class="sr-only">搜索自研模块</span>
-      <span class="input-icon-addon"><svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-search"></use></svg></span>
+      <span class="input-icon-addon"><svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-search"></use></svg></span>
       <input class="form-control" id="lib-search" type="search" placeholder="搜索自研模块" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
     </label>
     <div class="category-picker">
       <select class="form-select" id="category-select" aria-label="模块分类" hidden></select>
     </div>
     <button class="btn btn-icon btn-ghost-secondary tool-button" id="fav-filter" type="button" aria-label="只看收藏" aria-pressed="false">
-      <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-star"></use></svg>
+      <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-star"></use></svg>
     </button>
     <button class="btn btn-icon btn-ghost-secondary tool-button" id="permission-filter" type="button" aria-label="查看导入权限">
-      <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-shield-lock"></use></svg>
+      <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-shield-lock"></use></svg>
     </button>
   </div>
   <div class="category-scroll" id="category-scroll" hidden>
@@ -116,7 +116,7 @@
     <button class="list-sort" id="list-sort" type="button" aria-pressed="false">按更新</button>
   </div>
   <div class="perm-banner alert" id="perm-banner" hidden>
-    <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-shield-lock"></use></svg>
+    <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-shield-lock"></use></svg>
     <span id="perm-banner-message" role="status" aria-live="polite">正在检查会员状态…</span>
     <button class="btn btn-sm btn-primary" id="perm-banner-btn" type="button">去设置</button>
   </div>
@@ -131,11 +131,11 @@
       <div class="ext-toolbar">
         <label class="ext-search-wrap input-icon">
           <span class="sr-only">搜索外部模块</span>
-          <span class="input-icon-addon"><svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-search"></use></svg></span>
+          <span class="input-icon-addon"><svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-search"></use></svg></span>
           <input id="ext-search" class="form-control ext-search" name="q" type="search" aria-label="搜索外部模块" placeholder="搜索外部模块…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
         </label>
         <button class="btn btn-outline-secondary ext-filter-toggle" id="ext-filter-toggle" type="button" aria-haspopup="dialog" aria-controls="ext-filter" aria-expanded="false">
-          <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-filter"></use></svg>
+          <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-filter"></use></svg>
           <span>筛选</span>
           <b class="badge ext-filter-badge" id="ext-filter-badge" hidden>0</b>
         </button>
@@ -160,7 +160,7 @@
         <h2 id="ext-filter-title">缩小范围</h2>
       </div>
       <button class="btn btn-icon btn-ghost-secondary ext-filter-close" id="ext-filter-close" type="button" aria-label="关闭筛选">
-        <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-x"></use></svg>
+        <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-x"></use></svg>
       </button>
     </div>
     <div class="ext-filter-body">
@@ -190,7 +190,7 @@
         </div>
       </div>
       <button class="btn btn-icon btn-ghost-secondary ext-filter-close ext-detail-close" id="ext-detail-close" type="button" aria-label="关闭详情">
-        <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-x"></use></svg>
+        <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-x"></use></svg>
       </button>
     </div>
     <div class="ext-detail-body" id="ext-detail-body"></div>
@@ -206,7 +206,7 @@
         </div>
       </div>
       <button class="btn btn-icon btn-ghost-secondary modal-close" id="modal-close" aria-label="关闭" type="button">
-        <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-x"></use></svg>
+        <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-x"></use></svg>
       </button>
     </div>
     <div class="modal-body" id="modal-body"></div>
@@ -219,7 +219,7 @@
         <p class="config-dialog-sub" id="config-dialog-sub"></p>
       </div>
       <button class="btn btn-icon btn-ghost-secondary config-dialog-close" id="config-close" type="button" aria-label="关闭配置详情">
-        <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-x"></use></svg>
+        <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-x"></use></svg>
       </button>
     </div>
     <div class="config-dialog-body" id="config-dialog-body"><pre id="config-dialog-content"></pre></div>
@@ -248,7 +248,7 @@
   <section class="session-expired" id="session-expired" hidden aria-labelledby="session-expired-title" tabindex="-1">
     <div class="session-card card">
       <div class="session-mark" aria-hidden="true">
-        <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-alert-circle"></use></svg>
+        <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-alert-circle"></use></svg>
       </div>
       <h2 class="session-title" id="session-expired-title">会话已过期</h2>
       <p class="session-copy" id="session-copy">小程序在后台停留太久，需要重新验证 Telegram 身份。</p>
@@ -263,16 +263,16 @@
   <nav class="dock" id="dock" aria-label="主导航">
     <span class="dock-indicator" aria-hidden="true"></span>
     <button class="nav-link dock-btn" data-view="home" type="button" aria-current="page">
-      <svg class="tabler-icon dock-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-home"></use></svg><span>发现</span>
+      <svg class="tabler-icon dock-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-home"></use></svg><span>发现</span>
     </button>
     <button class="nav-link dock-btn" data-view="explore" type="button">
-      <svg class="tabler-icon dock-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-layout-grid"></use></svg><span>模块</span>
+      <svg class="tabler-icon dock-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-layout-grid"></use></svg><span>模块</span>
     </button>
     <button class="nav-link dock-btn" data-view="surge" type="button">
-      <svg class="tabler-icon dock-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-activity"></use></svg><span>更新</span>
+      <svg class="tabler-icon dock-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-activity"></use></svg><span>更新</span>
     </button>
     <button class="nav-link dock-btn" data-view="me" type="button">
-      <svg class="tabler-icon dock-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="/tabler-icons.svg#ti-user"></use></svg><span>我的</span>
+      <svg class="tabler-icon dock-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-user"></use></svg><span>我的</span>
     </button>
   </nav>
 

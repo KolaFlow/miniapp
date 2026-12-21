@@ -1,26 +1,26 @@
 {
   "schemaVersion": 1,
-  "build": "01e8522dd148",
+  "build": "7f0bd2f9d5c7",
   "artifacts": [
     {
       "path": "miniapp/app-meta.json",
-      "sha256": "b1674c98f1d76af7d752e777244e17029f14f790d0ec53335525ed9ef3b96af0",
-      "bytes": 2273
+      "sha256": "eb47a6e58b3bbf14b2516013f897ea1ba73bcad93ba233468b45adae66f946c8",
+      "bytes": 2760
     },
     {
       "path": "miniapp/index.html",
-      "sha256": "47d7a4dbcae0bfc9bd41ab605e4f24d2ba4794d4d19f48fcb227b1fcc64b0e72",
+      "sha256": "5ff488b81a1abce71115d4b93d1d923ed26df3e30d77b0b891dfbc540e4a4ac1",
       "bytes": 23688
     },
     {
       "path": "miniapp/module-catalog.json",
-      "sha256": "c3fda9d40321fdde8e182df801eb3e88b4db0736cf9eeaea4b0ffdac06daed32",
+      "sha256": "811ed54b4a4d4c0a2adbd1cdf92eb0622cf71b40da4aca0679340b88fcc63b74",
       "bytes": 3939
     },
     {
       "path": "miniapp/modules-data.js",
-      "sha256": "2927db6124571edff1d4399a597ebde152f6a303f84a617c0ad1b0dac7b839b5",
-      "bytes": 6137
+      "sha256": "440fc141e005d8e53a347f33c9074bd4bc744b066efdbe9c7391a4d7a9a0b56b",
+      "bytes": 6556
     },
     {
       "path": "miniapp/surge-log.json",
@@ -81,8 +81,8 @@
     },
     {
       "path": "internal/modulecatalog/modulecatalog.go",
-      "sha256": "1851056bc19ad0bc2ef34cb6682b04a3189738e2dd6a0d8b48290aea9173a4e8",
-      "bytes": 31775
+      "sha256": "495c6294ef4861b129e6ed08547f6bb6ba7b6cba5bc288ced3ea1394c1766c95",
+      "bytes": 32193
     },
     {
       "path": "internal/modulecatalog/tabler.template.css",
@@ -101,8 +101,8 @@
     },
     {
       "path": "miniapp/app.js",
-      "sha256": "649242e5fa3981903ab249a68b73b45c7e3926c2f910b93afd84a3518340c787",
-      "bytes": 292107
+      "sha256": "cd5ee9821e716972b936db3c036e5aa0e1706f3bcd0c0d710e2b3c07c7dab148",
+      "bytes": 298056
     },
     {
       "path": "miniapp/catalog-core.js",
@@ -116,13 +116,13 @@
     },
     {
       "path": "miniapp/detail.css",
-      "sha256": "e0c8fadb819bef31a904c05a46bc05b2b0aa0396bd9dd408512af705945fa81f",
-      "bytes": 42359
+      "sha256": "7710c7cd283947ef921e0f2b5d3bfdabeedade93ae1a506e1f320db07e770d36",
+      "bytes": 44736
     },
     {
       "path": "miniapp/explore.js",
-      "sha256": "625a1815f1ffd94ce1c19e8e3e1dfa882126c35c90414d470213f8423214d8af",
-      "bytes": 66670
+      "sha256": "3f51520bef5351d1ebfc377fd786e569c8ec9d7bfa6d594c70b74fad9e3ff461",
+      "bytes": 67164
     },
     {
       "path": "miniapp/links.json",
@@ -151,8 +151,8 @@
     },
     {
       "path": "miniapp/tide.css",
-      "sha256": "277714fb78787732ef366502d102f8c24b25ce93d54154e2e76cc03634641c2d",
-      "bytes": 39396
+      "sha256": "c2536ae50be4e734c6d929fcf053fcf62875a4ec5a35bebad16755f669e418c6",
+      "bytes": 43258
     },
     {
       "path": "miniapp/tokens.css",

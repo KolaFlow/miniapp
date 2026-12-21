@@ -1488,6 +1488,21 @@
       { label: '网络工具', icon: 'wifi', topic: '网络工具' },
       { label: '外部库', icon: 'world', scene: 'external' },
     ];
+    const topicMeta = (topicId, fallbackOwn) => {
+      const api = window.__tideExplore;
+      const summary = api && typeof api.topicSummary === 'function' ? api.topicSummary(topicId) : null;
+      if (summary) {
+        return summary.externalLoaded ? `${summary.total} 个模块` : `自研 ${summary.ownCount} 个`;
+      }
+      return `${fallbackOwn} 个模块`;
+    };
+    const panelFallback = activeModules.filter((m) => m && (m.category === '面板' || (Array.isArray(m.abilities) && m.abilities.includes('Panel')))).length;
+    const netFallback = activeModules.filter((m) => m && ['代理', '其它'].includes(m.category)).length;
+    const collections = [
+      { title: '极简无证书套装', desc: '免 MITM 纯规则，开箱即稳', badge: '新手必装', tone: 'is-ok', meta: `${simple.length} 个模块`, topic: '轻量去广告' },
+      { title: '面板与状态监控', desc: '流量余量、延迟与状态速览', badge: '进阶效率', tone: 'is-blue', meta: topicMeta('实用面板', panelFallback), topic: '实用面板' },
+      { title: '网络与社区精选', desc: '代理、分流与社区网络模块', badge: '社区口碑', tone: 'is-plum', meta: topicMeta('网络工具', netFallback), topic: '网络工具' },
+    ];
     homeContentEl.innerHTML = `
       <button class="lookup tide-lookup tide-home-search" data-home-search type="button">
         ${svgIcon('search')}<span>搜索模块、作者或功能</span>
@@ -1506,6 +1521,23 @@
           <span class="tile">${svgIcon(item.icon)}</span><span>${esc(item.label)}</span>
         </button>`).join('')}
       </div>
+      <section class="tide-collections" aria-label="精选合集">
+        <div class="line tide-line tide-collections-head">
+          <h2>精选合集</h2>
+          <span class="tide-collections-hint">左右滑动</span>
+        </div>
+        <div class="tide-collection-rail">
+          ${collections.map((c) => `
+            <button class="tide-collection-card" type="button" ${c.topic ? `data-home-topic="${esc(c.topic)}"` : `data-home-scene="${esc(c.scene)}"`}>
+              <span class="tide-collection-top">
+                <span class="tide-pill ${c.tone}">${esc(c.badge)}</span>
+                <span class="tide-collection-count">${esc(c.meta)}</span>
+              </span>
+              <strong>${esc(c.title)}</strong>
+              <span class="tide-collection-desc">${esc(c.desc)}</span>
+            </button>`).join('')}
+        </div>
+      </section>
       <div class="line tide-line">
         <h2>最近更新（仅自研）</h2>
         <button class="link tide-link" data-home-view="explore" type="button">全部模块${svgIcon('chevron-right')}</button>
@@ -5934,26 +5966,36 @@
   // 小程序更新日志仅保留手动入口；版本变化静默记录，不自动弹窗。
   document.getElementById('app-changelog')?.addEventListener('click', openAppChangelog);
 
+  function changelogBadge(items) {
+    const text = (Array.isArray(items) ? items : []).join(' ');
+    if (/修复|解决|兼容|回退|兜底/.test(text)) return '<span class="ver-kind is-fix">修复</span>';
+    if (/新增|引入|建立|补齐|上线|支持/.test(text)) return '<span class="ver-kind is-feat">新增</span>';
+    return '<span class="ver-kind is-opt">优化</span>';
+  }
+
   function openAppChangelog() {
     haptic('light');
     detailModule = null;
     clearModalIcon();
+    modal.classList.remove('is-condensed');
     modalTitle.textContent = '小程序更新日志';
     modalSub.textContent = `KolaFlow Mini App · 当前版本 v${esc(String(window.APP_VERSION || '?'))} · Tide 潮汐`;
     const list = Array.isArray(window.APP_CHANGELOG) ? window.APP_CHANGELOG : [];
     const blocks = list.map((v, i) => `
-      <div class="ver-block">
+      <div class="ver-block${i === 0 ? ' is-latest' : ''}">
+        <span class="ver-node" aria-hidden="true"></span>
         <div class="ver-head">
           <span class="ver-tag">v${esc(v.version || '')}</span>
-          <span class="ver-date">${esc(v.date || '')}</span>
+          ${changelogBadge(v.items)}
           ${i === 0 ? '<span class="ver-latest">当前</span>' : ''}
+          <span class="ver-date">${esc(v.date || '')}</span>
         </div>
         <ul class="ver-items">${(v.items || []).map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
       </div>`).join('');
     modalBody.innerHTML = `
       <div class="modal-section card">
         <p class="modal-desc">小程序每次功能变动都会递增版本并记录在此；版本号读取当前构建（v${esc(String(window.APP_VERSION || '?'))} · Tide 潮汐）。</p>
-        ${blocks || '<p class="modal-desc">暂无版本记录</p>'}
+        <div class="ver-timeline">${blocks || '<p class="modal-desc">暂无版本记录</p>'}</div>
       </div>`;
     openModal();
   }
@@ -6186,15 +6228,98 @@
     }
   }
 
-  // 滚动超过 8px 时为顶栏开启磨砂底衬，零重排 passive 监听。
+  // 详情 Sheet 滚动时将头部图标与副标题收缩为紧凑吸顶缩略栏（滞回阈值避免布局高度变化导致来回震荡）。
+  if (modalBody && modal) {
+    let condensed = false;
+    modalBody.addEventListener('scroll', () => {
+      const top = modalBody.scrollTop;
+      const next = condensed ? top > 12 : top > 56;
+      if (next !== condensed) {
+        condensed = next;
+        modal.classList.toggle('is-condensed', next);
+      }
+    }, { passive: true });
+    modal.addEventListener('close', () => {
+      condensed = false;
+      modal.classList.remove('is-condensed', 'is-dragging');
+      modal.style.removeProperty('--sheet-rise');
+      modalBody.scrollTop = 0;
+    });
+
+    // 详情 Sheet 头部下拉手势关闭（兼容 iOS 原生抽屉手感，不影响正文正常滚动）。
+    const modalHeadEl = modal.querySelector('.modal-head');
+    if (modalHeadEl) {
+      let dragStartY = 0;
+      let dragDeltaY = 0;
+      let dragStartAt = 0;
+      let dragging = false;
+      const startDrag = (y) => {
+        dragStartY = y;
+        dragDeltaY = 0;
+        dragStartAt = Date.now();
+        dragging = true;
+        modal.classList.add('is-dragging');
+      };
+      const moveDrag = (y) => {
+        if (!dragging) return;
+        const delta = y - dragStartY;
+        dragDeltaY = delta > 0 ? delta : 0;
+        modal.style.setProperty('--sheet-rise', `${dragDeltaY}px`);
+      };
+      const endDrag = () => {
+        if (!dragging) return;
+        dragging = false;
+        modal.classList.remove('is-dragging');
+        const elapsed = Math.max(Date.now() - dragStartAt, 1);
+        const velocity = dragDeltaY / elapsed;
+        if (dragDeltaY > 96 || (dragDeltaY > 42 && velocity > 0.55)) {
+          haptic('light');
+          modal.style.removeProperty('--sheet-rise');
+          if (modal.open) modal.close();
+        } else {
+          modal.style.removeProperty('--sheet-rise');
+        }
+        dragDeltaY = 0;
+      };
+      const cancelDrag = () => {
+        if (!dragging) return;
+        dragging = false;
+        modal.classList.remove('is-dragging');
+        modal.style.removeProperty('--sheet-rise');
+        dragDeltaY = 0;
+      };
+      modalHeadEl.addEventListener('touchstart', (e) => {
+        if (e.target.closest('button') || e.touches.length !== 1) return;
+        startDrag(e.touches[0].clientY);
+      }, { passive: true });
+      modalHeadEl.addEventListener('touchmove', (e) => {
+        if (!dragging || e.touches.length !== 1) return;
+        const y = e.touches[0].clientY;
+        if (y > dragStartY) e.preventDefault();
+        moveDrag(y);
+      }, { passive: false });
+      modalHeadEl.addEventListener('touchend', endDrag, { passive: true });
+      modalHeadEl.addEventListener('touchcancel', cancelDrag, { passive: true });
+    }
+  }
+
+  // 滚动超过 8px 时为顶栏开启磨砂底衬，同时为首页海岸 Hero 施加轻景深视差。
   const heroAppBarEl = document.querySelector('.hero.appbar');
   if (heroAppBarEl) {
     let scrolled = false;
     const syncAppBarScroll = () => {
-      const next = window.scrollY > 8;
+      const y = window.scrollY;
+      const next = y > 8;
       if (next !== scrolled) {
         scrolled = next;
         heroAppBarEl.classList.toggle('is-scrolled', next);
+      }
+      if (document.documentElement.dataset.motion !== 'off' && view === 'home') {
+        const topicEl = homeContentEl?.querySelector?.('.tide-topic');
+        if (topicEl) {
+          topicEl.style.setProperty('--hero-py', `${Math.min(y * 0.16, 22)}px`);
+          topicEl.style.setProperty('--hero-op', `${Math.max(0.72, 1 - y / 420)}`);
+        }
       }
     };
     window.addEventListener('scroll', syncAppBarScroll, { passive: true });

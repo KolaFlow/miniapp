@@ -1761,7 +1761,18 @@
     return rows.map((row) => Object.fromEntries(fields.map((field, i) => [field, row[i] ?? ''])));
   }
 
-  const EXT_SOURCE = 'zhiaon';
+  function extSourceLabel(x) {
+    const name = String(x?.sourceName || '').trim();
+    if (name && !/zhiaon/i.test(name)) return name;
+    const source = String(x?.source || '').trim();
+    if (!source || /zhiaon/i.test(source) || source === 'community') return '社区';
+    return source;
+  }
+
+  function extSourceText(x) {
+    const label = extSourceLabel(x);
+    return label.endsWith('索引') || label.endsWith('库') || label.endsWith('来源') ? label : `${label}索引`;
+  }
 
   // 规范化与稳定身份由 catalog-core 统一处理，避免 app.js 与搜索索引各维护一份规则。
   function normalizeExternalModules(list) {
@@ -1953,7 +1964,7 @@
     const shelfKey = EXT_ID_RE.test(stableKey) ? stableKey : '';
     const lifeKey = shelfKey || stableKey;
     const lifecycle = moduleLifecycle(x, lifeKey ? seen[lifeKey] : '');
-    const origin = String(x.source || EXT_SOURCE).trim() || EXT_SOURCE;
+    const originText = extSourceText(x);
     const tags = Array.isArray(x.tags) ? x.tags.filter((tag) => typeof tag === 'string') : [];
     const visibleTags = tags.slice(0, 3);
     const hiddenTagCount = tags.length - visibleTags.length;
@@ -1995,7 +2006,7 @@
         ${tagMarkup}
         ${ownerMarkup}
         <footer class="ext-card-foot">
-          <div class="ext-byline">${authorMarkup}<span class="ext-origin text-secondary">${esc(origin)} 索引</span></div>
+          <div class="ext-byline">${authorMarkup}<span class="ext-origin text-secondary">${esc(originText)}</span></div>
           ${extUpdated(x)}
           <div class="ext-actions">
             ${verify}
@@ -2277,7 +2288,7 @@
     const desc = String(x.description ?? '').replace(/\s+/g, ' ').trim();
     const tags = Array.isArray(x.tags) ? x.tags.filter((tag) => typeof tag === 'string') : [];
     const author = String(x.author || '').trim();
-    const origin = String(x.source || EXT_SOURCE).trim() || EXT_SOURCE;
+    const originText = extSourceText(x);
     const stableId = typeof x.id === 'string' ? x.id.trim() : '';
     const verifiedSource = extSourceVerified(x);
     const version = detailVersionText(x.version);
@@ -2293,7 +2304,7 @@
     extDetailConfigState = 'loading';
     extInstallHandedOff = false;
     extDetailTitleEl.textContent = ownName;
-    extDetailSubEl.textContent = [`第三方 · ${origin} 索引`, cat, version, updated !== '未知' ? '更新 ' + updated : '']
+    extDetailSubEl.textContent = [`第三方 · ${originText}`, cat, version, updated !== '未知' ? '更新 ' + updated : '']
       .filter(Boolean).join(' · ');
     extDetailAvatarEl.innerHTML = extAvatar(x);
     const authorMarkup = author
@@ -2330,7 +2341,7 @@
       <section class="ext-detail-block" aria-label="来源与署名">
         <div class="ext-detail-source">
           <span class="ext-source-badge">第三方来源</span>
-          <span class="ext-origin-text">${esc(origin)} 社区索引</span>
+          <span class="ext-origin-text">${esc(originText)}</span>
         </div>
         <div class="ext-byline-row">
           <span class="ext-byline-label">作者</span>
@@ -2346,14 +2357,14 @@
       <section class="ext-facts ext-facts-card" aria-labelledby="ext-facts-title">
         <h3 id="ext-facts-title">来源与授权核对</h3>
         <div class="detail-facts">
-          <div class="detail-fact-row"><span class="detail-fact-key">来源</span><div class="detail-fact-value"><b>第三方 · ${esc(origin)} 社区索引</b></div></div>
+          <div class="detail-fact-row"><span class="detail-fact-key">来源</span><div class="detail-fact-value"><b>第三方 · ${esc(originText)}</b></div></div>
           <div class="detail-fact-row"><span class="detail-fact-key">作者</span><div class="detail-fact-value"><b>${esc(author || '未署名')}</b></div></div>
           <div class="detail-fact-row"><span class="detail-fact-key">分类</span><div class="detail-fact-value"><b>${esc(cat)}</b></div></div>
           <div class="detail-fact-row"><span class="detail-fact-key">版本</span><div class="detail-fact-value"><b>${esc(version || '未知')}</b></div></div>
           <div class="detail-fact-row"><span class="detail-fact-key">更新时间</span><div class="detail-fact-value"><b>${esc(updated)}</b></div></div>
           <div class="detail-fact-row"><span class="detail-fact-key">适配与授权</span><div class="detail-fact-value"><b>未核实，需自行核对原始内容</b></div></div>
         </div>
-        <div class="ext-risk-note" role="note">${svgIcon('alert-circle', 'tabler-icon-sm')}<p>来自第三方索引（${esc(origin)}），<b>未核实适配与授权状态</b>。静态声明检测不执行脚本，也不代表安全背书；请自行核对原始内容与授权范围。</p></div>
+        <div class="ext-risk-note" role="note">${svgIcon('alert-circle', 'tabler-icon-sm')}<p>来自第三方${esc(originText)}，<b>未核实适配与授权状态</b>。静态声明检测不执行脚本，也不代表安全背书；请自行核对原始内容与授权范围。</p></div>
       </section>
       ${ownersMarkup}
       ${actionMarkup}
@@ -2376,7 +2387,7 @@
           <pre id="ext-config-text" tabindex="0">加载中…</pre>
         </div>
       </section>
-      <p class="ext-detail-note">配置来自 ${esc(origin)} 社区索引，著作权归原作者所有。页面只读取文本做静态摘要，不执行外部脚本；转交行为与步骤均以 Surge 内二次确认为准。</p>`;
+      <p class="ext-detail-note">配置来自${esc(originText)}，著作权归原作者所有。页面只读取文本做静态摘要，不执行外部脚本；转交行为与步骤均以 Surge 内二次确认为准。</p>`;
     extDetailReturnFocus = trigger || (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     setBackdropInert(true);
     extDetailEl.showModal();

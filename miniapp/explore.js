@@ -498,7 +498,11 @@
     const author = String(x.author || '').trim() || '社区作者';
     const category = extCategory(x);
     const version = versionLabel(x.version, true);
-    const source = String(x.sourceName || x.source || '社区来源');
+    const rawSourceName = String(x.sourceName || '').trim();
+    const rawSource = String(x.source || '').trim();
+    const source = (rawSourceName && !/zhiaon/i.test(rawSourceName))
+      ? rawSourceName
+      : ((rawSource && !/zhiaon/i.test(rawSource) && rawSource !== 'community') ? rawSource : '社区来源');
     const owners = ownersLabel(index, id);
     return `<article class="tide-item tide-item-ext">
       <button class="hit tide-item-hit" type="button" data-explore-ext="${esc(key)}" aria-label="查看 ${esc(name)} 详情" title="查看 ${esc(name)} 详情">

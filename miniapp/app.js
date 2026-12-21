@@ -5958,26 +5958,36 @@
   // 小程序更新日志仅保留手动入口；版本变化静默记录，不自动弹窗。
   document.getElementById('app-changelog')?.addEventListener('click', openAppChangelog);
 
+  function changelogBadge(items) {
+    const text = (Array.isArray(items) ? items : []).join(' ');
+    if (/修复|解决|兼容|回退|兜底/.test(text)) return '<span class="ver-kind is-fix">修复</span>';
+    if (/新增|引入|建立|补齐|上线|支持/.test(text)) return '<span class="ver-kind is-feat">新增</span>';
+    return '<span class="ver-kind is-opt">优化</span>';
+  }
+
   function openAppChangelog() {
     haptic('light');
     detailModule = null;
     clearModalIcon();
+    modal.classList.remove('is-condensed');
     modalTitle.textContent = '小程序更新日志';
     modalSub.textContent = `KolaFlow Mini App · 当前版本 v${esc(String(window.APP_VERSION || '?'))} · Tide 潮汐`;
     const list = Array.isArray(window.APP_CHANGELOG) ? window.APP_CHANGELOG : [];
     const blocks = list.map((v, i) => `
-      <div class="ver-block">
+      <div class="ver-block${i === 0 ? ' is-latest' : ''}">
+        <span class="ver-node" aria-hidden="true"></span>
         <div class="ver-head">
           <span class="ver-tag">v${esc(v.version || '')}</span>
-          <span class="ver-date">${esc(v.date || '')}</span>
+          ${changelogBadge(v.items)}
           ${i === 0 ? '<span class="ver-latest">当前</span>' : ''}
+          <span class="ver-date">${esc(v.date || '')}</span>
         </div>
         <ul class="ver-items">${(v.items || []).map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
       </div>`).join('');
     modalBody.innerHTML = `
       <div class="modal-section card">
         <p class="modal-desc">小程序每次功能变动都会递增版本并记录在此；版本号读取当前构建（v${esc(String(window.APP_VERSION || '?'))} · Tide 潮汐）。</p>
-        ${blocks || '<p class="modal-desc">暂无版本记录</p>'}
+        <div class="ver-timeline">${blocks || '<p class="modal-desc">暂无版本记录</p>'}</div>
       </div>`;
     openModal();
   }
@@ -6210,15 +6220,40 @@
     }
   }
 
-  // 滚动超过 8px 时为顶栏开启磨砂底衬，零重排 passive 监听。
+  // 详情 Sheet 滚动时将头部图标与副标题收缩为紧凑吸顶缩略栏。
+  if (modalBody && modal) {
+    let condensed = false;
+    modalBody.addEventListener('scroll', () => {
+      const next = modalBody.scrollTop > 28;
+      if (next !== condensed) {
+        condensed = next;
+        modal.classList.toggle('is-condensed', next);
+      }
+    }, { passive: true });
+    modal.addEventListener('close', () => {
+      condensed = false;
+      modal.classList.remove('is-condensed');
+      modalBody.scrollTop = 0;
+    });
+  }
+
+  // 滚动超过 8px 时为顶栏开启磨砂底衬，同时为首页海岸 Hero 施加轻景深视差。
   const heroAppBarEl = document.querySelector('.hero.appbar');
   if (heroAppBarEl) {
     let scrolled = false;
     const syncAppBarScroll = () => {
-      const next = window.scrollY > 8;
+      const y = window.scrollY;
+      const next = y > 8;
       if (next !== scrolled) {
         scrolled = next;
         heroAppBarEl.classList.toggle('is-scrolled', next);
+      }
+      if (document.documentElement.dataset.motion !== 'off' && view === 'home') {
+        const topicEl = homeContentEl?.querySelector?.('.tide-topic');
+        if (topicEl) {
+          topicEl.style.setProperty('--hero-py', `${Math.min(y * 0.16, 22)}px`);
+          topicEl.style.setProperty('--hero-op', `${Math.max(0.72, 1 - y / 420)}`);
+        }
       }
     };
     window.addEventListener('scroll', syncAppBarScroll, { passive: true });

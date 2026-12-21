@@ -43,7 +43,102 @@ dialog#modal .modal-head {
   margin-block-end: 0;
   border-block-end: 1px solid var(--glass-line, var(--line, #dde6e9));
   background: var(--bg-elev, #fff);
+  transition: padding .22s cubic-bezier(.22, 1, .36, 1), background-color .22s ease;
 }
+
+dialog#modal.is-condensed .modal-head {
+  padding-block: 4px 9px;
+  background: color-mix(in srgb, var(--bg-elev, #fff) 88%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(18px);
+  backdrop-filter: saturate(180%) blur(18px);
+}
+
+dialog#modal .modal-icon,
+dialog#modal .modal-head h2,
+dialog#modal .modal-sub {
+  transition: inline-size .22s cubic-bezier(.22, 1, .36, 1), block-size .22s cubic-bezier(.22, 1, .36, 1), font-size .22s ease, opacity .18s ease;
+}
+
+dialog#modal.is-condensed .modal-icon {
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: 11px;
+  padding: 4px;
+}
+
+dialog#modal.is-condensed .modal-head h2 {
+  font-size: 16.5px;
+}
+
+dialog#modal.is-condensed .modal-sub {
+  display: none;
+}
+
+.ver-timeline {
+  position: relative;
+  display: grid;
+  gap: 14px;
+  margin-block-start: 14px;
+  padding-inline-start: 18px;
+}
+
+.ver-timeline::before {
+  content: "";
+  position: absolute;
+  inset-block: 6px;
+  inset-inline-start: 4px;
+  inline-size: 2px;
+  border-radius: 2px;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--accent, #006e69) 55%, transparent), var(--line, #dde6e9));
+}
+
+.ver-timeline .ver-block {
+  position: relative;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.ver-node {
+  position: absolute;
+  inset-inline-start: -18px;
+  inset-block-start: 5px;
+  inline-size: 10px;
+  block-size: 10px;
+  border-radius: 50%;
+  background: var(--hint, #536a76);
+}
+
+.ver-timeline .ver-block.is-latest .ver-node {
+  background: var(--accent, #006e69);
+  box-shadow: 0 0 0 3px var(--accent-soft, #dbf3ee);
+}
+
+.ver-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ver-date {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.ver-kind {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.ver-kind.is-feat { background: var(--ok-soft, #e1f4ec); color: var(--ok, #257a59); }
+.ver-kind.is-opt { background: var(--tone-blue-soft, #e6eefb); color: var(--blue, #2f5ca8); }
+.ver-kind.is-fix { background: var(--amber-soft, #faefe0); color: var(--amber, #975412); }
 
 dialog#modal .modal-body {
   flex: 1 1 auto;

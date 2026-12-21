@@ -1,4 +1,6 @@
-# KolaFlow_MiniApp
+# KolaFlow Mini App
+
+[KolaFlow](https://github.com/KolaFlow) · [提交前端问题](https://github.com/KolaFlow/miniapp/issues)
 
 KolaFlow Telegram Mini App（Tide · 潮汐）的**开源前端与构建工具**。本仓库提供用户端页面的完整源码、模板、构建管线以及一套完全合成、可离线运行的示例数据与演示服务器，让贡献者无需任何生产凭据即可构建、运行和测试 Mini App。
 

@@ -1793,14 +1793,35 @@
     lsSet(EXT_CACHE_KEY, JSON.stringify({ t: Date.now(), d: list }));
   }
 
+  const EXT_TONES = ['teal', 'blue', 'green', 'amber', 'plum'];
+  function extTone(x) {
+    const seed = `${String(x?.author || '').trim() || '社区作者'}|${extCategory(x)}`;
+    let h = 0;
+    for (let i = 0; i < seed.length; i += 1) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+    return EXT_TONES[h % EXT_TONES.length];
+  }
+
   function extAvatar(x) {
     const author = String(x.author || '').trim() || '社区作者';
     const initial = Array.from(author)[0]?.toUpperCase() || '·';
     const owner = String(x.avatarOwner || '').trim();
+    const tone = extTone(x);
     const image = owner
       ? `<img src="https://github.com/${encodeURIComponent(owner)}.png?size=80" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-ext-avatar-image>`
       : '';
-    return `<span class="ext-avatar avatar" aria-hidden="true"><span class="ext-avatar-fallback">${esc(initial)}</span>${image}</span>`;
+    return `<span class="ext-avatar avatar" data-tone="${tone}" aria-hidden="true"><span class="ext-avatar-fallback">${esc(initial)}</span>${image}</span>`;
+  }
+
+  function extConfigFilename(x) {
+    const raw = String(x?.rawUrl || '').trim();
+    if (raw) {
+      try {
+        const last = new URL(raw).pathname.split('/').pop() || '';
+        if (last.endsWith('.sgmodule') && last.length < 80) return last;
+      } catch { /* ignore */ }
+    }
+    const name = String(x?.name || 'module').trim().replace(/[\\/:*?"<>|\s]+/g, '-').slice(0, 48);
+    return `${name || 'module'}.sgmodule`;
   }
 
   function extUpdated(x) {
@@ -2343,7 +2364,10 @@
         </button>
         <div class="ext-config-panel" id="ext-config-panel" hidden>
           <div class="ext-config-toolbar">
-            <span id="ext-config-status" role="status">加载中…</span>
+            <div class="ext-config-meta">
+              <span class="ext-config-file">${esc(extConfigFilename(x))}</span>
+              <span id="ext-config-status" role="status">加载中…</span>
+            </div>
             <div>
               <button class="btn btn-sm btn-outline-secondary ext-config-retry" id="ext-config-retry" type="button" hidden>重试</button>
               <button class="btn btn-sm btn-outline-primary ext-config-copy" id="ext-config-copy" type="button" disabled><span class="ext-config-copy-label">复制配置</span></button>
@@ -2738,6 +2762,7 @@
           renderExternal();
           syncExternalGrouping();
           renderExplore();
+          renderSyncStatusBar();
         }
       }
       try {
@@ -2774,6 +2799,7 @@
         renderExternal();
         syncExternalGrouping();
         renderExplore();
+        renderSyncStatusBar();
       } catch (err) {
         if (request !== extLoadRequest || !externalIdentityValid() || err?.staleIdentity) return extAll;
         if (err?.sessionExpired || sessionExpired) return extAll;
@@ -2783,6 +2809,7 @@
           syncExtPageStatus();
           syncExternalGrouping();
           renderExplore();
+          renderSyncStatusBar();
         } else {
           // 两源都挂且无缓存：明确错误态 + 重试，不能说成「没有匹配的模块」。
           extLoaded = false;
@@ -2793,6 +2820,7 @@
           extListEl.innerHTML = errorState('外部模块索引加载失败，请检查网络后重试', 'data-ext-retry', '重新加载');
           syncExternalGrouping();
           renderExplore();
+          renderSyncStatusBar();
         }
       }
       return extAll;
@@ -3227,7 +3255,10 @@
   function renderConfigDialog(module, d) {
     const configText = typeof d?.config === 'string' ? d.config : '';
     const meta = resolveModule(module);
-    configDialogSub.textContent = `${meta?.name || module} · ${configText ? configText.split('\n').length : 0} 行`;
+    const lineCount = configText ? configText.split('\n').length : 0;
+    const rawFile = String(meta?.slug || meta?.name || module || 'module').trim().replace(/[\\/:*?"<>|\s]+/g, '-');
+    const fileLabel = rawFile.endsWith('.sgmodule') ? rawFile : `${rawFile}.sgmodule`;
+    configDialogSub.textContent = `${meta?.name || module} · ${lineCount} 行`;
     renderConfigCode(configText);
     // 复制配置只在本次实时校验并已展示的配置上开放，不读取离线缓存。
     const allowed = Boolean(configText && !sessionExpired && whitelisted && verifiedUid &&
@@ -3240,13 +3271,17 @@
       copyBar = document.createElement('div');
       copyBar.id = 'config-copy-bar';
       copyBar.className = 'config-copy-bar';
-      copyBar.innerHTML = `<span class="config-copy-hint">仅复制当前展示的配置</span><button class="btn btn-sm btn-outline-primary config-copy-btn" id="config-copy" type="button">${svgIcon('copy', 'tabler-icon-sm')}<span class="config-copy-label">复制配置</span></button>`;
+      copyBar.innerHTML = `<div class="config-copy-meta"><span class="config-copy-file" id="config-copy-file"></span><span class="config-copy-lines" id="config-copy-lines"></span></div><button class="btn btn-sm btn-outline-primary config-copy-btn" id="config-copy" type="button">${svgIcon('copy', 'tabler-icon-sm')}<span class="config-copy-label">复制配置</span></button>`;
       if (configDialogContent?.parentNode === configDialogBody) {
         configDialogBody.insertBefore(copyBar, configDialogContent);
       } else {
         configDialogBody.appendChild(copyBar);
       }
     }
+    const copyFileEl = document.getElementById('config-copy-file');
+    const copyLinesEl = document.getElementById('config-copy-lines');
+    if (copyFileEl) copyFileEl.textContent = fileLabel;
+    if (copyLinesEl) copyLinesEl.textContent = `${lineCount} 行`;
     const copyBtn = document.getElementById('config-copy');
     if (copyBtn) copyBtn.disabled = !allowed;
     const copyLabel = copyBtn?.querySelector('.config-copy-label');
@@ -5163,8 +5198,52 @@
     switchView('surge', true);
   }
 
+  function latestDateShort(values) {
+    let best = '';
+    for (const raw of values) {
+      const m = String(raw || '').match(/\d{4}-\d{2}-\d{2}/);
+      if (m && m[0] > best) best = m[0];
+    }
+    return best ? best.slice(5) : '';
+  }
+
+  function renderSyncStatusBar() {
+    const bar = document.getElementById('sync-status-bar');
+    if (!bar) return;
+    const ownDate = latestDateShort((Array.isArray(data) ? data : []).map((m) => m?.updated));
+    const ownState = Array.isArray(data) && data.length ? 'is-ok' : 'is-warn';
+    const ownTime = ownDate || (Array.isArray(data) && data.length ? `${data.length} 项` : '空目录');
+
+    let extState = 'is-loading';
+    let extTime = '同步中';
+    if (extLoadFailed) {
+      extState = 'is-error';
+      extTime = '加载失败';
+    } else if (extSnapshotStale) {
+      extState = 'is-warn';
+      extTime = '离线缓存';
+    } else if (extLoaded) {
+      extState = 'is-ok';
+      extTime = latestDateShort(extAll.map((x) => x?.updatedAt)) || `${extAll.length} 项`;
+    }
+
+    let surgeState = 'is-loading';
+    let surgeTime = '加载中';
+    if (window.SURGE_LOG) {
+      const log = window.SURGE_LOG || {};
+      const betaDates = (Array.isArray(log.beta) ? log.beta : []).map((b) => b?.date);
+      surgeState = 'is-ok';
+      surgeTime = latestDateShort(betaDates) || '已就绪';
+    }
+
+    const pill = (state, label, time) =>
+      `<span class="sync-pill ${state}"><span class="sync-dot" aria-hidden="true"></span><span class="sync-pill-label">${esc(label)}</span><span class="sync-pill-time">${esc(time)}</span></span>`;
+    bar.innerHTML = pill(ownState, '自研库', ownTime) + pill(extState, '外部库', extTime) + pill(surgeState, 'Surge 日志', surgeTime);
+  }
+
   function renderSurge() {
     if (!surgeBodyEl) return;
+    renderSyncStatusBar();
     ensureShelfUpdatesContainer();
     syncShelfUpdatesPanel();
     ensureShelfExternalNames();

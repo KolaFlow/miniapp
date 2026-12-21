@@ -45,7 +45,7 @@ dialog#modal .modal-body {
 }
 
 dialog#modal .modal-body:has(.sheet-sticky-cta) {
-  padding-block-end: 98px;
+  padding-block-end: calc(var(--dock-h, 78px) + 20px + var(--safe-bottom, 0px));
 }
 
 dialog#modal .modal-icon[data-tone] {
@@ -1140,38 +1140,76 @@ dialog#config-dialog {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-block-end: 10px;
-  padding: 8px 10px;
-  border: 1px solid var(--line, #e3eaec);
-  border-radius: 12px;
-  background: var(--bg-elev, #fff);
+  margin-block-end: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--code-line, #213745);
+  border-block-end: 0;
+  border-radius: 14px 14px 0 0;
+  background: var(--code-bar, #132430);
+  color: var(--code-ink, #e4eff4);
 }
 
+.config-copy-meta {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  min-inline-size: 0;
+}
+
+.config-copy-file {
+  font: 600 12px/1.35 ui-monospace, "SFMono-Regular", Consolas, monospace;
+  color: var(--code-ink, #e4eff4);
+  overflow-wrap: anywhere;
+}
+
+.config-copy-lines,
 .config-copy-hint {
-  color: var(--hint, #536a76);
-  font-size: 12px;
-  line-height: 1.45;
+  color: var(--code-muted, #96aebc);
+  font-size: 11.5px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
 }
 
 .config-copy-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 44px;
+  min-height: 36px;
   padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--code-ink, #e4eff4) 22%, transparent);
   border-radius: 999px;
-  font-size: 12.5px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--code-ink, #e4eff4);
+  font-size: 12px;
   font-weight: 650;
 }
 
 .config-copy-btn:disabled {
-  opacity: .62;
+  opacity: .48;
 }
 
 .config-dialog-body pre {
-  font-size: 12px;
-  line-height: 1.65;
+  margin: 0;
+  padding: 13px 14px;
+  border: 1px solid var(--code-line, #213745);
+  border-radius: 0 0 14px 14px;
+  background: var(--code-bg, #0c1820);
+  color: var(--code-ink, #e4eff4);
+  font: 12px/1.65 ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-variant-numeric: tabular-nums;
 }
+
+.config-dialog-body pre:first-child {
+  border-radius: 14px;
+}
+
+.config-dialog-body pre .sg-sec { color: #76dfcb; }
+.config-dialog-body pre .sg-comment { color: #84a0af; }
+.config-dialog-body pre .sg-key { color: #99b9ff; }
+.config-dialog-body pre .sg-eq { color: #96aebc; }
+.config-dialog-body pre .sg-val { color: #f8bc77; }
+.config-dialog-body pre .sg-url { color: #8be0d5; }
 
 /* ---- 外部详情 ---- */
 dialog#ext-detail {
@@ -1628,7 +1666,8 @@ dialog#ext-detail {
 }
 
 .ext-config-panel {
-  border-block-start-color: var(--line, #e3eaec);
+  border-block-start: 1px solid var(--code-line, #213745);
+  background: var(--code-bg, #0c1820);
 }
 
 .ext-config-toolbar {
@@ -1637,12 +1676,30 @@ dialog#ext-detail {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 12px;
+  padding: 9px 12px;
+  background: var(--code-bar, #132430);
+  border-block-end: 1px solid var(--code-line, #213745);
 }
 
-.ext-config-toolbar > span {
-  color: var(--hint, #536a76);
-  font-size: 12px;
+.ext-config-meta {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  min-inline-size: 0;
+}
+
+.ext-config-file {
+  font: 600 12px/1.35 ui-monospace, "SFMono-Regular", Consolas, monospace;
+  color: var(--code-ink, #e4eff4);
+  overflow-wrap: anywhere;
+}
+
+.ext-config-toolbar > span,
+.ext-config-meta > span:not(.ext-config-file) {
+  color: var(--code-muted, #96aebc);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
 }
 
 .ext-config-toolbar > div {
@@ -1656,12 +1713,12 @@ dialog#ext-detail {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
+  min-height: 36px;
   padding: 0 12px;
-  border: 1px solid var(--line, #e3eaec);
+  border: 1px solid color-mix(in srgb, var(--code-ink, #e4eff4) 22%, transparent);
   border-radius: 999px;
-  background: var(--bg-elev, #fff);
-  color: var(--accent, #006e69);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--code-ink, #e4eff4);
   font: inherit;
   font-size: 12px;
   font-weight: 650;
@@ -1669,27 +1726,29 @@ dialog#ext-detail {
 }
 
 .ext-config-copy {
-  background: var(--accent, #006e69);
-  border-color: transparent;
-  color: var(--on-accent, #fff);
+  background: rgba(118, 223, 203, 0.16);
+  border-color: rgba(118, 223, 203, 0.34);
+  color: #a9f0e2;
 }
 
 .ext-config-copy:disabled,
 .ext-config-retry:disabled {
-  color: var(--hint, #536a76);
-  background: var(--bg-elev, #fff);
-  border-color: var(--line, #e3eaec);
+  color: var(--code-muted, #96aebc);
+  background: rgba(255, 255, 255, 0.04);
+  border-color: color-mix(in srgb, var(--code-ink, #e4eff4) 14%, transparent);
   cursor: default;
-  opacity: .65;
+  opacity: .55;
 }
 
 .ext-config pre {
   max-block-size: 280px;
-  padding: 12px;
-  border-block-start: 1px solid var(--line, #e3eaec);
-  background: color-mix(in srgb, var(--text, #122d38) 4%, var(--bg-elev, #fff));
-  color: var(--text, #122d38);
-  font: 12px/1.6 ui-monospace, "SFMono-Regular", Consolas, monospace;
+  margin: 0;
+  padding: 13px 14px;
+  border-block-start: 0;
+  background: var(--code-bg, #0c1820);
+  color: var(--code-ink, #e4eff4);
+  font: 12px/1.65 ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-variant-numeric: tabular-nums;
   white-space: pre;
   overflow-wrap: normal;
   -webkit-user-select: text;

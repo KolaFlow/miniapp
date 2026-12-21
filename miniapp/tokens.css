@@ -119,9 +119,9 @@
     --line: var(--tg-theme-section-separator-color, #dde6e9);
     --accent: #006e69;
     --on-accent: #ffffff;
-    --ok: #2C8A66;
+    --ok: #1e7354;
     --warn: var(--tg-theme-destructive-text-color, #a34232);
-    --amber: #a05a16;
+    --amber: #924f0f;
     --neutral: var(--tg-theme-hint-color, #536a76);
     --surface: var(--bg-elev);
     --glass: color-mix(in oklab, var(--bg-elev) 84%, transparent);
@@ -135,6 +135,11 @@
     --tone-blue-soft: #e6eefb;
     --tone-green-soft: #e3f3e8;
     --tone-plum-soft: #f0eaf8;
+    --code-bg: #0c1820;
+    --code-bar: #132430;
+    --code-line: #213745;
+    --code-ink: #e4eff4;
+    --code-muted: #96aebc;
     --instrument-fill: color-mix(in oklab, var(--surface) 94%, var(--accent) 6%);
     --instrument-grid: color-mix(in oklab, var(--text) 7%, transparent);
     --font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", system-ui, sans-serif;
@@ -149,9 +154,9 @@
     --radius-badge: 6px;
     --radius-chip: 100rem;
     --accent-soft: #dbf3ee;
-    --ok-soft: color-mix(in oklab, var(--ok) 14%, var(--bg-elev));
+    --ok-soft: color-mix(in oklab, var(--ok) 12%, var(--bg-elev));
     --warn-soft: color-mix(in oklab, var(--warn) 12%, var(--bg-elev));
-    --amber-soft: color-mix(in oklab, var(--amber) 13%, var(--bg-elev));
+    --amber-soft: color-mix(in oklab, var(--amber) 12%, var(--bg-elev));
     --neutral-soft: #e9f0f2;
     --shadow: 0 1px 3px oklch(0 0 0 / .06), 0 16px 44px oklch(0 0 0 / .08);
     --shadow-soft: 0 1px 2px oklch(0 0 0 / .035), 0 10px 30px oklch(0 0 0 / .055);

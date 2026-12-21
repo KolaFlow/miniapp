@@ -12,11 +12,11 @@
   <script src="/telegram-web-app.js" defer fetchpriority="low"></script>
   <!-- Tabler 1.7.5（Bootstrap 5 兼容组件底座）+ Tide · 潮汐令牌与组件层 -->
   <link rel="stylesheet" href="/vendor/tabler.css?v=c32f647f8107">
-  <link rel="stylesheet" href="/tokens.css?v=11e22feb8835">
+  <link rel="stylesheet" href="/tokens.css?v=3116e598b5dd">
   <link rel="stylesheet" href="/tabler-luma.css?v=a5dfec56111b">
   <link rel="stylesheet" href="/app.css?v=0e8e51287b54">
-  <link rel="stylesheet" href="/tide.css?v=4aeb2a275084">
-  <link rel="stylesheet" href="/detail.css?v=a917dbea3c83">
+  <link rel="stylesheet" href="/tide.css?v=285e64aa0711">
+  <link rel="stylesheet" href="/detail.css?v=9f0cfb4c7b01">
   <link rel="stylesheet" href="/shelf.css?v=3f30fd504f53">
   <script>
     // 首帧前同步明暗标记，避免深色模式闪白；Telegram 内由 app.js 校正。
@@ -235,6 +235,7 @@
       </div>
       <button class="btn btn-sm btn-outline-primary updates-more" id="app-changelog" type="button">小程序日志</button>
     </div>
+    <div class="sync-status-bar" id="sync-status-bar" role="status" aria-live="polite" aria-label="目录同步状态"></div>
     <div class="surge-tabs nav nav-pills" role="tablist" aria-label="更新通道">
       <button class="nav-link surge-tab" data-channel="stable" type="button" role="tab" aria-pressed="true">正式版</button>
       <button class="nav-link surge-tab" data-channel="beta" type="button" role="tab" aria-pressed="false">Beta</button>
@@ -343,11 +344,11 @@
 
   <div class="toast" id="toast" role="status" popover="manual"></div>
 
-  <script src="modules-data.js?v=e5e49b551093" defer></script>
+  <script src="modules-data.js?v=963fe15fe7ee" defer></script>
   <script src="catalog-core.js?v=7cb2b3d9a64b" defer></script>
   <script src="shelf.js?v=239be550e0eb" defer></script>
   <script src="explore.js?v=083a86ba10ea" defer></script>
   <script src="console-live.js?v=408a8e3c67d8" defer></script>
-  <script src="app.js?v=24a85dde9aba" defer></script>
+  <script src="app.js?v=9d54fe801575" defer></script>
 </body>
 </html>

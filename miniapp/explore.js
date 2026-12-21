@@ -427,29 +427,17 @@
     return `<button class="tide-follow-author${on ? ' is-on' : ''}" type="button" data-shelf-author="${esc(name)}" aria-pressed="${on}">${icon('heart', 'tabler-icon-sm')}<span>${on ? '已关注' : '关注作者'}</span></button>`;
   }
 
-  function ownFactsPills(m) {
-    const pills = ['<span class="tide-pill is-own">自研</span>'];
-    const abilities = Array.isArray(m?.abilities) ? m.abilities : [];
-    if (m?.mitm === '不需要') pills.push('<span class="tide-pill is-ok">免 MITM</span>');
-    else if (m?.mitm === '需要') pills.push('<span class="tide-pill is-warn">需 MITM</span>');
-    else if (abilities.includes('Panel')) pills.push('<span class="tide-pill">面板</span>');
-    else if (m?.mitm === '不涉及') pills.push('<span class="tide-pill">纯规则</span>');
-    if (m?.script || abilities.includes('Script')) pills.push('<span class="tide-pill">含脚本</span>');
-    if (abilities.includes('可配参数')) pills.push('<span class="tide-pill">可配参数</span>');
-    if (m?.updated) pills.push(`<span class="tide-meta-note">${esc(String(m.updated).slice(5))}</span>`);
-    return pills.join('');
-  }
-
   function ownRow(m) {
     const key = ownKey(m);
     const name = String(m?.name || '未命名模块');
     const version = versionLabel(m?.version);
+    const facts = factsText(m);
     return `<article class="tide-item tide-item-own">
       <button class="hit tide-item-hit" type="button" data-explore-self="${esc(key)}" aria-label="查看 ${esc(name)} 详情" title="查看 ${esc(name)} 详情">
         ${ownPic(m)}
         <span class="content tide-item-copy">
           <span class="title tide-item-title"><span class="name">${esc(name)}</span>${version ? `<span class="ver">${esc(version)}</span>` : ''}</span>
-          <span class="meta tide-pills">${ownFactsPills(m)}</span>
+          <span class="meta"><em>自研</em>${facts ? ' · ' + esc(facts) : ''}${m?.updated ? ' · ' + esc(String(m.updated).slice(5)) : ''}</span>
         </span>
       </button>
       <span class="tide-item-actions">${followButton(key, name)}${favButton('own', key, name)}</span>
@@ -482,7 +470,7 @@
         ${extPic(x)}
         <span class="content tide-item-copy">
           <span class="title tide-item-title"><span class="name">${esc(name)}</span>${version ? `<span class="ver">${esc(version)}</span>` : ''}</span>
-          <span class="meta tide-pills"><span class="tide-pill is-ext">外部</span><span class="tide-pill">${esc(category)}</span><span class="tide-meta-note">${esc(author)} · ${esc(source)}</span></span>
+          <span class="meta">外部 · ${esc(author)} · ${esc(category)} · ${esc(source)}</span>
           ${owners}
         </span>
       </button>

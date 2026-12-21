@@ -50,7 +50,7 @@ type Module struct {
 
 // appVersion 是 Mini App 的展示版本，由维护者手动递增。
 // 与 BuildID（数据内容哈希）分工：BuildID 管缓存刷新，appVersion 管给用户看的版本更迭。
-const appVersion = "4.0.1"
+const appVersion = "4.0.0"
 
 // changelogEntry 是一条版本变更记录。
 type changelogEntry struct {
@@ -62,11 +62,6 @@ type changelogEntry struct {
 // appChangelog 按版本倒序（新在前），供「我的 → 版本更新日志」展示。
 // 公开仓库仅保留合成示例条目。
 var appChangelog = []changelogEntry{
-	{"4.0.1", "2026-12-21", []string{
-		"建立日夜三级表面色阶（画布 / 卡片 / 控件）并统一全站潮汐卡片质感，清理跨页残留暖光",
-		"首页与探索页列表升级为圆角卡片组与语义能力徽章（自研/外部、MITM 要求、含脚本、可配参数）",
-		"优化图标容器质感与按钮按压手感，保持 >= 44px 触控目标与高对比度降级",
-	}},
 	{"4.0.0", "2026-12-20", []string{
 		"Tide · 潮汐开源示例版本：使用合成模块目录、外部目录与 Surge 更新日志样例运行完整前端",
 		"提供会员、非会员、会话过期与服务错误四种演示模式",

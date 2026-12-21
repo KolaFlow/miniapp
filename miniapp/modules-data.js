@@ -139,4 +139,4 @@ window.LINKS = { group: null, channel: null, group_id: null, channel_id: null, b
 window.INSTALL_BASE = 'https://miniapp.example.invalid';
 // Mini App 版本与变更日志：每次前端改动由维护者递增 appVersion 并追加一条。
 window.APP_VERSION = "4.0.1";
-window.APP_CHANGELOG = [{"version":"4.0.1","date":"2026-12-21","items":["建立日夜三级表面色阶（画布 / 卡片 / 控件）并统一全站潮汐卡片质感，清理跨页残留暖光","首页与探索页列表升级为圆角卡片组与语义能力徽章（自研/外部、MITM 要求、含脚本、可配参数）","优化图标容器质感与按钮按压手感，保持 \u003e= 44px 触控目标与高对比度降级"]},{"version":"4.0.0","date":"2026-12-20","items":["Tide · 潮汐开源示例版本：使用合成模块目录、外部目录与 Surge 更新日志样例运行完整前端","提供会员、非会员、会话过期与服务错误四种演示模式"]}];
+window.APP_CHANGELOG = [{"version":"4.0.1","date":"2026-12-21","items":["视觉层次升级：建立日夜三级表面色阶（画布 / 卡片 / 控件），统一全站潮汐卡片与语义能力徽章","光感与导航重构：海岸灯塔插画新增轻量微动态，底部升级为悬浮毛玻璃导航岛，详情弹层固定吸底导入栏","原生手感融合：补齐收藏/关注弹簧微交互、来源分段滑块、Shimmer 骨架屏与 Telegram 顶底系统栏色同步"]},{"version":"4.0.0","date":"2026-12-20","items":["Tide · 潮汐开源示例版本：使用合成模块目录、外部目录与 Surge 更新日志样例运行完整前端","提供会员、非会员、会话过期与服务错误四种演示模式"]}];

@@ -38,13 +38,14 @@
     if (!inTelegram) return;
     const p = tg.themeParams || {};
     try {
-      // 兜底色与 tokens.css 的 Tide 默认值保持一致，避免原生头部/背景与页面分叉。
-      const fallback = tg.colorScheme === 'dark' ? '#0e1921' : '#ffffff';
-      tg.setHeaderColor(p.secondary_bg_color || fallback);
-      tg.setBackgroundColor(p.bg_color || fallback);
+      // 兜底色与 tokens.css 的 Tide 三级画布色保持一致，消除原生顶底栏与页面色差断层。
+      const fallback = tg.colorScheme === 'dark' ? '#091218' : '#f3f7f8';
+      const canvasColor = p.bg_color || fallback;
+      tg.setHeaderColor(canvasColor);
+      tg.setBackgroundColor(canvasColor);
     } catch (_) { /* 旧版本不支持 */ }
     if (supports('7.10')) {
-      try { tg.setBottomBarColor(p.secondary_bg_color || 'secondary_bg_color'); } catch (_) { /* 忽略 */ }
+      try { tg.setBottomBarColor(p.bg_color || (tg.colorScheme === 'dark' ? '#091218' : '#f3f7f8')); } catch (_) { /* 忽略 */ }
     }
   }
 
@@ -53,6 +54,7 @@
     try {
       const fb = tg.HapticFeedback;
       if (kind === 'notify') fb.notificationOccurred('success');
+      else if (kind === 'warning') fb.notificationOccurred('warning');
       else if (kind === 'error') fb.notificationOccurred('error');
       else if (kind === 'selection') fb.selectionChanged();
       else fb.impactOccurred(kind ?? 'light');
@@ -4325,6 +4327,16 @@
 
   function detailLoadingMarkup(resolved) {
     return `
+      <div class="detail-skeleton" aria-hidden="true">
+        <div class="tide-skeleton-bar is-title"></div>
+        <div class="tide-skeleton-bar is-sub"></div>
+        <div class="detail-skeleton-grid">
+          <div class="tide-skeleton-bar detail-skeleton-tile"></div>
+          <div class="tide-skeleton-bar detail-skeleton-tile"></div>
+          <div class="tide-skeleton-bar detail-skeleton-tile"></div>
+        </div>
+        <div class="tide-skeleton-bar detail-skeleton-cta"></div>
+      </div>
       <div class="loading detail-loading" role="status"><span class="thinking-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>正在整理模块信息…</span></div>
       ${resolved ? otherVersionsSection(resolved) : ''}`;
   }
@@ -4700,6 +4712,11 @@
       document.getElementById('profile').hidden = !isMe;
       const dock = document.getElementById('dock');
       if (dock) dock.hidden = false;
+      const segOrder = ['explore', 'lib', 'external'];
+      const segIdx = segOrder.indexOf(v);
+      if (sourceSegmentEl && segIdx >= 0) {
+        sourceSegmentEl.style.setProperty('--seg-idx', String(segIdx));
+      }
       for (const b of document.querySelectorAll('.source-btn')) {
         b.setAttribute('aria-pressed', String(b.getAttribute('data-source') === v));
       }
@@ -6040,4 +6057,15 @@
     window.addEventListener('scroll', syncAppBarScroll, { passive: true });
     syncAppBarScroll();
   }
+
+  // 收藏与关注按钮轻弹簧反馈，遵循 prefers-reduced-motion。
+  document.addEventListener('click', (event) => {
+    if (reduceMotion?.matches) return;
+    const btn = event.target?.closest?.('.tide-mark, .ext-mark, .detail-shelf-btn, .tide-follow-author');
+    if (!btn || btn.disabled) return;
+    btn.classList.remove('is-popping');
+    void btn.offsetWidth;
+    btn.classList.add('is-popping');
+    setTimeout(() => btn.classList.remove('is-popping'), 380);
+  });
 })();

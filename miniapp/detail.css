@@ -1718,6 +1718,28 @@ dialog#ext-detail {
   }
 }
 
+.detail-skeleton {
+  display: grid;
+  gap: 10px;
+  padding: 6px 0 8px;
+}
+
+.detail-skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.detail-skeleton-tile {
+  block-size: 56px;
+  border-radius: 12px;
+}
+
+.detail-skeleton-cta {
+  block-size: 48px;
+  border-radius: 15px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   dialog#modal *,
   dialog#ext-detail *,

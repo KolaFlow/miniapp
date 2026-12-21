@@ -493,7 +493,11 @@
   function statusNote() {
     const st = externalStatus();
     if (!st.loaded && st.pending) {
-      return `<div class="tide-note tide-loading" role="status">${icon('loader-2', 'tabler-icon-sm')}<span>外部库加载中…</span></div>`;
+      return `<div class="tide-skeleton tide-loading" role="status" aria-live="polite">
+        <div class="tide-skeleton-row"><span class="tide-skeleton-bar tide-skeleton-icon" aria-hidden="true"></span><span class="tide-skeleton-lines" aria-hidden="true"><span class="tide-skeleton-bar is-title"></span><span class="tide-skeleton-bar is-sub"></span></span></div>
+        <div class="tide-skeleton-row"><span class="tide-skeleton-bar tide-skeleton-icon" aria-hidden="true"></span><span class="tide-skeleton-lines" aria-hidden="true"><span class="tide-skeleton-bar is-title"></span><span class="tide-skeleton-bar is-sub"></span></span></div>
+        <div class="tide-skeleton-status">${icon('loader-2', 'tabler-icon-sm')}<span>外部库加载中…</span></div>
+      </div>`;
     }
     if (!st.loaded && st.failed) {
       return `<div class="tide-error" role="alert"><span>外部模块索引加载失败，请检查网络后重试</span><button class="link tide-link" type="button" data-explore-retry>重试</button></div>`;

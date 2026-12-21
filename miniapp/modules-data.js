@@ -131,12 +131,12 @@ window.MODULES = [
   }
 ];
 // 内容哈希：index.html 的 script 地址带上它，换版本即换 URL。
-window.MODULES_BUILD = "f7aba628ceb2";
+window.MODULES_BUILD = "f7168bc5153c";
 
 // 群组、频道与 bot 链接（事实源 miniapp/links.json；空串渲染为 null，前端隐藏对应入口）
 window.LINKS = { group: null, channel: null, group_id: null, channel_id: null, bot: "https://t.me/kolaflow_miniapp_demo_bot" };
 // 一键安装基地址（示例值；部署方替换为自己的端点），为空则按钮禁用
 window.INSTALL_BASE = 'https://miniapp.example.invalid';
 // Mini App 版本与变更日志：每次前端改动由维护者递增 appVersion 并追加一条。
-window.APP_VERSION = "4.0.0";
-window.APP_CHANGELOG = [{"version":"4.0.0","date":"2026-12-20","items":["Tide · 潮汐开源示例版本：使用合成模块目录、外部目录与 Surge 更新日志样例运行完整前端","提供会员、非会员、会话过期与服务错误四种演示模式"]}];
+window.APP_VERSION = "4.0.1";
+window.APP_CHANGELOG = [{"version":"4.0.1","date":"2026-12-21","items":["建立日夜三级表面色阶（画布 / 卡片 / 控件）并统一全站潮汐卡片质感，清理跨页残留暖光","首页与探索页列表升级为圆角卡片组与语义能力徽章（自研/外部、MITM 要求、含脚本、可配参数）","优化图标容器质感与按钮按压手感，保持 \u003e= 44px 触控目标与高对比度降级"]},{"version":"4.0.0","date":"2026-12-20","items":["Tide · 潮汐开源示例版本：使用合成模块目录、外部目录与 Surge 更新日志样例运行完整前端","提供会员、非会员、会话过期与服务错误四种演示模式"]}];

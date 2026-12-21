@@ -1421,6 +1421,19 @@
     return counts;
   }
 
+  function tideFactsPills(m) {
+    const pills = ['<span class="tide-pill is-own">自研</span>'];
+    const abilities = Array.isArray(m?.abilities) ? m.abilities : [];
+    if (m?.mitm === '不需要') pills.push('<span class="tide-pill is-ok">免 MITM</span>');
+    else if (m?.mitm === '需要') pills.push('<span class="tide-pill is-warn">需 MITM</span>');
+    else if (abilities.includes('Panel')) pills.push('<span class="tide-pill">面板</span>');
+    else if (m?.mitm === '不涉及') pills.push('<span class="tide-pill">纯规则</span>');
+    if (m?.script || abilities.includes('Script')) pills.push('<span class="tide-pill">含脚本</span>');
+    if (abilities.includes('可配参数')) pills.push('<span class="tide-pill">可配参数</span>');
+    if (m?.updated) pills.push(`<span class="tide-meta-note">${esc(String(m.updated).slice(5))}</span>`);
+    return pills.join('');
+  }
+
   function tideHomeRow(m) {
     const key = readKey(m);
     const isFav = favs.has(key);
@@ -1429,7 +1442,7 @@
         <span class="pic tide-pic">${moduleIconMarkup(m)}</span>
         <span class="content tide-copy">
           <span class="title tide-title"><span class="name">${esc(m.name)}</span>${m.version ? `<span class="ver">${esc(m.version)}</span>` : ''}</span>
-          <span class="meta">${esc(catalogFactsText(m))}</span>
+          <span class="meta tide-pills">${tideFactsPills(m)}</span>
         </span>
       </button>
       <button class="mark tide-mark" type="button" data-self-fav="${esc(key)}" aria-label="${isFav ? '取消收藏' : '收藏'} ${esc(m.name)}" aria-pressed="${isFav}">${svgIcon('bookmark')}</button>

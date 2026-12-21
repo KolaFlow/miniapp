@@ -221,7 +221,7 @@ func TestSchemaValidationAcceptsContractsAndRejectsDrift(t *testing.T) {
 			t.Errorf("%s 应通过 %s 校验：%v", contract.path, contract.schema, err)
 		}
 	}
-	badAppMeta := strings.Replace(string(result.Files[AppMetaPath]), `"version": "4.0.0"`, `"version": "bad"`, 1)
+	badAppMeta := regexp.MustCompile(`"version":\s*"[^"]+"`).ReplaceAllString(string(result.Files[AppMetaPath]), `"version": "bad"`)
 	if err := validateJSONAgainstSchema(root, "contracts/miniapp.schema.json", AppMetaPath, []byte(badAppMeta)); err == nil {
 		t.Fatal("非法版本号应被 schema 拒绝")
 	}

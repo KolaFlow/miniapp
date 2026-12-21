@@ -37,12 +37,19 @@ dialog#modal::before {
   margin: 10px auto 6px;
 }
 
+dialog#modal.is-dragging {
+  transition: none !important;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 dialog#modal .modal-head {
   flex: 0 0 auto;
   padding: 6px 18px 13px;
   margin-block-end: 0;
   border-block-end: 1px solid var(--glass-line, var(--line, #dde6e9));
   background: var(--bg-elev, #fff);
+  touch-action: none;
   transition: padding .22s cubic-bezier(.22, 1, .36, 1), background-color .22s ease;
 }
 

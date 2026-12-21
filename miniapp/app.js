@@ -6232,9 +6232,59 @@
     }, { passive: true });
     modal.addEventListener('close', () => {
       condensed = false;
-      modal.classList.remove('is-condensed');
+      modal.classList.remove('is-condensed', 'is-dragging');
+      modal.style.removeProperty('--sheet-rise');
       modalBody.scrollTop = 0;
     });
+
+    // 详情 Sheet 头部下拉手势关闭（兼容 iOS 原生抽屉手感，不影响正文正常滚动）。
+    const modalHeadEl = modal.querySelector('.modal-head');
+    if (modalHeadEl) {
+      let dragStartY = 0;
+      let dragDeltaY = 0;
+      let dragStartAt = 0;
+      let dragging = false;
+      const startDrag = (y) => {
+        dragStartY = y;
+        dragDeltaY = 0;
+        dragStartAt = Date.now();
+        dragging = true;
+        modal.classList.add('is-dragging');
+      };
+      const moveDrag = (y) => {
+        if (!dragging) return;
+        const delta = y - dragStartY;
+        dragDeltaY = delta > 0 ? delta : 0;
+        modal.style.setProperty('--sheet-rise', `${dragDeltaY}px`);
+      };
+      const endDrag = () => {
+        if (!dragging) return;
+        dragging = false;
+        modal.classList.remove('is-dragging');
+        const elapsed = Math.max(Date.now() - dragStartAt, 1);
+        const velocity = dragDeltaY / elapsed;
+        if (dragDeltaY > 96 || (dragDeltaY > 42 && velocity > 0.55)) {
+          haptic('light');
+          modal.style.removeProperty('--sheet-rise');
+          if (modal.open) modal.close();
+        } else {
+          modal.style.removeProperty('--sheet-rise');
+        }
+        dragDeltaY = 0;
+      };
+      modalHeadEl.addEventListener('touchstart', (e) => {
+        if (e.target.closest('button') || e.touches.length !== 1) return;
+        startDrag(e.touches[0].clientY);
+      }, { passive: true });
+      modalHeadEl.addEventListener('touchmove', (e) => {
+        if (!dragging || e.touches.length !== 1) return;
+        const y = e.touches[0].clientY;
+        if (y > dragStartY) e.preventDefault();
+        moveDrag(y);
+      }, { passive: false });
+      modalHeadEl.addEventListener('touchend', endDrag, { passive: true });
+      modalHeadEl.addEventListener('touchcancel', endDrag, { passive: true });
+    }
   }
 
   // 滚动超过 8px 时为顶栏开启磨砂底衬，同时为首页海岸 Hero 施加轻景深视差。

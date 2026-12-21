@@ -1488,6 +1488,13 @@
       { label: '网络工具', icon: 'wifi', topic: '网络工具' },
       { label: '外部库', icon: 'world', scene: 'external' },
     ];
+    const panelCount = activeModules.filter((m) => m && (m.category === '面板' || (Array.isArray(m.abilities) && m.abilities.includes('Panel')))).length;
+    const netCount = activeModules.filter((m) => m && (m.category === '代理' || m.category === '网络工具')).length;
+    const collections = [
+      { title: '极简无证书套装', desc: '免 MITM 纯规则，开箱即稳', badge: '新手必装', tone: 'is-ok', meta: `${simple.length} 个模块`, topic: '轻量去广告' },
+      { title: '面板与状态监控', desc: '流量余量、延迟与状态速览', badge: '进阶效率', tone: 'is-blue', meta: `${panelCount} 个模块`, topic: '实用面板' },
+      { title: '网络与社区精选', desc: '分流工具与多源社区模块', badge: '社区口碑', tone: 'is-plum', meta: `${netCount}+ 精选`, scene: 'external' },
+    ];
     homeContentEl.innerHTML = `
       <button class="lookup tide-lookup tide-home-search" data-home-search type="button">
         ${svgIcon('search')}<span>搜索模块、作者或功能</span>
@@ -1506,6 +1513,23 @@
           <span class="tile">${svgIcon(item.icon)}</span><span>${esc(item.label)}</span>
         </button>`).join('')}
       </div>
+      <section class="tide-collections" aria-label="精选合集">
+        <div class="line tide-line tide-collections-head">
+          <h2>精选合集</h2>
+          <span class="tide-collections-hint">左右滑动</span>
+        </div>
+        <div class="tide-collection-rail">
+          ${collections.map((c) => `
+            <button class="tide-collection-card" type="button" ${c.topic ? `data-home-topic="${esc(c.topic)}"` : `data-home-scene="${esc(c.scene)}"`}>
+              <span class="tide-collection-top">
+                <span class="tide-pill ${c.tone}">${esc(c.badge)}</span>
+                <span class="tide-collection-count">${esc(c.meta)}</span>
+              </span>
+              <strong>${esc(c.title)}</strong>
+              <span class="tide-collection-desc">${esc(c.desc)}</span>
+            </button>`).join('')}
+        </div>
+      </section>
       <div class="line tide-line">
         <h2>最近更新（仅自研）</h2>
         <button class="link tide-link" data-home-view="explore" type="button">全部模块${svgIcon('chevron-right')}</button>

@@ -198,6 +198,67 @@ html[data-theme="dark"] .tide-topic .button {
 .tide-quick .tile .tabler-icon { inline-size: 25px; block-size: 25px; }
 
 .tide-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 0 1px; }
+.tide-collections { margin: 2px 0 6px; }
+.tide-collections-head { margin-block: 6px 8px; }
+.tide-collections-hint { color: var(--hint); font-size: 12px; font-weight: 500; }
+.tide-collection-rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(74%, 264px);
+  gap: 10px;
+  margin-inline: -18px;
+  padding: 2px 18px 8px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+}
+.tide-collection-rail::-webkit-scrollbar { display: none; }
+.tide-collection-card {
+  scroll-snap-align: start;
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  min-block-size: 98px;
+  padding: 13px 14px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-panel);
+  background: var(--bg-elev);
+  color: var(--text);
+  text-align: left;
+  box-shadow: var(--card-shadow), var(--card-specular);
+  transition: transform .16s var(--ease-emphasized), border-color .18s ease;
+}
+.tide-collection-card:active { transform: scale(.975); }
+.tide-collection-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-end: 3px;
+}
+.tide-collection-count {
+  color: var(--hint);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tide-collection-card strong {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -.2px;
+}
+.tide-collection-desc {
+  color: var(--hint);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.tide-pill.is-blue { background: var(--tone-blue-soft); color: var(--blue); }
+.tide-pill.is-plum { background: var(--tone-plum-soft); color: var(--plum); }
+@media (max-width: 370px) {
+  .tide-collection-rail { margin-inline: -15px; padding-inline: 15px; grid-auto-columns: 79%; }
+}
 .tide-line h2 { font-size: 20px; letter-spacing: -.4px; font-weight: 700; line-height: 1.25; }
 .tide-link {
   display: inline-flex; align-items: center; gap: 2px;

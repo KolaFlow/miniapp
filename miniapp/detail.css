@@ -14,6 +14,15 @@ dialog#config-dialog::backdrop {
   background: var(--scrim, rgba(12, 34, 44, 0.28));
 }
 
+@media (prefers-reduced-transparency: no-preference) {
+  dialog#modal::backdrop,
+  dialog#ext-detail::backdrop,
+  dialog#config-dialog::backdrop {
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+  }
+}
+
 /* 三段式固定详情 Sheet（对齐 V4.3 Demo：固定头部 + 独立滚动正文 + 固定底部三按钮栏） */
 dialog#modal[open] {
   display: flex;

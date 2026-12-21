@@ -638,6 +638,13 @@ dialog#ext-filter::backdrop,
 .surge-cal-pop::backdrop {
   background: var(--scrim);
 }
+@media (prefers-reduced-transparency: no-preference) {
+  dialog#ext-filter::backdrop,
+  .surge-cal-pop::backdrop {
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+  }
+}
 
 /* ---- 底部四栏 Dock：悬浮潮汐毛玻璃岛 + 滑动高亮指示器 ---- */
 .dock {

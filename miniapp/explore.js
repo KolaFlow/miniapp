@@ -1462,6 +1462,22 @@
     }
   }
 
+  function topicSummary(id) {
+    const topic = resolveTopic(id);
+    if (!topic) return null;
+    const all = directory(getIndex());
+    const st = externalStatus();
+    const ownCount = all.own.filter((m) => topic.own(m)).length;
+    const extCount = st.loaded ? all.external.filter((x) => topic.external(x)).length : 0;
+    return {
+      id: topic.id,
+      ownCount,
+      extCount,
+      total: ownCount + extCount,
+      externalLoaded: Boolean(st.loaded),
+    };
+  }
+
   function onViewChange(v) {
     if (v === 'explore') { ensureExternalIfNeeded(); return; }
     cancelPendingSearch();
@@ -1476,6 +1492,7 @@
     refresh: render,
     syncURL,
     applyParams,
+    topicSummary,
     getQuery: () => state.q,
     getLiveQuery: () => (searchEl ? searchEl.value || '' : state.q),
     cancelPending: cancelPendingSearch,

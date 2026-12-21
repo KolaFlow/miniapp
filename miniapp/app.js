@@ -1488,12 +1488,20 @@
       { label: '网络工具', icon: 'wifi', topic: '网络工具' },
       { label: '外部库', icon: 'world', scene: 'external' },
     ];
-    const panelCount = activeModules.filter((m) => m && (m.category === '面板' || (Array.isArray(m.abilities) && m.abilities.includes('Panel')))).length;
-    const netCount = activeModules.filter((m) => m && (m.category === '代理' || m.category === '网络工具')).length;
+    const topicMeta = (topicId, fallbackOwn) => {
+      const api = window.__tideExplore;
+      const summary = api && typeof api.topicSummary === 'function' ? api.topicSummary(topicId) : null;
+      if (summary) {
+        return summary.externalLoaded ? `${summary.total} 个模块` : `自研 ${summary.ownCount} 个`;
+      }
+      return `${fallbackOwn} 个模块`;
+    };
+    const panelFallback = activeModules.filter((m) => m && (m.category === '面板' || (Array.isArray(m.abilities) && m.abilities.includes('Panel')))).length;
+    const netFallback = activeModules.filter((m) => m && ['代理', '其它'].includes(m.category)).length;
     const collections = [
       { title: '极简无证书套装', desc: '免 MITM 纯规则，开箱即稳', badge: '新手必装', tone: 'is-ok', meta: `${simple.length} 个模块`, topic: '轻量去广告' },
-      { title: '面板与状态监控', desc: '流量余量、延迟与状态速览', badge: '进阶效率', tone: 'is-blue', meta: `${panelCount} 个模块`, topic: '实用面板' },
-      { title: '网络与社区精选', desc: '分流工具与多源社区模块', badge: '社区口碑', tone: 'is-plum', meta: `${netCount}+ 精选`, scene: 'external' },
+      { title: '面板与状态监控', desc: '流量余量、延迟与状态速览', badge: '进阶效率', tone: 'is-blue', meta: topicMeta('实用面板', panelFallback), topic: '实用面板' },
+      { title: '网络与社区精选', desc: '代理、分流与社区网络模块', badge: '社区口碑', tone: 'is-plum', meta: topicMeta('网络工具', netFallback), topic: '网络工具' },
     ];
     homeContentEl.innerHTML = `
       <button class="lookup tide-lookup tide-home-search" data-home-search type="button">
@@ -6220,11 +6228,12 @@
     }
   }
 
-  // 详情 Sheet 滚动时将头部图标与副标题收缩为紧凑吸顶缩略栏。
+  // 详情 Sheet 滚动时将头部图标与副标题收缩为紧凑吸顶缩略栏（滞回阈值避免布局高度变化导致来回震荡）。
   if (modalBody && modal) {
     let condensed = false;
     modalBody.addEventListener('scroll', () => {
-      const next = modalBody.scrollTop > 28;
+      const top = modalBody.scrollTop;
+      const next = condensed ? top > 12 : top > 56;
       if (next !== condensed) {
         condensed = next;
         modal.classList.toggle('is-condensed', next);
@@ -6272,6 +6281,13 @@
         }
         dragDeltaY = 0;
       };
+      const cancelDrag = () => {
+        if (!dragging) return;
+        dragging = false;
+        modal.classList.remove('is-dragging');
+        modal.style.removeProperty('--sheet-rise');
+        dragDeltaY = 0;
+      };
       modalHeadEl.addEventListener('touchstart', (e) => {
         if (e.target.closest('button') || e.touches.length !== 1) return;
         startDrag(e.touches[0].clientY);
@@ -6283,7 +6299,7 @@
         moveDrag(y);
       }, { passive: false });
       modalHeadEl.addEventListener('touchend', endDrag, { passive: true });
-      modalHeadEl.addEventListener('touchcancel', endDrag, { passive: true });
+      modalHeadEl.addEventListener('touchcancel', cancelDrag, { passive: true });
     }
   }
 

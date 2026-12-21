@@ -838,6 +838,72 @@ html[data-theme="dark"] :is(.tide-home-list, .tide-items, .tide-collection-card,
 .surge-ver, .surge-day, .surge-beta-item {
   border-color: var(--glass-line); box-shadow: var(--card-shadow);
 }
+/* Surge 更新日志：左侧细时间轴 + 卡片内默认折叠 */
+.surge-plat {
+  position: relative;
+}
+.surge-plat > .surge-ver {
+  position: relative;
+  margin-inline-start: 18px;
+}
+.surge-plat > .surge-ver::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -19px;
+  inset-block-start: 20px;
+  inline-size: 9px;
+  block-size: 9px;
+  border-radius: 50%;
+  background: var(--hint);
+  z-index: 1;
+}
+.surge-plat > .surge-ver:first-of-type::before,
+.surge-plat > .surge-ver[open]::before {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.surge-plat > .surge-ver::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: -15px;
+  inset-block: 24px -12px;
+  inline-size: 1.5px;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--accent) 36%, transparent), var(--line));
+}
+.surge-plat > .surge-ver:last-of-type::after {
+  display: none;
+}
+.surge-body > .surge-day {
+  position: relative;
+  margin-inline-start: 18px;
+}
+.surge-body > .surge-day::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -19px;
+  inset-block-start: 20px;
+  inline-size: 9px;
+  block-size: 9px;
+  border-radius: 50%;
+  background: var(--hint);
+  z-index: 1;
+}
+.surge-body > .surge-day:first-of-type::before,
+.surge-body > .surge-day[open]::before {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.surge-body > .surge-day::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: -15px;
+  inset-block: 24px -13px;
+  inline-size: 1.5px;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--accent) 36%, transparent), var(--line));
+}
+.surge-body > .surge-day:last-of-type::after {
+  display: none;
+}
 .profile-head {
   background:
     radial-gradient(circle at 90% 0%, color-mix(in oklab, var(--accent) 18%, transparent), transparent 58%),

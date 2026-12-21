@@ -6316,7 +6316,7 @@
       }
       if (document.documentElement.dataset.motion !== 'off' && view === 'home') {
         const topicEl = homeContentEl?.querySelector?.('.tide-topic');
-        if (topicEl) {
+        if (topicEl && topicEl.style && typeof topicEl.style.setProperty === 'function') {
           topicEl.style.setProperty('--hero-py', `${Math.min(y * 0.16, 22)}px`);
           topicEl.style.setProperty('--hero-op', `${Math.max(0.72, 1 - y / 420)}`);
         }

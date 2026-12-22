@@ -6195,12 +6195,11 @@
           <span class="profile-initial" id="profile-initial" hidden>${esc(name.trim().charAt(0).toUpperCase())}</span>
           <img class="profile-avatar" id="profile-avatar" alt="" hidden>
           <div class="profile-id">
-            <div class="profile-name">${esc(name)}</div>
+            <div class="profile-name">${esc(name)} <span class="profile-role-pill">${esc(roleLabel)}</span></div>
             <div class="profile-sub">${esc(sub)}</div>
           </div>
         </div>
         <div class="shelf-info-grid">
-          <div class="shelf-info-row"><span>账号角色</span><b>${esc(roleLabel)}</b></div>
           <div class="shelf-info-row"><span>小程序版本</span><b>v${esc(version)} · Tide 潮汐</b></div>
         </div>
         <div class="shelf-stats" role="group" aria-label="个人空间统计">
@@ -6240,13 +6239,17 @@
         </div>
         <div id="profile-history-list">${profileHistoryMarkup()}</div>
       </section>
-      <div class="profile-card card">
-        <h3>权限状态</h3>
-        ${identityOk ? permRows() : ''}
-        ${whitelisted
-          ? '<p class="modal-desc copy-hint">已解锁：导入 Surge 与复制链接可用。</p>'
-          : '<button class="btn btn-primary" id="profile-join" type="button">查看权限状态</button>'}
-      </div>
+      ${identityOk && whitelisted
+        ? `<details class="profile-card card profile-perm-fold">
+            <summary class="profile-perm-summary"><span class="profile-perm-ok">${svgIcon('check', 'tabler-icon-sm')}会员权限已全部激活</span><span class="profile-perm-toggle">展开明细</span></summary>
+            ${permRows()}
+            <p class="modal-desc copy-hint">已解锁：导入 Surge 与复制链接可用。</p>
+          </details>`
+        : `<div class="profile-card card">
+            <h3>权限状态</h3>
+            ${identityOk ? permRows() : ''}
+            <button class="btn btn-primary" id="profile-join" type="button">查看权限状态</button>
+          </div>`}
       <div class="profile-card card">
         <h3>控制台</h3>
         <button class="btn btn-outline-secondary console-entry" id="user-console-entry" type="button"

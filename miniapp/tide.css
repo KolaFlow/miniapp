@@ -147,6 +147,7 @@ html[data-theme="light"][data-tod="sunset"] {
   --tsun: #ff7148; --bsun: #ffc06e;
   --tsea: #ba8286; --bsea: #2d4c6e;
   --ridge: #675e7e; --near: #424666;
+  --haze: #4b3d59;
   --sea-ink: #fff7ef; --sea-soft: #f2e2d9;
 }
 html[data-theme="dark"] .tide-topic .tide-stars,
@@ -157,29 +158,15 @@ html[data-theme="dark"] body {
     radial-gradient(circle at 80% 0%, color-mix(in oklab, var(--accent) 16%, transparent), transparent 48%),
     radial-gradient(circle at 8% 18%, color-mix(in oklab, var(--blue) 12%, transparent), transparent 45%);
 }
-/* 陀螺仪 3D 景深微动（受 --gyro-x / --gyro-y 控制，无传感器时为 0px） */
+/* 陀螺仪 3D 景深微动：使用独立 translate 属性，避免覆盖 @keyframes transform */
 .tide-topic .tide-clouds {
-  transform: translate3d(calc(var(--gyro-x, 0px) * 0.6), calc(var(--gyro-y, 0px) * 0.35), 0);
+  translate: calc(var(--gyro-x, 0px) * 0.6) calc(var(--gyro-y, 0px) * 0.35);
 }
 .tide-topic .tide-glint {
-  transform: translate3d(calc(var(--gyro-x, 0px) * 0.9), calc(var(--gyro-y, 0px) * 0.25), 0);
+  translate: calc(var(--gyro-x, 0px) * 0.9) calc(var(--gyro-y, 0px) * 0.25);
 }
 .tide-topic .tide-isle {
-  transform: translate3d(calc(var(--gyro-x, 0px) * 1.4), calc(var(--gyro-y, 0px) * 0.45), 0);
-}
-/* 纯 CSS 滚动驱动视差渐进增强 */
-@supports (animation-timeline: scroll()) {
-  @media (prefers-reduced-motion: no-preference) {
-    @keyframes tideHeroScroll {
-      from { transform: scale(1.04) translateY(0px); }
-      to { transform: scale(1.1) translateY(20px); }
-    }
-    .tide-topic .tide-coast {
-      animation: tideHeroScroll linear both;
-      animation-timeline: scroll(root);
-      animation-range: 0px 320px;
-    }
-  }
+  translate: calc(var(--gyro-x, 0px) * 1.4) calc(var(--gyro-y, 0px) * 0.45);
 }
 @keyframes tideGlintShimmer {
   0%, 100% { opacity: .92; transform: translateX(0); }
@@ -980,10 +967,10 @@ html[data-theme="dark"] :is(.tide-home-list, .tide-items, .tide-collection-card,
   border-radius: var(--radius-panel); box-shadow: var(--card-shadow);
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .dock, .hero.is-scrolled .hero-top { background: var(--bg-elev); }
+  .dock, .hero.is-scrolled .hero-top, .tide-quick button { background: var(--bg-elev); }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .dock, .hero.is-scrolled .hero-top, .tide-topic .button {
+  .dock, .hero.is-scrolled .hero-top, .tide-quick button, .tide-topic .button {
     background: var(--bg-elev);
     -webkit-backdrop-filter: none; backdrop-filter: none;
   }
@@ -1011,6 +998,9 @@ body.auth-expired #explore { display: none !important; }
   .tide-topic { padding: 16px; min-height: 161px; }
   .tide-topic strong { font-size: 24px; }
   .tide-topic .dek { font-size: 12px; }
+  .tide-quick { gap: 8px; }
+  .tide-quick button { padding: 10px; gap: 8px; min-height: 58px; }
+  .tide-quick .tile { inline-size: 34px; block-size: 34px; border-radius: 10px; }
   .tide-row, .tide-item { padding-inline: 11px 4px; }
   .tide-pic { inline-size: 42px; block-size: 42px; }
   .tide-row + .tide-row::before, .tide-item + .tide-item::before { inset-inline-start: 63px; inset-inline-end: 11px; }

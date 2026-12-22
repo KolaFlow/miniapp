@@ -23,12 +23,14 @@ dialog#config-dialog::backdrop {
   }
 }
 
-/* iOS Sheet 景深退后：主弹层打开时底层画布轻微缩放 */
+/* iOS Sheet 景深退后：基础态保留平滑退场 transition；排除 .hero 以免破坏 .hero-top sticky 定位 */
 @media (prefers-reduced-motion: no-preference) {
-  body:has(dialog#modal[open], dialog#ext-detail[open]) > :is(.hero, .discover, .explore, .list, .external, .surge, .profile) {
-    transform: scale(0.968);
+  body > :is(.discover, .explore, .list, .external, .surge, .profile) {
     transform-origin: center top;
     transition: transform .34s cubic-bezier(.22, 1, .36, 1);
+  }
+  body:has(dialog#modal[open], dialog#ext-detail[open]) > :is(.discover, .explore, .list, .external, .surge, .profile) {
+    transform: scale(0.968);
   }
 }
 
@@ -1324,7 +1326,7 @@ dialog#config-dialog {
 .config-toc-pill {
   flex: 0 0 auto;
   min-width: 0;
-  min-height: 28px;
+  min-height: 32px;
   padding: 0 10px;
   border: 1px solid color-mix(in srgb, var(--code-ink, #e4eff4) 18%, transparent);
   border-radius: 999px;
@@ -1332,6 +1334,9 @@ dialog#config-dialog {
   color: var(--code-ink, #e4eff4);
   font: 600 11px/1 ui-monospace, "SFMono-Regular", Consolas, monospace;
   white-space: nowrap;
+}
+.config-code-line[data-config-section] {
+  scroll-margin-top: 8px;
 }
 .config-toc-pill:active {
   background: color-mix(in srgb, #76dfcb 22%, transparent);

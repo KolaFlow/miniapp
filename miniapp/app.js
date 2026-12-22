@@ -1467,10 +1467,10 @@
     const artEl = document.getElementById('tide-art');
     const art = artEl ? artEl.innerHTML : '';
     const quick = [
-      { label: '去广告', sub: '清爽浏览 · 少干扰', icon: 'shield-lock', topic: '去广告' },
-      { label: '面板', sub: '流量与状态速览', icon: 'chart-bar', topic: '实用面板' },
-      { label: '网络工具', sub: '代理与连通诊断', icon: 'wifi', topic: '网络工具' },
-      { label: '外部库', sub: '探索更多模块', icon: 'world', scene: 'external' },
+      { label: '去广告', sub: '清爽去干扰', icon: 'shield-lock', topic: '去广告' },
+      { label: '面板', sub: '流量速览', icon: 'chart-bar', topic: '实用面板' },
+      { label: '网络工具', sub: '连通诊断', icon: 'wifi', topic: '网络工具' },
+      { label: '外部库', sub: '更多模块', icon: 'world', scene: 'external' },
     ];
     const topicMeta = (topicId, fallbackOwn) => {
       const api = window.__tideExplore;
@@ -3235,6 +3235,8 @@
     configDialogEpoch = -1;
     configDialogSub.textContent = '';
     clearElement(configDialogContent);
+    const tocBar = document.getElementById('config-toc');
+    if (tocBar) { clearElement(tocBar); tocBar.hidden = true; }
     configDialogBody.scrollTop = 0;
   }
 
@@ -3353,11 +3355,11 @@
       tocBar.setAttribute('role', 'navigation');
       tocBar.setAttribute('aria-label', '配置区块跳转');
       tocBar.addEventListener('click', (ev) => {
-        const pill = ev.target.closest('[data-jump-sec]');
+        const pill = ev.target?.closest?.('[data-jump-sec]');
         if (!pill) return;
-        const secName = pill.getAttribute('data-jump-sec');
+        const secKey = String(pill.dataset.jumpSec || '').toLowerCase();
         const target = Array.from(configDialogContent?.querySelectorAll('[data-config-section]') || [])
-          .find((el) => el.getAttribute('data-config-section') === secName);
+          .find((el) => String(el.getAttribute('data-config-section') || '').toLowerCase() === secKey);
         if (target) {
           haptic('selection');
           target.scrollIntoView({ behavior: reduceMotion?.matches ? 'auto' : 'smooth', block: 'start' });
@@ -3365,19 +3367,31 @@
       });
       if (configDialogContent?.parentNode === configDialogBody) {
         configDialogBody.insertBefore(tocBar, configDialogContent);
+      } else {
+        configDialogBody.appendChild(tocBar);
       }
     }
-    const secNames = Array.from(configDialogContent?.querySelectorAll('[data-config-section]') || [])
-      .map((el) => el.getAttribute('data-config-section'))
-      .filter(Boolean);
-    const uniqueSecs = [...new Set(secNames)];
+    const seenSec = new Set();
+    const uniqueSecs = [];
+    for (const el of configDialogContent?.querySelectorAll('[data-config-section]') || []) {
+      const name = String(el.getAttribute('data-config-section') || '').trim();
+      const key = name.toLowerCase();
+      if (!name || seenSec.has(key)) continue;
+      seenSec.add(key);
+      uniqueSecs.push(name);
+    }
+    clearElement(tocBar);
     if (uniqueSecs.length >= 2) {
-      tocBar.innerHTML = uniqueSecs.map((s) =>
-        `<button class="config-toc-pill" type="button" data-jump-sec="${esc(s)}">[${esc(s)}]</button>`
-      ).join('');
+      for (const s of uniqueSecs) {
+        const btn = document.createElement('button');
+        btn.className = 'config-toc-pill';
+        btn.type = 'button';
+        btn.dataset.jumpSec = s;
+        btn.textContent = `[${s}]`;
+        tocBar.appendChild(btn);
+      }
       tocBar.hidden = false;
     } else {
-      tocBar.innerHTML = '';
       tocBar.hidden = true;
     }
     configDialogBody.scrollTop = 0;
@@ -3553,10 +3567,12 @@
     try {
       const ca = tg.contentSafeAreaInset || {};
       const sa = tg.safeAreaInset || {};
-      const top = Math.max(Number(sa.top) || 0, Number(ca.top) || 0);
-      const bottom = Math.max(Number(sa.bottom) || 0, Number(ca.bottom) || 0);
+      const top = Math.max(0, Number(sa.top) || 0, Number(ca.top) || 0);
+      const bottom = Math.max(0, Number(sa.bottom) || 0, Number(ca.bottom) || 0);
       if (top > 0) document.documentElement.style.setProperty('--tg-content-safe-area-inset-top', `${top}px`);
+      else document.documentElement.style.removeProperty('--tg-content-safe-area-inset-top');
       if (bottom > 0) document.documentElement.style.setProperty('--tg-content-safe-area-inset-bottom', `${bottom}px`);
+      else document.documentElement.style.removeProperty('--tg-content-safe-area-inset-bottom');
       document.documentElement.dataset.fullscreen = tg.isFullscreen ? '1' : '0';
     } catch (_) { /* 旧客户端忽略 */ }
   }
@@ -3583,7 +3599,7 @@
     document.documentElement.dataset.tg = '1';
     tg.ready();
     tg.expand();
-    if (supports('8.0') && typeof tg.requestFullscreen === 'function') {
+    if (supports('8.0') && ['ios', 'android'].includes(String(tg.platform || '').toLowerCase()) && typeof tg.requestFullscreen === 'function') {
       try { tg.requestFullscreen(); } catch (_) { /* 非移动端或拒绝时保持 expand */ }
     }
     syncTgSafeArea();
@@ -3639,6 +3655,10 @@
         });
       } catch (_) { /* 忽略 */ }
       document.addEventListener('visibilitychange', syncGyroscope);
+      window.addEventListener('pagehide', syncGyroscope);
+      if (reduceMotion && typeof reduceMotion.addEventListener === 'function') {
+        reduceMotion.addEventListener('change', syncGyroscope);
+      }
       syncGyroscope();
       // prepared message 过期：清缓存重取，提示再点一次；用户取消（USER_DECLINED）静默。
       tg.onEvent('shareMessageFailed', (ev) => {

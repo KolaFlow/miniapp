@@ -1500,7 +1500,7 @@
     &[open] { padding-block-end: 12px; }
     & > summary {
       display: grid; grid-template-columns: 1fr auto; align-items: center;
-      gap: 2px 8px; padding: 12px 0; cursor: pointer; list-style: none;
+      gap: 4px 14px; padding: 12px 0; cursor: pointer; list-style: none;
       &::-webkit-details-marker { display: none; }
     }
   }

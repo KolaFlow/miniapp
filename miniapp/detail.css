@@ -92,6 +92,10 @@ dialog#modal.is-condensed .modal-sub {
   display: none;
 }
 
+.modal-sub-nowrap {
+  white-space: nowrap;
+}
+
 .ver-timeline {
   position: relative;
   display: grid;

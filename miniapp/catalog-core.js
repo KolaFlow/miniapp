@@ -180,6 +180,8 @@
       out.version = cleanText(readField(raw, 'version'), 100);
       out.updatedAt = cleanText(readField(raw, 'updatedAt'), 64);
       out.tags = normalizeTags(readField(raw, 'tags'));
+      const rawRiskFlags = normalizeRiskFlags(readField(raw, 'riskFlags'));
+      if (rawRiskFlags.length) out.riskFlags = rawRiskFlags;
       out.status = statusValue === 'deprecated' || statusValue === 'removed' ? statusValue : 'active';
       out.releaseChannel = readField(raw, 'releaseChannel') === 'beta' ? 'beta' : 'stable';
       if (readField(raw, 'experimental') === true) out.experimental = true;
@@ -838,12 +840,105 @@
     };
   }
 
+  const RISK_FLAG_PATTERN = /^[a-z][a-z0-9_]{0,31}$/;
+  const RISK_FLAG_META = Object.freeze({
+    mitm_decrypt: Object.freeze({ label: 'MITM 解密', level: 'caution' }),
+    remote_script: Object.freeze({ label: '含脚本', level: 'caution' }),
+    cookie_capture: Object.freeze({ label: '可能读取 Cookie/凭据', level: 'warn' }),
+    unlock: Object.freeze({ label: '功能解锁', level: 'warn' }),
+    external_source: Object.freeze({ label: '第三方来源', level: 'info' })
+  });
+  const CANONICAL_SUFFIX_PATTERN =
+    /(?:\s*(?:去广告|净化|解锁|增强|签到|面板|脚本|模块|助手|完整版|精简版|综合版|扩展|规则|插件|adblock|ad-block|adfree|enhance|unlock|checkin|panel|script|module|lite|pro|plus|vip|svip)\s*)+$/i;
+
+  function normalizeRiskFlags(value) {
+    if (!Array.isArray(value)) return [];
+    const out = [];
+    const seen = new Set();
+    for (const item of value) {
+      if (typeof item !== 'string') continue;
+      const flag = item.trim().toLowerCase();
+      if (!flag || !RISK_FLAG_PATTERN.test(flag) || seen.has(flag)) continue;
+      seen.add(flag);
+      out.push(flag);
+      if (out.length >= 16) break;
+    }
+    return out;
+  }
+
+  // 将目录条目的声明式风险标识转换为前端可直接渲染的安全徽章描述。
+  function riskBadgesOf(item) {
+    const flags = normalizeRiskFlags(readField(item, 'riskFlags'));
+    const badges = [];
+    for (const flag of flags) {
+      const meta = RISK_FLAG_META[flag];
+      if (!meta) continue;
+      badges.push({ flag, label: meta.label, level: meta.level });
+    }
+    return badges;
+  }
+
+  // 生成用于同 App 变体折叠的稳定规范化键。
+  function canonicalAppId(name, fallback = '') {
+    let cleaned = String(name || '').normalize('NFKC').trim();
+    cleaned = cleaned.replace(/[（(][^）)]*[）)]/g, ' ');
+    cleaned = cleaned.replace(/\bv\d+(?:\.\d+)*\b/gi, ' ');
+    cleaned = cleaned.replace(/\s+/g, ' ').trim();
+    for (let i = 0; i < 3; i++) {
+      const next = cleaned.replace(CANONICAL_SUFFIX_PATTERN, '').replace(/^[\s\-_·|:：/\\]+|[\s\-_·|:：/\\]+$/g, '');
+      if (next === cleaned || !next) break;
+      cleaned = next;
+    }
+    const slug = cleaned.replace(/[\s\-_·|:：/\\]+/g, '').toLowerCase();
+    if (slug) return slug;
+    return String(fallback || '').toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]+/g, '');
+  }
+
+  // 按 canonicalAppId 聚合目录条目：自研优先（方案 B），其余按 updatedAt 倒序、id 升序。
+  function groupCatalogVariants(items) {
+    const groups = new Map();
+    for (const item of Array.isArray(items) ? items : []) {
+      if (!item || typeof item !== 'object') continue;
+      const key = canonicalAppId(readString(item, 'name'), readString(item, 'sourceModuleId') || readString(item, 'id'));
+      let list = groups.get(key);
+      if (!list) {
+        list = [];
+        groups.set(key, list);
+      }
+      list.push(item);
+    }
+    const isOfficial = (r) => r.sourceType === 'official' || String(r.id || '').startsWith('kolaflow:');
+    const result = [];
+    for (const [key, variants] of groups.entries()) {
+      variants.sort((a, b) => {
+        const ao = isOfficial(a) ? 0 : 1;
+        const bo = isOfficial(b) ? 0 : 1;
+        if (ao !== bo) return ao - bo;
+        const au = String(a.updatedAt || '');
+        const bu = String(b.updatedAt || '');
+        if (au !== bu) return au < bu ? 1 : -1;
+        return String(a.id || '').localeCompare(String(b.id || ''));
+      });
+      result.push({ canonicalAppId: key, primary: variants[0], variants });
+    }
+    result.sort((a, b) => {
+      const ao = isOfficial(a.primary) ? 0 : 1;
+      const bo = isOfficial(b.primary) ? 0 : 1;
+      if (ao !== bo) return ao - bo;
+      return a.canonicalAppId.localeCompare(b.canonicalAppId);
+    });
+    return result;
+  }
+
   const api = Object.freeze({
     loadCatalog,
     normalizeExternalModules,
     createIndex,
     facts,
-    inspectConfig
+    inspectConfig,
+    riskBadgesOf,
+    canonicalAppId,
+    groupCatalogVariants
   });
   if (typeof window !== 'undefined') window.KolaCatalog = api;
 })();

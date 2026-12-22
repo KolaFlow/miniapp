@@ -1,7 +1,14 @@
 {
   "schemaVersion": 1,
-  "version": "4.1.2",
+  "version": "4.1.5",
   "changelog": [
+    {
+      "version": "4.1.5",
+      "date": "2026-12-22",
+      "items": [
+        "修复 Telegram Bot API 8.0+ 全屏模式下顶部浮动胶囊遮挡顶栏：安全区改为叠加计算系统 safeAreaInset 与 Telegram contentSafeAreaInset，并同步微调全屏下顶栏留白"
+      ]
+    },
     {
       "version": "4.1.2",
       "date": "2026-12-22",

@@ -2307,3 +2307,28 @@ dialog#ext-detail .ext-detail-body {
   background: var(--neutral-soft, rgba(18, 45, 56, .06));
   word-break: break-all;
 }
+
+/* ---- v4.1.7：详情 Sheet 瘦身与外部详情全屏安全区统一 ---- */
+dialog#modal .detail-share-fold .share-preview {
+  margin: 8px 0 0;
+  border: 0;
+  border-radius: 14px;
+}
+dialog#modal .sheet-actions--one {
+  grid-template-columns: 1fr;
+}
+html[data-fullscreen="1"] dialog#ext-detail,
+html[data-fullscreen="1"] dialog#modal {
+  max-block-size: min(92svh, calc(var(--vh) - var(--safe-top) - 10px));
+  margin-block-start: auto;
+}
+dialog#ext-detail {
+  border-radius: 26px 26px 0 0;
+  margin-block-end: 0;
+}
+@media (min-width: 640px) {
+  dialog#ext-detail {
+    border-radius: 26px;
+    margin: auto;
+  }
+}

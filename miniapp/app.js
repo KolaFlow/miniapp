@@ -4547,9 +4547,8 @@
     const followId = moduleKey || readKey(meta);
     const isFollow = shelfFollows(followId);
     const shelfActions = followId ? `
-      <div class="detail-shelf-actions" aria-label="收藏与关注">
-        <button class="detail-shelf-btn" type="button" data-self-fav="${esc(moduleKey)}" aria-pressed="${isFav}" aria-label="收藏 ${esc(moduleName)}">${svgIcon('bookmark')}<span>收藏</span></button>
-        <button class="detail-shelf-btn" type="button" data-shelf-follow="${esc(followId)}" aria-pressed="${isFollow}" aria-label="关注 ${esc(moduleName)}">${svgIcon('heart')}<span>关注</span></button>
+      <div class="detail-shelf-actions" aria-label="关注更新">
+        <button class="detail-shelf-btn" type="button" data-shelf-follow="${esc(followId)}" aria-pressed="${isFollow}" aria-label="关注 ${esc(moduleName)}">${svgIcon('heart')}<span>关注更新</span></button>
       </div>` : '';
     const factRow = (key, value, extra = '') => `
       <div class="detail-fact-row">
@@ -4590,25 +4589,28 @@
     const shareButton = (cls) => `<button class="${cls}" id="share-btn" aria-label="分享模块概览卡片到聊天" type="button"${canShare ? '' : ' disabled'} title="${canShare ? '分享模块概览卡片到 Telegram 聊天' : '当前 Telegram 版本或会话暂不支持分享'}">${svgIcon('share-3')}<span>分享卡片</span></button>`;
     const shareAction = canShare ? '' : shareButton('btn btn-outline-secondary');
     const sharePreview = canShare ? `
-      <section class="share-preview" aria-label="分享卡片预览">
-        <div class="share-preview-head">
-          ${moduleIconMarkup(meta)}
-          <div class="share-preview-copy">
-            <span class="share-preview-label">将发送</span>
-            <b>${esc(moduleName)}</b>
-            <span class="share-preview-version">${esc(latest.version || meta.version || '')}</span>
+      <details class="detail-more detail-share-fold">
+        <summary>分享卡片预览 <span>按需展开</span></summary>
+        <section class="share-preview" aria-label="分享卡片预览">
+          <div class="share-preview-head">
+            ${moduleIconMarkup(meta)}
+            <div class="share-preview-copy">
+              <span class="share-preview-label">将发送</span>
+              <b>${esc(moduleName)}</b>
+              <span class="share-preview-version">${esc(latest.version || meta.version || '')}</span>
+            </div>
           </div>
-        </div>
-        <p class="share-preview-desc">${esc((d.overview || d.desc || '模块概览').slice(0, 120))}</p>
-        <div class="share-preview-foot">
-          <div class="share-preview-stats">${statsChips}</div>
-          <span class="share-preview-status" id="share-status" data-ready="false" aria-live="polite">正在准备分享…</span>
-        </div>
-        <div class="share-preview-actions">
-          ${shareButton('btn btn-primary')}
-          <span>会带上完整版本、概览与安装入口</span>
-        </div>
-      </section>` : '';
+          <p class="share-preview-desc">${esc((d.overview || d.desc || '模块概览').slice(0, 120))}</p>
+          <div class="share-preview-foot">
+            <div class="share-preview-stats">${statsChips}</div>
+            <span class="share-preview-status" id="share-status" data-ready="false" aria-live="polite">正在准备分享…</span>
+          </div>
+          <div class="share-preview-actions">
+            ${shareButton('btn btn-primary')}
+            <span>会带上完整版本、概览与安装入口</span>
+          </div>
+        </section>
+      </details>` : '';
     const permissionAction = inTelegram && !whitelisted
       ? '<button class="btn btn-outline-primary detail-unlock" data-permission-open type="button">查看解锁条件</button>'
       : '';
@@ -4667,9 +4669,8 @@
       </section>
       ${riskMarkup}
       <div class="detail-next-step" role="status"><b>下一步</b><span>${esc(nextStepText)}</span></div>
-      <div class="sheet-actions${canShare ? ' sheet-actions--two' : ''}">
+      <div class="sheet-actions${canShare ? ' sheet-actions--one' : ' sheet-actions--two'}">
         ${shareAction}
-        ${copyAction}
         ${configAction}
       </div>
       ${shelfActions}
@@ -6199,7 +6200,7 @@
       </div>
       <nav class="shelf-card" aria-label="收藏与关注">
         <div class="shelf-section-head"><h3 class="shelf-section-title">收藏与关注</h3></div>
-        ${entryRow('favs', 'bookmark', '我的收藏', `自研 ${selfFav} 个 · 外部 ${extFav} 个，包含两种来源`, `<span data-shelf-count="favs">${selfFav + extFav}</span>`)}
+        ${entryRow('favs', 'bookmark', '我的收藏', (selfFav + extFav) ? `已收藏 ${selfFav + extFav} 个模块` : '点击书签即可收藏常用模块', `<span data-shelf-count="favs">${selfFav + extFav}</span>`)}
         ${entryRow('following', 'heart', '关注模块', updateCount ? `${updateCount} 个已关注模块有版本变化` : '按稳定 ID 记录上次查看版本', `<span data-shelf-count="following">${followingCount}</span>`)}
         ${entryRow('authorsFollowed', 'users', '关注作者', '按作者署名分组，不视为已认证用户', `<span data-shelf-count="authors">${authorCount}</span>`)}
         ${entryRow('updates', 'refresh', '版本更新', updateCount ? `${updateCount} 个关注模块有更新` : '暂无版本变化', `<span data-shelf-count="updates">${updateCount}</span>`)}

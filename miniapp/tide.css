@@ -612,6 +612,66 @@ html[data-theme="dark"] .tide-topic .button {
 }
 .tide-author-name { font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
 .tide-author-hit .meta { display: block; margin: 0; font-size: 12px; color: var(--hint); }
+/* ---- v4.1.7：作者 Inset Grouped 分组卡片 + 五色 Squircle 徽章 + 分组轻副标题 ---- */
+.tide-subgroup-note {
+  margin: -4px 2px 8px;
+  color: var(--hint);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.tide-author-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-panel);
+  background: var(--bg-elev);
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+}
+.tide-author-card {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  padding: 10px 10px 10px 12px;
+}
+.tide-author-card + .tide-author-card {
+  border-block-start: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+}
+.tide-author-hit {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.tide-author-body {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+  flex: 1;
+}
+.tide-author-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  inline-size: 38px;
+  block-size: 38px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / .28);
+}
+.tide-author-avatar.tone-0 { background: color-mix(in oklab, #0f766e 14%, var(--bg-elev)); color: #0f766e; }
+.tide-author-avatar.tone-1 { background: color-mix(in oklab, #2563eb 13%, var(--bg-elev)); color: #1d4ed8; }
+.tide-author-avatar.tone-2 { background: color-mix(in oklab, #3f6212 14%, var(--bg-elev)); color: #3f6212; }
+.tide-author-avatar.tone-3 { background: color-mix(in oklab, #b45309 14%, var(--bg-elev)); color: #b45309; }
+.tide-author-avatar.tone-4 { background: color-mix(in oklab, #6d28d9 13%, var(--bg-elev)); color: #6d28d9; }
+html[data-theme="dark"] .tide-author-avatar.tone-0 { color: #5eead4; }
+html[data-theme="dark"] .tide-author-avatar.tone-1 { color: #93c5fd; }
+html[data-theme="dark"] .tide-author-avatar.tone-2 { color: #bef264; }
+html[data-theme="dark"] .tide-author-avatar.tone-3 { color: #fcd34d; }
+html[data-theme="dark"] .tide-author-avatar.tone-4 { color: #c4b5fd; }
 .tide-follow-author {
   display: inline-flex; align-items: center; gap: 5px; flex: none;
   min-height: 44px; padding: 0 12px; border-radius: 999px;

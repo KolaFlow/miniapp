@@ -50,7 +50,7 @@ type Module struct {
 
 // appVersion 是 Mini App 的展示版本，由维护者手动递增。
 // 与 BuildID（数据内容哈希）分工：BuildID 管缓存刷新，appVersion 管给用户看的版本更迭。
-const appVersion = "4.1.0"
+const appVersion = "4.1.1"
 
 // changelogEntry 是一条版本变更记录。
 type changelogEntry struct {
@@ -164,6 +164,12 @@ func ParseReleaseMeta(data []byte) (*ReleaseMeta, error) {
 // appChangelog 按版本倒序（新在前），供「我的 → 版本更新日志」展示。
 // 公开仓库仅保留合成示例条目。
 var appChangelog = []changelogEntry{
+	{"4.1.1", "2026-12-22", []string{
+		"Telegram Bot API 8.0+ 移动端启动默认沉浸式全屏（requestFullscreen），动态同步并复位安全区",
+		"底部导航升级为悬浮 Liquid Glass 胶囊底栏，补充 OLED 深海氛围光与 iOS Sheet 景深退后动效",
+		"发现页快捷入口升级为 2×2 Bento 卡片，海岸 Hero 新增潮汐四时天色与低功耗陀螺仪微视差",
+		"配置预览弹窗新增 [Section] 快速跳转 Mini TOC，支持大小写不敏感去重并在关闭时清理状态",
+	}},
 	{"4.1.0", "2026-12-22", []string{
 		"首页新增横滑精选合集轨道（scroll-snap），展示无证书套装、面板监控与社区精选",
 		"模块详情 Sheet 新增滚动吸顶缩略栏，下滑查看长配置与日志时头部平滑收缩",

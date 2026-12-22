@@ -1,7 +1,17 @@
 {
   "schemaVersion": 1,
-  "version": "4.1.0",
+  "version": "4.1.1",
   "changelog": [
+    {
+      "version": "4.1.1",
+      "date": "2026-12-22",
+      "items": [
+        "Telegram Bot API 8.0+ 移动端启动默认沉浸式全屏（requestFullscreen），动态同步并复位安全区",
+        "底部导航升级为悬浮 Liquid Glass 胶囊底栏，补充 OLED 深海氛围光与 iOS Sheet 景深退后动效",
+        "发现页快捷入口升级为 2×2 Bento 卡片，海岸 Hero 新增潮汐四时天色与低功耗陀螺仪微视差",
+        "配置预览弹窗新增 [Section] 快速跳转 Mini TOC，支持大小写不敏感去重并在关闭时清理状态"
+      ]
+    },
     {
       "version": "4.1.0",
       "date": "2026-12-22",

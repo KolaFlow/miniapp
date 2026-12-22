@@ -7,7 +7,9 @@ html[data-theme="dark"] { color-scheme: dark; }
 body {
   margin: 0;
   background: var(--bg);
-  background-image: none;
+  background-image:
+    radial-gradient(circle at 82% -4%, color-mix(in oklab, var(--accent) 12%, transparent), transparent 46%),
+    radial-gradient(circle at 10% 14%, color-mix(in oklab, var(--blue) 8%, transparent), transparent 44%);
   color: var(--text);
   font-family: var(--font-family);
   font-size: 15px;
@@ -133,9 +135,39 @@ html[data-theme="dark"] .tide-topic {
   transition: transform .1s linear, opacity .1s linear;
 }
 .tide-topic .tide-stars, .tide-topic .tide-beam { display: none; }
+/* 潮汐四时天色（仅在浅色主题微调氛围，深色主题保持星夜可读性） */
+html[data-theme="light"][data-tod="dawn"] {
+  --sky0: #8db8da; --sky1: #f7dbd3; --sky2: #f9b99c;
+  --tsun: #ff8e62; --bsun: #ffd09a;
+  --tsea: #78b4c2; --bsea: #2a6a84;
+  --ridge: #7a98b8; --near: #4c7494;
+}
+html[data-theme="light"][data-tod="sunset"] {
+  --sky0: #5a6694; --sky1: #d2787d; --sky2: #f7a66f;
+  --tsun: #ff7148; --bsun: #ffc06e;
+  --tsea: #ba8286; --bsea: #2d4c6e;
+  --ridge: #675e7e; --near: #424666;
+  --haze: #4b3d59;
+  --sea-ink: #fff7ef; --sea-soft: #f2e2d9;
+}
 html[data-theme="dark"] .tide-topic .tide-stars,
 html[data-theme="dark"] .tide-topic .tide-beam { display: block; }
 html[data-theme="dark"] .tide-topic .tide-isle { filter: brightness(.77) saturate(.86); }
+html[data-theme="dark"] body {
+  background-image:
+    radial-gradient(circle at 80% 0%, color-mix(in oklab, var(--accent) 16%, transparent), transparent 48%),
+    radial-gradient(circle at 8% 18%, color-mix(in oklab, var(--blue) 12%, transparent), transparent 45%);
+}
+/* 陀螺仪 3D 景深微动：使用独立 translate 属性，避免覆盖 @keyframes transform */
+.tide-topic .tide-clouds {
+  translate: calc(var(--gyro-x, 0px) * 0.6) calc(var(--gyro-y, 0px) * 0.35);
+}
+.tide-topic .tide-glint {
+  translate: calc(var(--gyro-x, 0px) * 0.9) calc(var(--gyro-y, 0px) * 0.25);
+}
+.tide-topic .tide-isle {
+  translate: calc(var(--gyro-x, 0px) * 1.4) calc(var(--gyro-y, 0px) * 0.45);
+}
 @keyframes tideGlintShimmer {
   0%, 100% { opacity: .92; transform: translateX(0); }
   50% { opacity: .52; transform: translateX(3px); }
@@ -179,28 +211,43 @@ html[data-theme="dark"] .tide-topic .button {
 }
 
 .tide-quick {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px; margin: 20px -8px 13px;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px; margin: 14px 0 12px;
 }
 .tide-quick button {
-  display: grid; justify-items: center; gap: 7px;
-  min-width: 44px; min-height: 44px; padding: 0;
-  font-size: 13px; font-weight: 550; color: var(--text);
+  display: flex; align-items: center; gap: 11px;
+  min-width: 44px; min-height: 62px; padding: 11px 12px;
+  border: 1px solid var(--glass-line);
+  border-radius: 17px;
+  background: color-mix(in srgb, var(--bg-elev) 88%, transparent);
+  box-shadow: var(--card-shadow), var(--card-specular);
+  -webkit-backdrop-filter: saturate(150%) blur(12px);
+  backdrop-filter: saturate(150%) blur(12px);
+  font-size: 14px; font-weight: 650; color: var(--text); text-align: left;
+  transition: transform .16s var(--ease-emphasized), border-color .18s ease;
   --c: var(--accent);
 }
+.tide-quick button:active { transform: scale(.97); }
 .tide-quick button:nth-child(2) { --c: var(--blue); }
 .tide-quick button:nth-child(3) { --c: var(--plum); }
 .tide-quick button:nth-child(4) { --c: var(--gold); }
 .tide-quick .tile {
-  display: grid; place-items: center;
-  inline-size: 46px; block-size: 46px; border-radius: 15px;
-  border: 1px solid color-mix(in srgb, var(--c) 18%, transparent);
-  color: var(--c); background: color-mix(in srgb, var(--c) 11%, var(--bg-elev));
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--c) 10%, transparent), var(--card-specular);
+  display: grid; place-items: center; flex: 0 0 auto;
+  inline-size: 38px; block-size: 38px; border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--c) 20%, transparent);
+  color: var(--c); background: color-mix(in srgb, var(--c) 12%, var(--bg-elev));
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--c) 10%, transparent), var(--card-specular);
   transition: transform .15s var(--ease-emphasized);
 }
+.tide-quick-copy {
+  display: grid; gap: 1px; min-inline-size: 0;
+}
+.tide-quick-copy small {
+  font-size: 11.5px; font-weight: 500; color: var(--hint);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .tide-quick button:active .tile { transform: scale(.93); }
-.tide-quick .tile .tabler-icon { inline-size: 25px; block-size: 25px; }
+.tide-quick .tile .tabler-icon { inline-size: 21px; block-size: 21px; }
 
 .tide-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 0 1px; }
 .tide-collections { margin: 2px 0 6px; }
@@ -712,42 +759,46 @@ dialog#ext-filter::backdrop,
   }
 }
 
-/* ---- 底部四栏 Dock：悬浮潮汐毛玻璃岛 + 滑动高亮指示器 ---- */
+/* ---- 底部四栏 Dock：悬浮 Liquid Glass 胶囊 + 弹性滑动指示器 ---- */
 .dock {
   position: fixed; inset-inline: 0;
   inset-block-end: max(10px, calc(var(--safe-bottom) + 6px));
   margin-inline: auto;
-  inline-size: min(420px, calc(100% - 24px));
+  inline-size: min(420px, calc(100% - 26px));
   padding: 5px;
-  border: 1px solid var(--glass-line); border-radius: 24px;
-  background: color-mix(in srgb, var(--bg-elev) 82%, transparent);
-  box-shadow: 0 12px 32px oklch(0.2 0.04 210 / .14), var(--card-specular);
-  -webkit-backdrop-filter: saturate(190%) blur(24px);
-  backdrop-filter: saturate(190%) blur(24px);
+  border: 1px solid color-mix(in srgb, var(--glass-highlight) 72%, var(--glass-line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-elev) 70%, transparent);
+  box-shadow: 0 14px 36px oklch(0.2 0.04 210 / .16), inset 0 1px 0 var(--glass-highlight);
+  -webkit-backdrop-filter: saturate(220%) blur(26px);
+  backdrop-filter: saturate(220%) blur(26px);
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 html[data-theme="dark"] .dock {
-  background: color-mix(in srgb, var(--bg-elev) 78%, transparent);
-  border-block-start-color: rgba(160, 240, 224, 0.24);
-  box-shadow: 0 16px 38px oklch(0 0 0 / .48), inset 0 1px 0 rgba(190, 250, 238, 0.18);
+  background: color-mix(in srgb, var(--bg-elev) 66%, transparent);
+  border-color: rgba(190, 245, 236, 0.16);
+  border-block-start-color: rgba(190, 248, 238, 0.28);
+  box-shadow: 0 18px 42px oklch(0 0 0 / .52), inset 0 1px 0 rgba(210, 255, 246, 0.22);
 }
-html[data-theme="dark"] :is(.tide-home-list, .tide-items, .tide-collection-card, .updates-hero, .profile-head) {
+html[data-theme="dark"] :is(.tide-home-list, .tide-items, .tide-collection-card, .updates-hero, .profile-head, .tide-quick button) {
   border-block-start-color: rgba(160, 240, 224, 0.2);
 }
 .dock-indicator {
   position: absolute;
   inset-block: 5px; inset-inline-start: 5px;
   inline-size: calc((100% - 10px) / 4);
-  border-radius: 19px;
-  background: color-mix(in oklab, var(--accent) 13%, transparent);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--accent) 14%, transparent);
+  border: 1px solid color-mix(in oklab, var(--accent) 22%, transparent);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 4px 12px color-mix(in oklab, var(--accent) 14%, transparent);
   transform: translateX(calc(var(--dock-idx, 0) * 100%));
-  transition: transform .28s var(--ease-emphasized);
+  transition: transform .36s cubic-bezier(.34, 1.32, .64, 1);
   pointer-events: none;
 }
 .dock-btn {
   position: relative; z-index: 1;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 3px; min-block-size: 52px; border-radius: 19px; background: transparent;
+  gap: 2px; min-block-size: 52px; border-radius: 999px; background: transparent;
   color: var(--hint); font-size: 11.5px; font-weight: 550; padding: 2px 0;
   transition: color .18s ease, transform .14s var(--ease-emphasized);
 }
@@ -916,10 +967,10 @@ html[data-theme="dark"] :is(.tide-home-list, .tide-items, .tide-collection-card,
   border-radius: var(--radius-panel); box-shadow: var(--card-shadow);
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .dock, .hero.is-scrolled .hero-top { background: var(--bg-elev); }
+  .dock, .hero.is-scrolled .hero-top, .tide-quick button { background: var(--bg-elev); }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .dock, .hero.is-scrolled .hero-top, .tide-topic .button {
+  .dock, .hero.is-scrolled .hero-top, .tide-quick button, .tide-topic .button {
     background: var(--bg-elev);
     -webkit-backdrop-filter: none; backdrop-filter: none;
   }
@@ -947,6 +998,9 @@ body.auth-expired #explore { display: none !important; }
   .tide-topic { padding: 16px; min-height: 161px; }
   .tide-topic strong { font-size: 24px; }
   .tide-topic .dek { font-size: 12px; }
+  .tide-quick { gap: 8px; }
+  .tide-quick button { padding: 10px; gap: 8px; min-height: 58px; }
+  .tide-quick .tile { inline-size: 34px; block-size: 34px; border-radius: 10px; }
   .tide-row, .tide-item { padding-inline: 11px 4px; }
   .tide-pic { inline-size: 42px; block-size: 42px; }
   .tide-row + .tide-row::before, .tide-item + .tide-item::before { inset-inline-start: 63px; inset-inline-end: 11px; }

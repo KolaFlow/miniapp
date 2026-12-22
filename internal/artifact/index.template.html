@@ -241,15 +241,17 @@
 
   <!-- Surge 更新日志：通道优先（正式版 / Beta），正式版内按平台分组 -->
   <section class="surge" id="surge" hidden aria-label="Surge 更新日志" tabindex="-1">
-    <div class="updates-hero card">
-      <div>
-        <p class="home-kicker">KolaFlow Mini App</p>
-        <h2>Tide <span>· 潮汐</span></h2>
-        <p id="updates-version">Tide 潮汐</p>
+    <div class="updates-cockpit card">
+      <div class="updates-hero">
+        <div>
+          <p class="home-kicker">KolaFlow Mini App</p>
+          <h2>Tide <span>· 潮汐</span></h2>
+          <p id="updates-version">Tide 潮汐</p>
+        </div>
+        <button class="btn btn-sm btn-outline-primary updates-more" id="app-changelog" type="button">小程序日志</button>
       </div>
-      <button class="btn btn-sm btn-outline-primary updates-more" id="app-changelog" type="button">小程序日志</button>
+      <div class="sync-status-bar" id="sync-status-bar" role="status" aria-live="polite" aria-label="目录同步状态"></div>
     </div>
-    <div class="sync-status-bar" id="sync-status-bar" role="status" aria-live="polite" aria-label="目录同步状态"></div>
     <div class="surge-tabs nav nav-pills" role="tablist" aria-label="更新通道">
       <button class="nav-link surge-tab" data-channel="stable" type="button" role="tab" aria-pressed="true">正式版</button>
       <button class="nav-link surge-tab" data-channel="beta" type="button" role="tab" aria-pressed="false">Beta</button>

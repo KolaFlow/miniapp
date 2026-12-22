@@ -50,7 +50,7 @@ type Module struct {
 
 // appVersion 是 Mini App 的展示版本，由维护者手动递增。
 // 与 BuildID（数据内容哈希）分工：BuildID 管缓存刷新，appVersion 管给用户看的版本更迭。
-const appVersion = "4.3.1"
+const appVersion = "4.3.2"
 
 // changelogEntry 是一条版本变更记录。
 type changelogEntry struct {
@@ -164,6 +164,12 @@ func ParseReleaseMeta(data []byte) (*ReleaseMeta, error) {
 // appChangelog 按版本倒序（新在前），供「我的 → 版本更新日志」展示。
 // 公开仓库仅保留合成示例条目。
 var appChangelog = []changelogEntry{
+	{"4.3.2", "2026-12-23", []string{
+		"Tide Spatial · 潮汐灵境 Stage 3：更新页整合一体化全息遥测座舱，将版本头卡与三源呼吸状态条融为一体并升级分段器滑块质感",
+		"「我的」页升级潮汐通行证 2.0：4 项统计升级为可点击下钻的立体玻璃微卡，并新增双列快捷入口 Bento 与五色宝石菜单图标",
+		"统一自研配置弹窗与外部全屏配置阅读器为 #081119 黑曜石 IDE 深色代码窗",
+		"模块详情 #!arguments 参数开关升级为 iOS 原生感拨动开关",
+	}},
 	{"4.3.1", "2026-12-23", []string{
 		"Tide Spatial · 潮汐灵境 Stage 2：发现页快捷矩阵升级为 1+2 非对称杂志 Bento 与全景入口条，并补充实时数量角标",
 		"精选合集轨道新增色系氛围微光与几何序号水印，主视觉卡片新增轻量指针高光跟随",

@@ -1113,38 +1113,51 @@ html[data-theme="dark"] :is(.tide-home-list, .tide-items, .tide-collection-card,
 }
 .dock-btn .dock-ico {
   inline-size: 22px; block-size: 22px; color: currentColor;
-  transition: transform .2s var(--ease-emphasized), filter .2s ease;
+  transition: transform .22s var(--ease-spring, var(--ease-emphasized)), filter .2s ease;
 }
-.dock-ico-wrap {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-}
+.dock-ico-wrap { position: relative; display: inline-grid; place-items: center; }
 .dock-ping {
-  position: absolute;
-  inset-block-start: -1px;
-  inset-inline-end: -2px;
-  inline-size: 7px;
-  block-size: 7px;
-  border-radius: 50%;
+  position: absolute; inset-block-start: -1px; inset-inline-end: -4px;
+  inline-size: 7px; block-size: 7px; border-radius: 50%;
   background: var(--coral, #ff8c42);
-  box-shadow: 0 0 0 2px var(--bg-elev), 0 0 8px color-mix(in srgb, var(--coral, #ff8c42) 65%, transparent);
-  animation: dockPingPulse 2.4s ease-in-out infinite;
-}
-.dock-ping[hidden] { display: none; }
-@keyframes dockPingPulse {
-  0%, 100% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.22); opacity: .78; }
-}
-.dock-btn[aria-current="page"] .dock-ico {
-  transform: translateY(-1px);
-  filter: drop-shadow(0 2px 6px color-mix(in oklab, var(--accent) 28%, transparent));
+  box-shadow: 0 0 0 2px var(--bg-elev), 0 0 8px var(--coral, #ff8c42);
+  animation: tidePulse 2.2s ease-in-out infinite;
 }
 .dock-btn[aria-current="page"] { color: var(--accent); font-weight: 700; background: transparent; }
-.dock-btn[aria-current="page"] .dock-ico { transform: translateY(-1px) scale(1.05); }
+.dock-btn[aria-current="page"] .dock-ico {
+  transform: translateY(-1.5px) scale(1.06);
+  filter: drop-shadow(0 3px 8px color-mix(in oklab, var(--accent) 30%, transparent));
+}
 .dock-btn::before, .dock-btn::after { display: none; }
 
 /* ---- 其他视图的表面统一为 Tide 三级色阶，延伸潮汐青绿光感 ---- */
+/* v4.3.2：一体化全息遥测更新座舱（融合版本头卡与三源呼吸状态条） */
+.updates-cockpit {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 92% 8%, color-mix(in oklab, var(--accent) 18%, transparent), transparent 60%),
+    linear-gradient(135deg, var(--bg-elev), var(--wash));
+  border: 1px solid color-mix(in oklab, var(--accent) 20%, var(--glass-line));
+  border-radius: var(--radius-panel);
+  box-shadow: var(--card-shadow), var(--card-specular);
+}
+.updates-cockpit .updates-hero {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  margin: 0;
+  padding: 16px 18px 13px;
+}
+.updates-cockpit .sync-status-bar {
+  margin: 0;
+  padding: 9px 18px 12px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+  background: color-mix(in oklab, var(--soft) 45%, transparent);
+}
 .updates-hero {
   background:
     radial-gradient(circle at 92% 8%, color-mix(in oklab, var(--accent) 17%, transparent), transparent 60%),
@@ -1152,6 +1165,19 @@ html[data-theme="dark"] :is(.tide-home-list, .tide-items, .tide-collection-card,
   border: 1px solid color-mix(in oklab, var(--accent) 18%, var(--glass-line));
   border-radius: var(--radius-panel);
   box-shadow: var(--card-shadow), var(--card-specular);
+}
+.surge-tabs {
+  margin-top: 12px;
+  padding: 4px;
+  border-radius: 14px;
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--text) 6%, transparent);
+}
+.surge-tab {
+  border-radius: 10px;
+  transition: background-color .18s ease, color .18s ease, box-shadow .2s ease;
+}
+.surge-tab[aria-pressed="true"] {
+  box-shadow: 0 2px 8px color-mix(in oklab, var(--accent) 18%, transparent), var(--card-specular);
 }
 .updates-hero p,
 .ext-version,

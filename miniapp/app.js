@@ -6218,14 +6218,14 @@
           <div class="shelf-info-row"><span>小程序版本</span><b>v${esc(version)} · Tide 潮汐</b></div>
         </div>
         <div class="shelf-stats" role="group" aria-label="个人空间统计">
-          <div class="shelf-stat"><span>收藏</span><b data-shelf-count="favs">${selfFav + extFav}</b></div>
-          <div class="shelf-stat"><span>关注模块</span><b data-shelf-count="following">${followingCount}</b></div>
-          <div class="shelf-stat"><span>关注作者</span><b data-shelf-count="authors">${authorCount}</b></div>
-          <div class="shelf-stat"><span>最近浏览</span><b data-shelf-count="history">${historyCount}</b></div>
+          <button class="shelf-stat" type="button" data-entry="favs"><span>收藏</span><b data-shelf-count="favs">${selfFav + extFav}</b></button>
+          <button class="shelf-stat" type="button" data-entry="following"><span>关注模块</span><b data-shelf-count="following">${followingCount}</b></button>
+          <button class="shelf-stat" type="button" data-entry="authorsFollowed"><span>关注作者</span><b data-shelf-count="authors">${authorCount}</b></button>
+          <button class="shelf-stat" type="button" data-entry="history"><span>最近浏览</span><b data-shelf-count="history">${historyCount}</b></button>
         </div>
         ${shelfOn ? '' : '<p class="shelf-hint">身份确认后可收藏、关注并保存最近浏览；记录只保存在当前设备与当前账号，不会上传。</p>'}
       </div>
-      <nav class="shelf-card" aria-label="收藏与关注">
+      <nav class="shelf-card shelf-gem-list" aria-label="收藏与关注">
         <div class="shelf-section-head"><h3 class="shelf-section-title">收藏与关注</h3></div>
         ${entryRow('favs', 'bookmark', '我的收藏', (selfFav + extFav) ? `已收藏 ${selfFav + extFav} 个模块` : '点击书签即可收藏常用模块', `<span data-shelf-count="favs">${selfFav + extFav}</span>`)}
         ${entryRow('following', 'heart', '关注模块', updateCount ? `${updateCount} 个已关注模块有版本变化` : '按稳定 ID 记录上次查看版本', `<span data-shelf-count="following">${followingCount}</span>`)}
@@ -6265,21 +6265,23 @@
             ${identityOk ? permRows() : ''}
             <button class="btn btn-primary" id="profile-join" type="button">查看权限状态</button>
           </div>`}
-      <div class="profile-card card">
-        <h3>控制台</h3>
-        <button class="btn btn-outline-secondary console-entry" id="user-console-entry" type="button"
-          aria-label="打开用户控制台">
-          ${svgIcon('activity')}
-          <span><b>用户控制台</b><small>查看当前账号与小程序状态</small></span>
-          <span class="chev" aria-hidden="true">${svgIcon('chevron-right')}</span>
-        </button>
-        ${inTelegram && supports('8.0') && typeof tg.addToHomeScreen === 'function' ? `
-        <button class="btn btn-outline-secondary console-entry" id="home-screen-entry" type="button"
-          aria-label="添加到主屏幕">
-          ${svgIcon('device-mobile')}
-          <span><b id="home-screen-title">添加到主屏幕</b><small id="home-screen-sub">从桌面快捷直达 KolaFlow</small></span>
-          <span class="chev" aria-hidden="true">${svgIcon('chevron-right')}</span>
-        </button>` : ''}
+      <div class="profile-card card profile-workbench">
+        <h3>快捷入口</h3>
+        <div class="profile-bento-grid">
+          <button class="btn btn-outline-secondary console-entry" id="user-console-entry" type="button"
+            aria-label="打开用户控制台">
+            ${svgIcon('activity')}
+            <span><b>用户控制台</b><small>查看当前账号与小程序状态</small></span>
+            <span class="chev" aria-hidden="true">${svgIcon('chevron-right')}</span>
+          </button>
+          ${inTelegram && supports('8.0') && typeof tg.addToHomeScreen === 'function' ? `
+          <button class="btn btn-outline-secondary console-entry" id="home-screen-entry" type="button"
+            aria-label="添加到主屏幕">
+            ${svgIcon('device-mobile')}
+            <span><b id="home-screen-title">添加到主屏幕</b><small id="home-screen-sub">从桌面快捷直达 KolaFlow</small></span>
+            <span class="chev" aria-hidden="true">${svgIcon('chevron-right')}</span>
+          </button>` : ''}
+        </div>
       </div>
       <div id="profile-extension-slot" class="profile-extension-slot" data-profile-slot></div>
       <nav class="shelf-card" aria-label="帮助与关于">

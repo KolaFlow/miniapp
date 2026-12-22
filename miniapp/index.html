@@ -15,9 +15,9 @@
   <link rel="stylesheet" href="tokens.css?v=e57fbdb5b2f8">
   <link rel="stylesheet" href="tabler-luma.css?v=2b0a41a75784">
   <link rel="stylesheet" href="app.css?v=800d31338fdf">
-  <link rel="stylesheet" href="tide.css?v=1136039d920b">
-  <link rel="stylesheet" href="detail.css?v=269e4f5773ec">
-  <link rel="stylesheet" href="shelf.css?v=901a1a2f3ca0">
+  <link rel="stylesheet" href="tide.css?v=58318db79c39">
+  <link rel="stylesheet" href="detail.css?v=bfa485184c01">
+  <link rel="stylesheet" href="shelf.css?v=29093caf518a">
   <script>
     // 首帧前同步明暗标记，避免深色模式闪白；Telegram 内由 app.js 校正。
     (() => {
@@ -241,15 +241,17 @@
 
   <!-- Surge 更新日志：通道优先（正式版 / Beta），正式版内按平台分组 -->
   <section class="surge" id="surge" hidden aria-label="Surge 更新日志" tabindex="-1">
-    <div class="updates-hero card">
-      <div>
-        <p class="home-kicker">KolaFlow Mini App</p>
-        <h2>Tide <span>· 潮汐</span></h2>
-        <p id="updates-version">Tide 潮汐</p>
+    <div class="updates-cockpit card">
+      <div class="updates-hero">
+        <div>
+          <p class="home-kicker">KolaFlow Mini App</p>
+          <h2>Tide <span>· 潮汐</span></h2>
+          <p id="updates-version">Tide 潮汐</p>
+        </div>
+        <button class="btn btn-sm btn-outline-primary updates-more" id="app-changelog" type="button">小程序日志</button>
       </div>
-      <button class="btn btn-sm btn-outline-primary updates-more" id="app-changelog" type="button">小程序日志</button>
+      <div class="sync-status-bar" id="sync-status-bar" role="status" aria-live="polite" aria-label="目录同步状态"></div>
     </div>
-    <div class="sync-status-bar" id="sync-status-bar" role="status" aria-live="polite" aria-label="目录同步状态"></div>
     <div class="surge-tabs nav nav-pills" role="tablist" aria-label="更新通道">
       <button class="nav-link surge-tab" data-channel="stable" type="button" role="tab" aria-pressed="true">正式版</button>
       <button class="nav-link surge-tab" data-channel="beta" type="button" role="tab" aria-pressed="false">Beta</button>
@@ -362,11 +364,11 @@
 
   <div class="toast" id="toast" role="status" popover="manual"></div>
 
-  <script src="modules-data.js?v=a64ec54b024f" defer></script>
+  <script src="modules-data.js?v=7e9d8caae111" defer></script>
   <script src="catalog-core.js?v=826fc3f11188" defer></script>
   <script src="shelf.js?v=090ce7c32593" defer></script>
   <script src="explore.js?v=71327a4466e2" defer></script>
   <script src="console-live.js?v=408a8e3c67d8" defer></script>
-  <script src="app.js?v=e5a08092d1a1" defer></script>
+  <script src="app.js?v=326a58cd9967" defer></script>
 </body>
 </html>

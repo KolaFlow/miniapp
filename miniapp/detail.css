@@ -2333,7 +2333,7 @@ dialog#ext-detail {
   }
 }
 
-/* ---- v4.2.0：外部 .sgmodule 原始配置全屏阅读模式 ---- */
+/* ---- v4.2.0 / v4.3.2：统一黑曜石全屏 IDE 代码阅读器 & iOS 原生感参数拨动开关 ---- */
 .ext-config.is-fullscreen {
   position: fixed;
   inset: 0;
@@ -2343,7 +2343,8 @@ dialog#ext-detail {
   border: 0;
   padding-block-start: var(--safe-top);
   padding-block-end: var(--safe-bottom);
-  background: var(--bg-elev);
+  background: var(--code-bg, #081119);
+  color: var(--code-ink, #e4eff4);
   display: flex;
   flex-direction: column;
 }
@@ -2356,4 +2357,42 @@ dialog#ext-detail {
 .ext-config.is-fullscreen pre {
   flex: 1;
   max-block-size: none;
+  border-radius: 0;
+  border-inline: 0;
+  border-bottom: 0;
+  background: #081119;
+}
+dialog#config-dialog .config-dialog-body pre {
+  background: #081119;
+}
+.arg-preset-row input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  flex: none;
+  inline-size: 40px;
+  block-size: 24px;
+  margin: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--hint, #536a76) 28%, transparent);
+  cursor: pointer;
+  transition: background-color .18s ease;
+}
+.arg-preset-row input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-start: 2px;
+  inline-size: 20px;
+  block-size: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  transition: transform .18s cubic-bezier(.22, 1, .36, 1);
+}
+.arg-preset-row input[type="checkbox"]:checked {
+  background: var(--accent, #00756e);
+}
+.arg-preset-row input[type="checkbox"]:checked::after {
+  transform: translateX(16px);
 }

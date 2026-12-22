@@ -3768,13 +3768,17 @@
     try {
       const ca = tg.contentSafeAreaInset || {};
       const sa = tg.safeAreaInset || {};
-      const top = Math.max(0, Number(sa.top) || 0, Number(ca.top) || 0);
-      const bottom = Math.max(0, Number(sa.bottom) || 0, Number(ca.bottom) || 0);
-      if (top > 0) document.documentElement.style.setProperty('--tg-content-safe-area-inset-top', `${top}px`);
-      else document.documentElement.style.removeProperty('--tg-content-safe-area-inset-top');
-      if (bottom > 0) document.documentElement.style.setProperty('--tg-content-safe-area-inset-bottom', `${bottom}px`);
-      else document.documentElement.style.removeProperty('--tg-content-safe-area-inset-bottom');
-      document.documentElement.dataset.fullscreen = tg.isFullscreen ? '1' : '0';
+      const root = document.documentElement;
+      const setOrRemove = (name, val) => {
+        const px = Math.max(0, Number(val) || 0);
+        if (px > 0) root.style.setProperty(name, `${px}px`);
+        else root.style.removeProperty(name);
+      };
+      setOrRemove('--tg-safe-area-inset-top', sa.top);
+      setOrRemove('--tg-content-safe-area-inset-top', ca.top);
+      setOrRemove('--tg-safe-area-inset-bottom', sa.bottom);
+      setOrRemove('--tg-content-safe-area-inset-bottom', ca.bottom);
+      root.dataset.fullscreen = tg.isFullscreen ? '1' : '0';
     } catch (_) { /* 旧客户端忽略 */ }
   }
 

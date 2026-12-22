@@ -1356,26 +1356,6 @@
       </article>`;
   }
 
-  function homeModuleCard(m) {
-    const mitm = MITM_LABEL[m.mitm] || { cls: 'mitm-na', text: m.mitm || '不涉及' };
-    const key = readKey(m);
-    return `
-      <article class="home-module-card card">
-        <button class="home-module-main" data-detail="${esc(key)}" type="button" aria-label="查看 ${esc(m.name)} 详情">
-          ${moduleIconMarkup(m)}
-          <span class="home-module-copy">
-            <span class="home-module-name">${esc(m.name)}</span>
-            <span class="home-module-meta">${esc(m.desc || mitm.text)}</span>
-          </span>
-        </button>
-        <div class="home-module-foot">
-          <span class="home-module-meta"><span class="status-dot ${mitm.cls}"></span> ${esc(mitm.text)}</span>
-          <span class="ver">${esc(m.version)}</span>
-          <button class="btn btn-sm btn-outline-primary home-open" data-detail="${esc(key)}" type="button">查看</button>
-        </div>
-      </article>`;
-  }
-
   const STATUS_FILTERS = [
     { key: 'all', label: '全部' },
     { key: 'new', label: '新加入' },
@@ -1990,7 +1970,8 @@
     const stableKey = typeof x.id === 'string' ? x.id.trim() : '';
     const shelfKey = EXT_ID_RE.test(stableKey) ? stableKey : '';
     const lifeKey = shelfKey || stableKey;
-    const lifecycle = moduleLifecycle(x, lifeKey ? seen[lifeKey] : '');
+    const previous = x.legacyIds?.find(id => seen[id]);
+    const lifecycle = moduleLifecycle(x, lifeKey ? seen[lifeKey] || (previous && seen[previous]) : '');
     const originText = extSourceText(x);
     const tags = Array.isArray(x.tags) ? x.tags.filter((tag) => typeof tag === 'string') : [];
     const visibleTags = tags.slice(0, 3);
@@ -2125,25 +2106,13 @@
     return null;
   }
 
-  // 外部来源访问前的保守校验：只接受 https 且无凭据的原始地址。
-  function extSafeRawUrl(x) {
-    if (typeof x?.rawUrl !== 'string' || !x.rawUrl.trim()) return '';
-    try {
-      const parsed = new URL(x.rawUrl.trim());
-      if (parsed.protocol !== 'https:' || !parsed.hostname || parsed.username || parsed.password) return '';
-      return parsed.href;
-    } catch (_) {
-      return '';
-    }
-  }
-
   function extSourceVerified(x) {
     if (!x || typeof x !== 'object' || x.status === 'removed') return false;
     const source = String(x.source || '').trim();
     if (source === 'kolaflow') return false;
     const id = typeof x.id === 'string' ? x.id.trim() : '';
     if (!EXT_ID_RE.test(id)) return false;
-    return Boolean(extSafeRawUrl(x));
+    return Boolean(safeExternalRawUrl(x.rawUrl));
   }
 
   function extUpdatedLabel(x) {
@@ -2244,7 +2213,7 @@
       ? `同类 ${same.length} · 相关 ${related.length}`
       : '';
     if (unavailable.length) {
-      externalMarkup += unavailable.map(ref => `<div class="other-version-empty">${esc(externalRelationLabel(ref.relation))} · ${esc(ref.id)} 暂未核实来源，无法安装</div>`).join('');
+      externalMarkup += `<div class="other-version-empty">另有 ${unavailable.length} 个关联版本暂未核实来源，无法安装</div>`;
     }
     return `
       <section class="modal-section card other-versions" data-other-versions-for="${esc(readKey(module))}" aria-labelledby="other-versions-title">

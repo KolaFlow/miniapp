@@ -50,7 +50,7 @@ type Module struct {
 
 // appVersion 是 Mini App 的展示版本，由维护者手动递增。
 // 与 BuildID（数据内容哈希）分工：BuildID 管缓存刷新，appVersion 管给用户看的版本更迭。
-const appVersion = "4.1.6"
+const appVersion = "4.1.7"
 
 // changelogEntry 是一条版本变更记录。
 type changelogEntry struct {
@@ -164,6 +164,12 @@ func ParseReleaseMeta(data []byte) (*ReleaseMeta, error) {
 // appChangelog 按版本倒序（新在前），供「我的 → 版本更新日志」展示。
 // 公开仓库仅保留合成示例条目。
 var appChangelog = []changelogEntry{
+	{"4.1.7", "2026-12-23", []string{
+		"模块详情 Sheet 瘦身：移除正文与底部栏重复的「复制链接」「收藏」按钮，分享卡片预览改为按需展开",
+		"统一外部与自研详情 Sheet 容器样式并适配全屏 safe-top 留白",
+		"应用分组内省略重复的「相关版本」副标题，中性化「我的收藏」副标题",
+		"作者列表升级为 iOS Inset Grouped 分组卡片并补充五色和谐 Squircle 首字母徽章",
+	}},
 	{"4.1.6", "2026-12-23", []string{
 		"全屏模式新增顶部渐进式毛玻璃遮罩，防止滚动内容穿透 iOS 状态栏与胶囊",
 		"修复详情底栏「复制链接」图标按钮被写入长文案导致的竖排溢出",

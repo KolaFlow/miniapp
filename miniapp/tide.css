@@ -611,6 +611,7 @@ html[data-theme="dark"] .tide-topic .button {
   align-items: center; padding: 2px 0; text-align: left; background: transparent; color: var(--text);
 }
 .tide-author-name { font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
+.tide-author-hit .meta { display: block; margin: 0; font-size: 12px; color: var(--hint); }
 /* ---- v4.1.7：作者 Inset Grouped 分组卡片 + 五色 Squircle 徽章 + 分组轻副标题 ---- */
 .tide-subgroup-note {
   margin: -4px 2px 8px;

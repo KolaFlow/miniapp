@@ -60,14 +60,19 @@
       "bytes": 952
     },
     {
+      "path": "contracts/release.schema.json",
+      "sha256": "453a59fe8fab473f48c0c412cfd2ca13afdf64f166a732e6231b15b9afd663bd",
+      "bytes": 1354
+    },
+    {
       "path": "contracts/surge-log.schema.json",
       "sha256": "55b0466a845a45599b86ddd500f9b11cb9dbf49b6074602afc197b841478f26d",
       "bytes": 2919
     },
     {
       "path": "internal/artifact/artifact.go",
-      "sha256": "a8973dfdb81b836464314893b2452e584b9513968a5a787df3afc7eb07bb099d",
-      "bytes": 14234
+      "sha256": "7306dec40f2d3c08ce84b6d68862fca95a045fc3141e5c7343e823db0e5224fa",
+      "bytes": 14875
     },
     {
       "path": "internal/artifact/index.template.html",
@@ -81,8 +86,8 @@
     },
     {
       "path": "internal/modulecatalog/modulecatalog.go",
-      "sha256": "38f4606b249abd05d575a613aab5e0ddb93b72e3ffac1f374fdd796bd5874ea1",
-      "bytes": 36688
+      "sha256": "83178f93fea16122a92ebd22eee51e9851649710c92e6be880826e93d633bba9",
+      "bytes": 40871
     },
     {
       "path": "internal/modulecatalog/tabler.template.css",

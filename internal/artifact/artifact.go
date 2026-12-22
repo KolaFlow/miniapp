@@ -59,6 +59,8 @@ type Result struct {
 type Options struct {
 	Extensions      []string
 	ResourceBaseURL string
+	// ReleaseMeta 是可选显式发布展示元数据（JSON 字节）；nil 时使用内置合成样例。
+	ReleaseMeta []byte
 }
 
 // Build renders all deterministic artifacts in memory.
@@ -70,6 +72,17 @@ func Build(base string) (Result, error) {
 func BuildWithOptions(base string, opts Options) (Result, error) {
 	if err := validateSchemas(base); err != nil {
 		return Result{}, err
+	}
+	var release *modulecatalog.ReleaseMeta
+	if opts.ReleaseMeta != nil {
+		if err := validateJSONAgainstSchema(base, "contracts/release.schema.json", "release metadata", opts.ReleaseMeta); err != nil {
+			return Result{}, err
+		}
+		parsed, err := modulecatalog.ParseReleaseMeta(opts.ReleaseMeta)
+		if err != nil {
+			return Result{}, err
+		}
+		release = parsed
 	}
 
 	readme, err := os.ReadFile(filepath.Join(base, "modules", "README.md"))
@@ -99,7 +112,7 @@ func BuildWithOptions(base string, opts Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	miniappArtifacts, err := modulecatalog.BuildArtifacts(mods, links)
+	miniappArtifacts, err := modulecatalog.BuildArtifactsWithRelease(mods, links, release)
 	if err != nil {
 		return Result{}, err
 	}
@@ -172,7 +185,7 @@ func BuildWithOptions(base string, opts Options) (Result, error) {
 		}
 	}
 
-	inputs, err := collectInputs(base, surgeJSON, opts.Extensions)
+	inputs, err := collectInputs(base, surgeJSON, opts.Extensions, opts.ReleaseMeta)
 	if err != nil {
 		return Result{}, err
 	}
@@ -285,7 +298,7 @@ func loadSurgeLog(base string) (surgelog.Doc, error) {
 	return surgelog.DecodeJSON(data)
 }
 
-func collectInputs(base string, surgeJSON []byte, extensions []string) ([]FileRef, error) {
+func collectInputs(base string, surgeJSON []byte, extensions []string, releaseMeta []byte) ([]FileRef, error) {
 	// miniapp/index.html、miniapp/vendor/tabler.css 本身是构建输出（见 manifest.artifacts），
 	// 从模板/内嵌模板重建，不把磁盘旧内容当输入；surge-log.json 同时记入 inputs 与 artifacts，
 	// 保证手改数据会让 manifest 漂移并可被 build --check 发现。
@@ -352,6 +365,9 @@ func collectInputs(base string, surgeJSON []byte, extensions []string) ([]FileRe
 		refs = append(refs, fileRef(name, data))
 	}
 	refs = append(refs, fileRef(SurgeLogJSONPath, surgeJSON))
+	if len(releaseMeta) > 0 {
+		refs = append(refs, fileRef("release-meta.json", releaseMeta))
+	}
 	slices.SortFunc(refs, func(a, b FileRef) int {
 		return strings.Compare(a.Path, b.Path)
 	})

@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"os"
 	"path/filepath"
 
 	"github.com/KolaFlow/KolaFlow_MiniApp/internal/artifact"
@@ -24,6 +25,7 @@ func buildRun(args []string) error {
 	input := flags.String("input", "", "显式输入根目录（默认：向上查找 go.mod 的仓库根）")
 	output := flags.String("output", "", "显式输出目录（默认：<输入根>/miniapp）")
 	baseURL := flags.String("base-url", artifact.DefaultResourceBaseURL, "部署基址，用于校验页面脚本与样式引用")
+	releaseMetaPath := flags.String("release-meta", "", "可选发布展示元数据 JSON 文件（version/codename/changelog）")
 	var extensions extensionFlags
 	flags.Var(&extensions, "extension", "可选本地扩展脚本文件名（位于 <输入根>/miniapp，可重复声明，按顺序注入）")
 	if err := flags.Parse(args); err != nil {
@@ -47,9 +49,21 @@ func buildRun(args []string) error {
 		}
 		outDir = abs
 	}
+	var releaseMeta []byte
+	if *releaseMetaPath != "" {
+		abs, err := filepath.Abs(*releaseMetaPath)
+		if err != nil {
+			return err
+		}
+		releaseMeta, err = os.ReadFile(abs)
+		if err != nil {
+			return fmt.Errorf("读取 release-meta 失败：%w", err)
+		}
+	}
 	opts := artifact.Options{
 		Extensions:      []string(extensions),
 		ResourceBaseURL: *baseURL,
+		ReleaseMeta:     releaseMeta,
 	}
 	return buildMiniapp(base, outDir, *check, opts)
 }

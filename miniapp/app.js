@@ -2517,6 +2517,7 @@
             </div>
             <div>
               <button class="btn btn-sm btn-outline-secondary ext-config-retry" id="ext-config-retry" type="button" hidden>重试</button>
+              <button class="btn btn-sm btn-outline-secondary ext-config-expand" id="ext-config-expand" type="button" disabled aria-pressed="false">全屏阅读</button>
               <button class="btn btn-sm btn-outline-primary ext-config-copy" id="ext-config-copy" type="button" disabled><span class="ext-config-copy-label">复制配置</span></button>
             </div>
           </div>
@@ -2609,6 +2610,8 @@
       status.textContent = `${config.split('\n').length} 行`;
       renderConfigCodeInto(text, config, '暂无内容');
       copy.disabled = !config;
+      const expandBtn = document.getElementById('ext-config-expand');
+      if (expandBtn) expandBtn.disabled = !config;
       // 只做静态文本分析，不执行配置中的任何脚本，也不把原文插入 HTML。
       const info = config ? catalogInspectConfig(config) : null;
       const usable = Boolean(config && info && info.valid);
@@ -3188,6 +3191,16 @@
       return;
     }
     if (e.target.closest('#ext-config-copy')) copyExtConfig();
+    const extExpandBtn = e.target.closest('#ext-config-expand');
+    if (extExpandBtn) {
+      const card = extExpandBtn.closest('.ext-config');
+      if (card) {
+        const expanded = card.classList.toggle('is-fullscreen');
+        extExpandBtn.setAttribute('aria-pressed', String(expanded));
+        extExpandBtn.textContent = expanded ? '退出全屏' : '全屏阅读';
+        haptic('light');
+      }
+    }
   });
   extDetailBodyEl.addEventListener('click', (e) => {
     const btn = e.target?.closest?.('[data-variant-ext-id]');

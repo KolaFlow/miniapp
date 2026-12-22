@@ -50,7 +50,7 @@ type Module struct {
 
 // appVersion 是 Mini App 的展示版本，由维护者手动递增。
 // 与 BuildID（数据内容哈希）分工：BuildID 管缓存刷新，appVersion 管给用户看的版本更迭。
-const appVersion = "4.1.1"
+const appVersion = "4.1.2"
 
 // changelogEntry 是一条版本变更记录。
 type changelogEntry struct {
@@ -164,6 +164,12 @@ func ParseReleaseMeta(data []byte) (*ReleaseMeta, error) {
 // appChangelog 按版本倒序（新在前），供「我的 → 版本更新日志」展示。
 // 公开仓库仅保留合成示例条目。
 var appChangelog = []changelogEntry{
+	{"4.1.2", "2026-12-22", []string{
+		"取消「自研 / 外部」显式双库切换，统一为单一模块库视图并兼容旧链接 ?view=lib / ?view=external",
+		"落地同名模块自研前置排序（方案 B）：全部同名模块均保留展示，同名或显式 relation='same' 时自研优先排前",
+		"彻底淡化来源差异：移除“自研 / 外部”来源角标、分组标题与双库措辞，恢复发现页语义地标",
+		"「我的」页接入 Telegram Bot API 8.0+ 添加到主屏幕（addToHomeScreen）并实时同步添加状态",
+	}},
 	{"4.1.1", "2026-12-22", []string{
 		"Telegram Bot API 8.0+ 移动端启动默认沉浸式全屏（requestFullscreen），动态同步并复位安全区",
 		"底部导航升级为悬浮 Liquid Glass 胶囊底栏，补充 OLED 深海氛围光与 iOS Sheet 景深退后动效",

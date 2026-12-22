@@ -157,8 +157,15 @@ export function runMiniApp(options = {}) {
       },
       focus() {}, blur() {}, select() {}, setSelectionRange() {}, scrollIntoView() {},
       showModal() { el.open = true; },
-      close() { el.open = false; },
-      showPopover() {}, hidePopover() {}, insertAdjacentHTML() {},
+      close() {
+        if (!el.open) return;
+        el.open = false;
+        dispatchEvent(el, 'close', { bubbles: false });
+      },
+      showPopover() {}, hidePopover() {},
+      insertAdjacentHTML(position, html) {
+        if (position === 'beforeend') el.innerHTML += String(html);
+      },
       remove() {
         if (el.parentNode) el.parentNode.children = el.parentNode.children.filter((item) => item !== el);
         el.parentNode = null;
@@ -218,6 +225,7 @@ export function runMiniApp(options = {}) {
   const extDetailFooterEl = getById('ext-detail-footer');
   extDetailEl.appendChild(extDetailBodyEl);
   extDetailEl.appendChild(extDetailFooterEl);
+  extDetailEl.innerHTML = '<button id="ext-detail-close" type="button" aria-label="关闭详情">关闭</button>';
   body.appendChild(getById('modal'));
   body.appendChild(extDetailEl);
   body.appendChild(getById('profile'));
@@ -246,6 +254,7 @@ export function runMiniApp(options = {}) {
       type,
       target,
       currentTarget: null,
+      bubbles: true,
       defaultPrevented: false,
       _stopped: false,
       preventDefault() { event.defaultPrevented = true; },
@@ -253,14 +262,15 @@ export function runMiniApp(options = {}) {
       stopImmediatePropagation() { event._stopped = true; },
       ...init,
     };
-    for (let node = target; node && !event._stopped; node = node.parentNode) {
+    for (let node = target; node; node = event.bubbles ? node.parentNode : null) {
       event.currentTarget = node;
       for (const fn of (node.listeners?.[type] || []).slice()) {
         fn(event);
         if (event._stopped) break;
       }
+      if (event._stopped) break;
     }
-    if (!event._stopped) {
+    if (event.bubbles && !event._stopped) {
       event.currentTarget = document;
       for (const fn of (docListeners[type] || []).slice()) fn(event);
     }

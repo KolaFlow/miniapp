@@ -1,0 +1,28 @@
+name: Bug Report
+description: Report an issue or unexpected behavior in the Mini App frontend or demo.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+        3. See error ...
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: e.g. iOS Telegram version, desktop browser, or demo version/commit.
+    validations:
+      required: false

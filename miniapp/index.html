@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="tokens.css?v=e57fbdb5b2f8">
   <link rel="stylesheet" href="tabler-luma.css?v=2b0a41a75784">
   <link rel="stylesheet" href="app.css?v=800d31338fdf">
-  <link rel="stylesheet" href="tide.css?v=f2f8c5fe362d">
+  <link rel="stylesheet" href="tide.css?v=1136039d920b">
   <link rel="stylesheet" href="detail.css?v=269e4f5773ec">
   <link rel="stylesheet" href="shelf.css?v=901a1a2f3ca0">
   <script>
@@ -63,16 +63,33 @@
   </section>
 
   <section class="explore" id="explore" hidden aria-label="搜索与发现" tabindex="-1">
-    <label class="lookup tide-lookup">
-      <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-search"></use></svg>
-      <input id="explore-search" type="search" placeholder="搜索模块、作者或功能" aria-label="搜索模块、作者或功能" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
-    </label>
-    <div class="tide-kinds" id="explore-kinds" role="group" aria-label="结果分类">
-      <button class="tide-kind" data-explore-kind="all" type="button" aria-pressed="true">全部</button>
-      <button class="tide-kind" data-explore-kind="apps" type="button" aria-pressed="false">应用</button>
-      <button class="tide-kind" data-explore-kind="modules" type="button" aria-pressed="false">模块</button>
-      <button class="tide-kind" data-explore-kind="authors" type="button" aria-pressed="false">作者</button>
-      <button class="tide-kind" data-explore-kind="topics" type="button" aria-pressed="false">专题</button>
+    <div class="explore-cockpit">
+      <div class="lookup tide-lookup">
+        <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-search"></use></svg>
+        <input id="explore-search" type="search" placeholder="搜索模块、作者或功能" aria-label="搜索模块、作者或功能" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+        <button class="lookup-clear" id="explore-search-clear" type="button" aria-label="清空搜索词" hidden>
+          <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-x"></use></svg>
+        </button>
+      </div>
+      <div class="tide-kinds" id="explore-kinds" role="group" aria-label="结果分类">
+        <button class="tide-kind" data-explore-kind="all" type="button" aria-pressed="true">全部</button>
+        <button class="tide-kind" data-explore-kind="apps" type="button" aria-pressed="false">应用</button>
+        <button class="tide-kind" data-explore-kind="modules" type="button" aria-pressed="false">模块</button>
+        <button class="tide-kind" data-explore-kind="authors" type="button" aria-pressed="false">作者</button>
+        <button class="tide-kind" data-explore-kind="topics" type="button" aria-pressed="false">专题</button>
+      </div>
+      <div class="explore-toolbar">
+        <div class="explore-cap-row" id="explore-caps" role="group" aria-label="能力快筛">
+          <button class="explore-cap-chip" data-explore-cap="all" type="button" aria-pressed="true">全部</button>
+          <button class="explore-cap-chip" data-explore-cap="mitmFree" type="button" aria-pressed="false">免 MITM</button>
+          <button class="explore-cap-chip" data-explore-cap="script" type="button" aria-pressed="false">含脚本</button>
+          <button class="explore-cap-chip" data-explore-cap="params" type="button" aria-pressed="false">可配参数</button>
+        </div>
+        <button class="explore-density-btn" id="explore-density-toggle" type="button" aria-pressed="false" aria-label="切换紧凑列表">
+          <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-list-details"></use></svg>
+          <span>舒适</span>
+        </button>
+      </div>
     </div>
     <div id="explore-results" class="tide-results"></div>
   </section>
@@ -345,11 +362,11 @@
 
   <div class="toast" id="toast" role="status" popover="manual"></div>
 
-  <script src="modules-data.js?v=514b0e0a4ba3" defer></script>
+  <script src="modules-data.js?v=a64ec54b024f" defer></script>
   <script src="catalog-core.js?v=826fc3f11188" defer></script>
   <script src="shelf.js?v=090ce7c32593" defer></script>
-  <script src="explore.js?v=a2a63f2c445d" defer></script>
+  <script src="explore.js?v=71327a4466e2" defer></script>
   <script src="console-live.js?v=408a8e3c67d8" defer></script>
-  <script src="app.js?v=9ee62cbd6f3b" defer></script>
+  <script src="app.js?v=e5a08092d1a1" defer></script>
 </body>
 </html>

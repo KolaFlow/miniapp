@@ -1477,12 +1477,6 @@
       !m.abilities.includes('Script') && !m.script);
     const artEl = document.getElementById('tide-art');
     const art = artEl ? artEl.innerHTML : '';
-    const quick = [
-      { label: '去广告', sub: '清爽去干扰', icon: 'shield-lock', topic: '去广告' },
-      { label: '面板', sub: '流量速览', icon: 'chart-bar', topic: '实用面板' },
-      { label: '网络工具', sub: '连通诊断', icon: 'wifi', topic: '网络工具' },
-      { label: '全部模块', sub: '更多模块', icon: 'world', view: 'explore' },
-    ];
     const topicMeta = (topicId, fallbackOwn) => {
       const api = window.__tideExplore;
       const summary = api && typeof api.topicSummary === 'function' ? api.topicSummary(topicId) : null;
@@ -1493,14 +1487,20 @@
     };
     const panelFallback = activeModules.filter((m) => m && (m.category === '面板' || (Array.isArray(m.abilities) && m.abilities.includes('Panel')))).length;
     const netFallback = activeModules.filter((m) => m && ['代理', '其它'].includes(m.category)).length;
+    const quick = [
+      { label: '去广告', sub: '清爽去干扰 · 核心专题', icon: 'shield-lock', topic: '去广告', cls: 'tide-quick-primary', meta: topicMeta('去广告', activeModules.filter((m) => m && m.category === '去广告').length) },
+      { label: '面板', sub: '流量速览', icon: 'chart-bar', topic: '实用面板', cls: '' },
+      { label: '网络工具', sub: '连通诊断', icon: 'wifi', topic: '网络工具', cls: '' },
+      { label: '全部模块', sub: '浏览完整目录与社区模块', icon: 'world', view: 'explore', cls: 'tide-quick-wide', meta: `${activeModules.length} 自研` },
+    ];
     const collections = [
-      { title: '极简无证书套装', desc: '免 MITM 纯规则，开箱即稳', badge: '新手必装', tone: 'is-ok', meta: `${simple.length} 个模块`, topic: '轻量去广告' },
-      { title: '面板与状态监控', desc: '流量余量、延迟与状态速览', badge: '进阶效率', tone: 'is-blue', meta: topicMeta('实用面板', panelFallback), topic: '实用面板' },
-      { title: '网络与社区精选', desc: '代理、分流与社区网络模块', badge: '社区口碑', tone: 'is-plum', meta: topicMeta('网络工具', netFallback), topic: '网络工具' },
+      { num: '01', title: '极简无证书套装', desc: '免 MITM 纯规则，开箱即稳', badge: '新手必装', tone: 'is-ok', cardTone: 'is-tone-ok', meta: `${simple.length} 个模块`, topic: '轻量去广告' },
+      { num: '02', title: '面板与状态监控', desc: '流量余量、延迟与状态速览', badge: '进阶效率', tone: 'is-blue', cardTone: 'is-tone-blue', meta: topicMeta('实用面板', panelFallback), topic: '实用面板' },
+      { num: '03', title: '网络与社区精选', desc: '代理、分流与社区网络模块', badge: '社区口碑', tone: 'is-plum', cardTone: 'is-tone-plum', meta: topicMeta('网络工具', netFallback), topic: '网络工具' },
     ];
     homeContentEl.innerHTML = `
       <button class="lookup tide-lookup tide-home-search" data-home-search type="button">
-        ${svgIcon('search')}<span>搜索模块、作者或功能</span>
+        ${svgIcon('search')}<span>搜索模块、作者或功能</span><kbd class="tide-search-hint">${activeModules.length}</kbd>
       </button>
       <button class="topic tide-topic" data-home-topic="轻量去广告" type="button" aria-label="查看轻量去广告专题，共 ${simple.length} 个模块">
         ${art}
@@ -1512,8 +1512,10 @@
         </span>
       </button>
       <div class="quick tide-quick">
-        ${quick.map((item) => `<button type="button" ${item.topic ? `data-home-topic="${esc(item.topic)}"` : item.view ? `data-home-view="${esc(item.view)}"` : `data-home-scene="${esc(item.scene)}"`}>
-          <span class="tile">${svgIcon(item.icon)}</span><span class="tide-quick-copy"><span>${esc(item.label)}</span><small>${esc(item.sub)}</small></span>
+        ${quick.map((item) => `<button class="${item.cls}" type="button" ${item.topic ? `data-home-topic="${esc(item.topic)}"` : item.view ? `data-home-view="${esc(item.view)}"` : `data-home-scene="${esc(item.scene)}"`}>
+          <span class="tile">${svgIcon(item.icon)}</span>
+          <span class="tide-quick-copy"><span>${esc(item.label)}</span><small>${esc(item.sub)}</small>${item.meta ? `<em class="tide-quick-meta">${esc(item.meta)}</em>` : ''}</span>
+          ${item.cls === 'tide-quick-wide' ? svgIcon('chevron-right') : ''}
         </button>`).join('')}
       </div>
       <section class="tide-collections" aria-label="精选合集">
@@ -1523,7 +1525,8 @@
         </div>
         <div class="tide-collection-rail">
           ${collections.map((c) => `
-            <button class="tide-collection-card" type="button" ${c.topic ? `data-home-topic="${esc(c.topic)}"` : `data-home-scene="${esc(c.scene)}"`}>
+            <button class="tide-collection-card ${c.cardTone}" type="button" ${c.topic ? `data-home-topic="${esc(c.topic)}"` : `data-home-scene="${esc(c.scene)}"`}>
+              <span class="tide-collection-num" aria-hidden="true">${esc(c.num)}</span>
               <span class="tide-collection-top">
                 <span class="tide-pill ${c.tone}">${esc(c.badge)}</span>
                 <span class="tide-collection-count">${esc(c.meta)}</span>
@@ -6775,4 +6778,26 @@
     btn.classList.add('is-popping');
     setTimeout(() => btn.classList.remove('is-popping'), 380);
   });
+
+  // v4.3.1：主视觉卡片轻盈指针高光跟随（仅在启用动效且存在指针时生效）。
+  if (homeContentEl && typeof homeContentEl.addEventListener === 'function') {
+    homeContentEl.addEventListener('pointermove', (event) => {
+      if (document.documentElement.dataset.motion === 'off') return;
+      const topicEl = event.target?.closest?.('.tide-topic');
+      if (!topicEl || !topicEl.getBoundingClientRect || !topicEl.style?.setProperty) return;
+      const rect = topicEl.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const gx = Math.max(0, Math.min(100, ((event.clientX - rect.left) / rect.width) * 100));
+      const gy = Math.max(0, Math.min(100, ((event.clientY - rect.top) / rect.height) * 100));
+      topicEl.style.setProperty('--gx', `${gx.toFixed(1)}%`);
+      topicEl.style.setProperty('--gy', `${gy.toFixed(1)}%`);
+    }, { passive: true });
+    homeContentEl.addEventListener('pointerleave', () => {
+      const topicEl = homeContentEl.querySelector?.('.tide-topic');
+      if (topicEl?.style?.removeProperty) {
+        topicEl.style.removeProperty('--gx');
+        topicEl.style.removeProperty('--gy');
+      }
+    }, { passive: true });
+  }
 })();

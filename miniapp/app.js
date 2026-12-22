@@ -6200,7 +6200,7 @@
       </div>
       <nav class="shelf-card" aria-label="收藏与关注">
         <div class="shelf-section-head"><h3 class="shelf-section-title">收藏与关注</h3></div>
-        ${entryRow('favs', 'bookmark', '我的收藏', `自研 ${selfFav} 个 · 外部 ${extFav} 个，包含两种来源`, `<span data-shelf-count="favs">${selfFav + extFav}</span>`)}
+        ${entryRow('favs', 'bookmark', '我的收藏', (selfFav + extFav) ? `已收藏 ${selfFav + extFav} 个模块` : '点击书签即可收藏常用模块', `<span data-shelf-count="favs">${selfFav + extFav}</span>`)}
         ${entryRow('following', 'heart', '关注模块', updateCount ? `${updateCount} 个已关注模块有版本变化` : '按稳定 ID 记录上次查看版本', `<span data-shelf-count="following">${followingCount}</span>`)}
         ${entryRow('authorsFollowed', 'users', '关注作者', '按作者署名分组，不视为已认证用户', `<span data-shelf-count="authors">${authorCount}</span>`)}
         ${entryRow('updates', 'refresh', '版本更新', updateCount ? `${updateCount} 个关注模块有更新` : '暂无版本变化', `<span data-shelf-count="updates">${updateCount}</span>`)}

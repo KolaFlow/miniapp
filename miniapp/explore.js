@@ -541,7 +541,7 @@
     return `<span class="tide-owner">相关版本：${esc([...new Set(names)].join('、'))}</span>`;
   }
 
-  function extRow(x, index) {
+  function extRow(x, index, opts = {}) {
     if (!x || typeof x !== 'object') return '';
     const key = extKeyFor(x);
     const id = stableExtId(x);
@@ -549,7 +549,7 @@
     const author = String(x.author || '').trim();
     const category = extCategory(x);
     const version = versionLabel(x.version, true);
-    const owners = ownersLabel(index, id);
+    const owners = opts.hideOwners ? '' : ownersLabel(index, id);
     return `<article class="tide-item">
       <button class="hit tide-item-hit" type="button" data-explore-ext="${esc(key)}" aria-label="查看 ${esc(name)} 详情" title="查看 ${esc(name)} 详情">
         ${extPic(x)}
@@ -712,8 +712,8 @@
         ${icon('chevron-right')}
       </button>
       ${group('自研模块', '自研', own, ownRow, APP_CHILD_LIMIT)}
-      ${group('同类模块', '外部同类', same, (x) => extRow(x, index), APP_CHILD_LIMIT, '同 App、同主要功能；仅作对照。')}
-      ${group('相关模块', '相关功能（非替代）', related, (x) => extRow(x, index), APP_CHILD_LIMIT, '功能相关但不是直接替代品。')}
+      ${group('同类模块', '外部同类', same, (x) => extRow(x, index, { hideOwners: true }), APP_CHILD_LIMIT, '同 App、同主要功能；仅作对照。')}
+      ${group('相关模块', '相关功能（非替代）', related, (x) => extRow(x, index, { hideOwners: true }), APP_CHILD_LIMIT, '功能相关但不是直接替代品。')}
     </article>`;
   }
 
@@ -976,8 +976,8 @@
       <p class="tide-app-scope">应用收录范围：自研、外部同类与相关功能（非替代）分组展示；相关功能只是功能相关，不是替代品。</p>
       ${statusNote()}
       ${own.length ? `<div class="tide-subgroup"><h3>自研 <span>${own.length}</span></h3><div class="tide-items">${own.slice(0, state.limit).map(ownRow).join('')}</div>${own.length > state.limit ? moreButton(own.length - state.limit) : ''}</div>` : ''}
-      ${same.length ? `<div class="tide-subgroup"><h3>外部同类 <span>${same.length}</span></h3><p class="tide-note">同 App、同主要功能；仅作对照。</p><div class="tide-items">${same.slice(0, state.limit).map((x) => extRow(x, index)).join('')}</div>${same.length > state.limit ? moreButton(same.length - state.limit) : ''}</div>` : ''}
-      ${related.length ? `<div class="tide-subgroup"><h3>相关功能（非替代） <span>${related.length}</span></h3><p class="tide-note">功能相关但不是直接替代品。</p><div class="tide-items">${related.slice(0, state.limit).map((x) => extRow(x, index)).join('')}</div>${related.length > state.limit ? moreButton(related.length - state.limit) : ''}</div>` : ''}
+      ${same.length ? `<div class="tide-subgroup"><h3>外部同类 <span>${same.length}</span></h3><p class="tide-subgroup-note">同 App、同主要功能；仅作对照。</p><div class="tide-items">${same.slice(0, state.limit).map((x) => extRow(x, index, { hideOwners: true })).join('')}</div>${same.length > state.limit ? moreButton(same.length - state.limit) : ''}</div>` : ''}
+      ${related.length ? `<div class="tide-subgroup"><h3>相关功能（非替代） <span>${related.length}</span></h3><p class="tide-subgroup-note">功能相关但不是直接替代品。</p><div class="tide-items">${related.slice(0, state.limit).map((x) => extRow(x, index, { hideOwners: true })).join('')}</div>${related.length > state.limit ? moreButton(related.length - state.limit) : ''}</div>` : ''}
       ${!own.length && !same.length && !related.length ? emptyMarkup('这个应用暂无可展示模块') : ''}`;
   }
 

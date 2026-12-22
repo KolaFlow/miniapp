@@ -54,6 +54,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   padding: calc(8px + var(--safe-top)) 18px 0;
   background: transparent;
 }
+html[data-fullscreen="1"] .hero {
+  padding-block-start: var(--safe-top);
+}
 .hero-top {
   position: sticky; inset-block-start: 0; z-index: 35;
   min-block-size: 58px; gap: 8px; align-items: center;

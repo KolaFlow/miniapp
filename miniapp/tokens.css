@@ -189,8 +189,9 @@
     --bsea: #167b91;
 
     /* Platform layer: Telegram safe areas and stable viewport. */
-    --safe-top: max(env(safe-area-inset-top, 0px), var(--tg-content-safe-area-inset-top, 0px));
-    --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--tg-content-safe-area-inset-bottom, 0px));
+    /* Bot API 8.0+ 全屏下 contentSafeAreaInset 相对 safeAreaInset 计算，需累加避让系统栏与顶部胶囊。 */
+    --safe-top: calc(max(env(safe-area-inset-top, 0px), var(--tg-safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px));
+    --safe-bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px)) + var(--tg-content-safe-area-inset-bottom, 0px));
     --vh: var(--tg-viewport-stable-height, 100svh);
   }
 

@@ -1470,7 +1470,7 @@
       { label: '去广告', sub: '清爽去干扰', icon: 'shield-lock', topic: '去广告' },
       { label: '面板', sub: '流量速览', icon: 'chart-bar', topic: '实用面板' },
       { label: '网络工具', sub: '连通诊断', icon: 'wifi', topic: '网络工具' },
-      { label: '外部库', sub: '更多模块', icon: 'world', scene: 'external' },
+      { label: '全部模块', sub: '更多模块', icon: 'world', view: 'explore' },
     ];
     const topicMeta = (topicId, fallbackOwn) => {
       const api = window.__tideExplore;
@@ -1501,7 +1501,7 @@
         </span>
       </button>
       <div class="quick tide-quick">
-        ${quick.map((item) => `<button type="button" ${item.topic ? `data-home-topic="${esc(item.topic)}"` : `data-home-scene="${esc(item.scene)}"`}>
+        ${quick.map((item) => `<button type="button" ${item.topic ? `data-home-topic="${esc(item.topic)}"` : item.view ? `data-home-view="${esc(item.view)}"` : `data-home-scene="${esc(item.scene)}"`}>
           <span class="tile">${svgIcon(item.icon)}</span><span class="tide-quick-copy"><span>${esc(item.label)}</span><small>${esc(item.sub)}</small></span>
         </button>`).join('')}
       </div>
@@ -1523,7 +1523,7 @@
         </div>
       </section>
       <div class="line tide-line">
-        <h2>最近更新（仅自研）</h2>
+        <h2>最近更新</h2>
         <button class="link tide-link" data-home-view="explore" type="button">全部模块${svgIcon('chevron-right')}</button>
       </div>
       <div class="tide-home-list">
@@ -4828,6 +4828,8 @@
   }
 
   function switchView(v, silent, opts = {}) {
+    // 兼容旧链接 ?view=lib / ?view=external，统一收敛到单一模块库视图 explore。
+    if ((v === 'lib' || v === 'external') && !opts.preserveLegacyView) v = 'explore';
     if (view !== v) invalidateLinkCopy();
     if (!VIEWS.has(v)) return;
     const changed = view !== v;
@@ -6034,15 +6036,34 @@
           <span><b>用户控制台</b><small>查看当前账号与小程序状态</small></span>
           <span class="chev" aria-hidden="true">${svgIcon('chevron-right')}</span>
         </button>
+        ${inTelegram && supports('8.0') && typeof tg.addToHomeScreen === 'function' ? `
+        <button class="btn btn-outline-secondary console-entry" id="home-screen-entry" type="button"
+          aria-label="添加到主屏幕">
+          ${svgIcon('device-mobile')}
+          <span><b id="home-screen-title">添加到主屏幕</b><small id="home-screen-sub">从桌面快捷直达 KolaFlow</small></span>
+          <span class="chev" aria-hidden="true">${svgIcon('chevron-right')}</span>
+        </button>` : ''}
       </div>
       <div id="profile-extension-slot" class="profile-extension-slot" data-profile-slot></div>
       <nav class="shelf-card" aria-label="帮助与关于">
         <div class="shelf-section-head"><h3 class="shelf-section-title">帮助与关于</h3></div>
-        ${entryRow('help', 'info-circle', '帮助与安装指引', '身份、会员、自研导入与外部模块说明')}
+        ${entryRow('help', 'info-circle', '帮助与安装指引', '身份、会员与模块导入说明')}
         ${entryRow('changelog', 'file-text', '小程序更新日志', `当前版本 v${version} · Tide 潮汐`)}
-        ${entryRow('external', 'world', '浏览外部模块', '社区模块索引与源站安装')}
         ${entryRow('about', 'sparkles', '关于 KolaFlow', `版本 v${version} · 数据与权限说明`)}
       </nav>`;
+    if (inTelegram && supports('8.0') && typeof tg.checkHomeScreenStatus === 'function') {
+      try {
+        tg.checkHomeScreenStatus((status) => {
+          const title = document.getElementById('home-screen-title');
+          const sub = document.getElementById('home-screen-sub');
+          if (!title || !sub) return;
+          if (status === 'added') {
+            title.textContent = '已添加到主屏幕';
+            sub.textContent = '可从设备桌面直接打开 KolaFlow';
+          }
+        });
+      } catch (_) { /* 旧客户端忽略 */ }
+    }
     const img = document.getElementById('profile-avatar');
     const initial = document.getElementById('profile-initial');
     const fallback = () => { img.hidden = true; initial.hidden = false; };
@@ -6153,6 +6174,15 @@
   }
 
   document.getElementById('profile').addEventListener('click', (e) => {
+    if (e.target.closest('#home-screen-entry')) {
+      haptic('medium');
+      try {
+        if (typeof tg.addToHomeScreen === 'function') tg.addToHomeScreen();
+      } catch (_) {
+        toast('当前客户端暂不支持添加到主屏幕');
+      }
+      return;
+    }
     if (e.target.closest('#user-console-entry')) {
       const url = new URL(location.href);
       url.searchParams.set('view', 'console');

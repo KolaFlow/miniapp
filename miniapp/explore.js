@@ -479,37 +479,83 @@
     </article>`;
   }
 
+  function ownNameGroupKey(name) {
+    return normalize(name);
+  }
+
+  // 方案 B 统一排序：自研与外部模块均保留展示；同名（或显式 relation='same'）时自研强制排在前面。
+  function mergeUnifiedModules(own, external, index) {
+    const unique = uniqueDirectHits(own, external);
+    const entries = [];
+    const firstOwnIndex = new Map();
+    const ownIdToGroup = new Map();
+
+    unique.own.forEach((m, idx) => {
+      const key = ownNameGroupKey(m?.name);
+      const groupKey = key || `__own_${idx}`;
+      if (!firstOwnIndex.has(groupKey)) firstOwnIndex.set(groupKey, entries.length);
+      const oid = stableOwnId(m);
+      if (oid) ownIdToGroup.set(oid, groupKey);
+      entries.push({ type: 'own', item: m, groupKey, order: entries.length });
+    });
+
+    unique.external.forEach((x, idx) => {
+      let groupKey = ownNameGroupKey(x?.name);
+      const eid = stableExtId(x);
+      if (eid && index && typeof index.owners === 'function') {
+        try {
+          const owners = index.owners(eid) || [];
+          const sameOwner = owners.find((o) => o && o.relation !== 'related' && o.module);
+          if (sameOwner) {
+            const sameKey = ownNameGroupKey(sameOwner.module.name);
+            const oid = stableOwnId(sameOwner.module);
+            if (oid && ownIdToGroup.has(oid)) groupKey = ownIdToGroup.get(oid);
+            else if (sameKey && firstOwnIndex.has(sameKey)) groupKey = sameKey;
+          }
+        } catch { /* 忽略 */ }
+      }
+      if (!groupKey) groupKey = `__ext_${idx}`;
+      entries.push({ type: 'ext', item: x, groupKey, order: entries.length });
+    });
+
+    entries.sort((a, b) => {
+      const ga = firstOwnIndex.has(a.groupKey) ? firstOwnIndex.get(a.groupKey) : a.order;
+      const gb = firstOwnIndex.has(b.groupKey) ? firstOwnIndex.get(b.groupKey) : b.order;
+      if (ga !== gb) return ga - gb;
+      if (a.type !== b.type) return a.type === 'own' ? -1 : 1;
+      return a.order - b.order;
+    });
+    return entries;
+  }
+
+  function renderUnifiedRow(entry, index) {
+    return entry.type === 'own' ? ownRow(entry.item) : extRow(entry.item, index);
+  }
+
   function ownersLabel(index, id) {
     if (!id || !index || typeof index.owners !== 'function') return '';
     let owners = [];
     try { owners = index.owners(id) || []; } catch { owners = []; }
     const names = owners.map((entry) => entry?.module?.name).filter(Boolean);
     if (!names.length) return '';
-    const sameOwners = owners.filter((entry) => entry?.relation !== 'related').map((entry) => entry?.module?.name).filter(Boolean);
-    const label = sameOwners.length ? '已有自研版' : '相关自研版';
-    return `<span class="tide-owner">${label}：${esc([...new Set(names)].join('、'))}</span>`;
+    return `<span class="tide-owner">相关版本：${esc([...new Set(names)].join('、'))}</span>`;
   }
 
   function extRow(x, index) {
     if (!x || typeof x !== 'object') return '';
     const key = extKeyFor(x);
     const id = stableExtId(x);
-    const name = String(x.name || '外部模块');
-    const author = String(x.author || '').trim() || '社区作者';
+    const name = String(x.name || '模块');
+    const author = String(x.author || '').trim();
     const category = extCategory(x);
     const version = versionLabel(x.version, true);
-    const rawSourceName = String(x.sourceName || '').trim();
-    const rawSource = String(x.source || '').trim();
-    const source = rawSourceName
-      ? rawSourceName
-      : ((rawSource && !/zhiaon/i.test(rawSource) && rawSource !== 'community') ? rawSource : '社区来源');
     const owners = ownersLabel(index, id);
-    return `<article class="tide-item tide-item-ext">
+    return `<article class="tide-item">
       <button class="hit tide-item-hit" type="button" data-explore-ext="${esc(key)}" aria-label="查看 ${esc(name)} 详情" title="查看 ${esc(name)} 详情">
         ${extPic(x)}
         <span class="content tide-item-copy">
           <span class="title tide-item-title"><span class="name">${esc(name)}</span>${version ? `<span class="ver">${esc(version)}</span>` : ''}</span>
-          <span class="meta tide-pills"><span class="tide-pill is-ext">外部</span><span class="tide-pill">${esc(category)}</span><span class="tide-meta-note">${esc(author)} · ${esc(source)}</span></span>
+          <span class="meta tide-pills"><span class="tide-pill">${esc(category)}</span>${author ? `<span class="tide-meta-note">${esc(author)}</span>` : ''}</span>
           ${owners}
         </span>
       </button>
@@ -571,10 +617,10 @@
     const st = externalStatus();
     const unique = uniqueDirectHits(result.own, result.external);
     const own = unique.own.length;
-    if (!st.loaded && st.pending) return `自研 ${own} · 外部库加载中…`;
-    if (!st.loaded && st.failed) return `自研 ${own} · 外部库暂不可用`;
-    const ext = unique.external.length;
-    return `自研 ${own} · 外部 ${ext}${st.stale ? '（离线缓存）' : ''}`;
+    if (!st.loaded && st.pending) return `已载入 ${own} · 更多模块加载中…`;
+    if (!st.loaded && st.failed) return `已载入 ${own} 个模块`;
+    const total = own + unique.external.length;
+    return `共 ${total} 个模块${st.stale ? '（离线缓存）' : ''}`;
   }
 
   function tagOrClear(query) {
@@ -703,17 +749,13 @@
   }
 
   function renderModulesSection(own, external, index, limit, title = '模块') {
-    const unique = uniqueDirectHits(own, external);
-    const ownList = unique.own;
-    const extList = unique.external;
-    if (!ownList.length && !extList.length) return '';
-    const ownVisible = ownList.slice(0, limit);
-    const extVisibleList = extList.slice(0, limit);
-    const remaining = (ownList.length - ownVisible.length) + (extList.length - extVisibleList.length);
+    const merged = mergeUnifiedModules(own, external, index);
+    if (!merged.length) return '';
+    const visible = merged.slice(0, limit);
+    const remaining = merged.length - visible.length;
     return `<section class="tide-section" aria-label="${esc(title)}">
       ${sectionHead(title)}
-      ${ownVisible.length ? `<p class="mini tide-mini">KolaFlow 自研</p><div class="tide-items">${ownVisible.map(ownRow).join('')}</div>` : ''}
-      ${extVisibleList.length ? `<p class="mini tide-mini">社区模块库</p><div class="tide-items">${extVisibleList.map((x) => extRow(x, index)).join('')}</div>` : ''}
+      <div class="tide-items">${visible.map((entry) => renderUnifiedRow(entry, index)).join('')}</div>
       ${moreButton(remaining)}
     </section>`;
   }
@@ -773,24 +815,19 @@
       }
       return statusNote() + renderModulesSection(all.own, all.external, index, state.limit, '模块');
     }
-    // 全部视图：首屏直接给出可操作模块，再提供专题与真实搜索建议。
-    const ownVisible = all.own.slice(0, state.limit);
-    const extVisibleList = all.external.slice(0, state.limit);
-    const remaining = (all.own.length - ownVisible.length) + (all.external.length - extVisibleList.length);
+    // 全部视图：统一模块列表（方案 B 同名自研前置），淡化来源区分。
+    const merged = mergeUnifiedModules(all.own, all.external, index);
+    const visible = merged.slice(0, state.limit);
+    const remaining = merged.length - visible.length;
     return `${statusNote()}
-      ${ownVisible.length ? `<section class="tide-section" aria-label="最近模块">
+      ${visible.length ? `<section class="tide-section" aria-label="全部模块">
         ${sectionHead('全部模块', `<span class="meta">${sourceSummary({ own: all.own, external: st.loaded ? all.external : [] })}</span>`)}
-        <p class="mini tide-mini">KolaFlow 自研</p>
-        <div class="tide-items">${ownVisible.map(ownRow).join('')}</div>
-      </section>` : ''}
-      ${all.external.length ? `<section class="tide-section" aria-label="外部模块">
-        <p class="mini tide-mini">社区模块库</p>
-        <div class="tide-items">${extVisibleList.map((x) => extRow(x, index)).join('')}</div>
+        <div class="tide-items">${visible.map((entry) => renderUnifiedRow(entry, index)).join('')}</div>
       </section>` : ''}
       ${moreButton(remaining)}
       ${renderTopicsList(TOPICS, all)}
       ${renderSuggestions(all, index, state.limit)}
-      ${!ownVisible.length && !all.external.length && !(!st.loaded && st.pending) ? emptyMarkup('目录中暂时没有可展示的模块') : ''}`;
+      ${!visible.length && !(!st.loaded && st.pending) ? emptyMarkup('目录中暂时没有可展示的模块') : ''}`;
   }
 
   function emptyMarkup(title, text = '') {
@@ -858,12 +895,12 @@
     const st = externalStatus();
     const own = all.own.filter((m) => topic.own(m));
     const external = all.external.filter((x) => topic.external(x));
-    const ownVisible = own.slice(0, state.limit);
-    const extVisibleList = external.slice(0, state.limit);
-    const remaining = (own.length - ownVisible.length) + (external.length - extVisibleList.length);
+    const merged = mergeUnifiedModules(own, external, index);
+    const visible = merged.slice(0, state.limit);
+    const remaining = merged.length - visible.length;
     const countText = st.loaded
-      ? `自研 ${own.length} · 外部 ${external.length}`
-      : (!st.failed ? `自研 ${own.length} · 外部加载中…` : `自研 ${own.length} · 外部暂不可用`);
+      ? `共 ${merged.length} 个模块`
+      : (!st.failed ? `已载入 ${own.length} · 更多加载中…` : `共 ${own.length} 个模块`);
     return `${backMarkup('返回')}
       <header class="tide-detail-head">
         <span class="tile">${icon(topic.icon)}</span>
@@ -871,10 +908,9 @@
       </header>
       <div class="line tide-line"><span class="meta" role="status">${esc(countText)}</span></div>
       ${statusNote()}
-      ${ownVisible.length ? `<p class="mini tide-mini">KolaFlow 自研</p><div class="tide-items">${ownVisible.map(ownRow).join('')}</div>` : ''}
-      ${external.length ? `<p class="mini tide-mini">社区模块库</p><div class="tide-items">${extVisibleList.map((x) => extRow(x, index)).join('')}</div>` : ''}
+      ${visible.length ? `<div class="tide-items">${visible.map((entry) => renderUnifiedRow(entry, index)).join('')}</div>` : ''}
       ${moreButton(remaining)}
-      ${!own.length && !external.length && !(!st.loaded && st.pending) ? emptyMarkup('这个专题暂时没有模块', '筛选规则保持真实，不会用占位条目凑数。') : ''}`;
+      ${!merged.length && !(!st.loaded && st.pending) ? emptyMarkup('这个专题暂时没有模块', '筛选规则保持真实，不会用占位条目凑数。') : ''}`;
   }
 
   function findApp(index, key) {
@@ -923,21 +959,20 @@
     const name = String(authorName || '').trim();
     const st = externalStatus();
     const { own, external } = modulesForAuthor(index, name);
-    const ownVisible = own.slice(0, state.limit);
-    const extVisibleList = external.slice(0, state.limit);
-    const remaining = (own.length - ownVisible.length) + (external.length - extVisibleList.length);
+    const merged = mergeUnifiedModules(own, external, index);
+    const visible = merged.slice(0, state.limit);
+    const remaining = merged.length - visible.length;
     const countText = st.loaded
-      ? `共 ${own.length + external.length} 个模块`
-      : (!st.failed ? `自研 ${own.length} · 外部加载中…` : `自研 ${own.length} · 外部暂不可用`);
-    const hasAny = own.length || external.length;
+      ? `共 ${merged.length} 个模块`
+      : (!st.failed ? `已载入 ${own.length} · 更多加载中…` : `共 ${own.length} 个模块`);
+    const hasAny = merged.length > 0;
     return `${backMarkup('返回')}
       <header class="tide-detail-head tide-author-head">
         <div><h1>${esc(name || '作者')}</h1><p class="meta">${esc(countText)}</p></div>
         ${name ? authorFollowButton(name) : ''}
       </header>
       ${statusNote()}
-      ${ownVisible.length ? `<p class="mini tide-mini">KolaFlow 自研</p><div class="tide-items">${ownVisible.map(ownRow).join('')}</div>` : ''}
-      ${external.length ? `<p class="mini tide-mini">社区模块库</p><div class="tide-items">${extVisibleList.map((x) => extRow(x, index)).join('')}</div>` : ''}
+      ${visible.length ? `<div class="tide-items">${visible.map((entry) => renderUnifiedRow(entry, index)).join('')}</div>` : ''}
       ${moreButton(remaining)}
       ${!hasAny && !(!st.loaded && st.pending) ? emptyMarkup('没有找到这位作者的模块', '署名来自模块原始作者字段，不按显示名推断。') : ''}`;
   }
@@ -1002,14 +1037,16 @@
     if (kind === 'history') {
       body = `<div class="tide-items">${visible.map(({ item, type }) => (type === 'own' ? ownRow(item) : extRow(item, index))).join('')}</div>`;
     } else if (kind === 'updates') {
-      body = `${ownRows.length ? `<p class="mini tide-mini">KolaFlow 自研</p><div class="tide-items">${ownRows.map(({ item, id }) => `<div class="tide-update-wrap" data-update-id="${esc(id)}">${pendingTag(id)}${ownRow(item)}</div>`).join('')}</div>` : ''}
-        ${extRows.length ? `<p class="mini tide-mini">社区模块库</p><div class="tide-items">${extRows.map(({ item, id }) => `<div class="tide-update-wrap" data-update-id="${esc(id)}">${pendingTag(id)}${extRow(item, index)}</div>`).join('')}</div>` : ''}`;
+      body = visible.length
+        ? `<div class="tide-items">${visible.map(({ item, type, id }) => `<div class="tide-update-wrap" data-update-id="${esc(id)}">${pendingTag(id)}${type === 'own' ? ownRow(item) : extRow(item, index)}</div>`).join('')}</div>`
+        : '';
     } else {
-      body = `${ownRows.length ? `<p class="mini tide-mini">KolaFlow 自研</p><div class="tide-items">${ownRows.map(({ item }) => ownRow(item)).join('')}</div>` : ''}
-        ${extRows.length ? `<p class="mini tide-mini">社区模块库</p><div class="tide-items">${extRows.map(({ item }) => extRow(item, index)).join('')}</div>` : ''}`;
+      body = visible.length
+        ? `<div class="tide-items">${visible.map(({ item, type }) => (type === 'own' ? ownRow(item) : extRow(item, index))).join('')}</div>`
+        : '';
     }
     return `${backMarkup('返回')}
-      <header class="tide-detail-head"><div><h1>${esc(label)}</h1><p class="meta">${esc(kind === 'favs' ? '自研收藏与外部书签统一在此查看' : '按书架记录展示，不伪造数量')}</p></div></header>
+      <header class="tide-detail-head"><div><h1>${esc(label)}</h1><p class="meta">${esc(kind === 'favs' ? '收藏的模块统一在此查看' : '按书架记录展示，不伪造数量')}</p></div></header>
       ${statusNote()}
       ${pendingExt ? `<div class="tide-note tide-loading" role="status">${icon('loader-2', 'tabler-icon-sm')}<span>外部库加载中，部分条目稍后出现…</span></div>` : ''}
       ${failedExt ? `<div class="tide-error" role="alert"><span>外部索引加载失败，部分外部条目暂时无法显示</span><button class="link tide-link" type="button" data-explore-retry>重试</button></div>` : ''}

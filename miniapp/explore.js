@@ -451,7 +451,7 @@
   }
 
   function ownFactsPills(m) {
-    const pills = ['<span class="tide-pill is-own">自研</span>'];
+    const pills = [];
     const abilities = Array.isArray(m?.abilities) ? m.abilities : [];
     if (m?.mitm === '不需要') pills.push('<span class="tide-pill is-ok">免 MITM</span>');
     else if (m?.mitm === '需要') pills.push('<span class="tide-pill is-warn">需 MITM</span>');
@@ -490,22 +490,22 @@
     const firstOwnIndex = new Map();
     const ownIdToGroup = new Map();
 
-    unique.own.forEach((m, idx) => {
+    unique.own.forEach((m) => {
       const key = ownNameGroupKey(m?.name);
-      const groupKey = key || `__own_${idx}`;
+      const groupKey = key || Symbol('own');
       if (!firstOwnIndex.has(groupKey)) firstOwnIndex.set(groupKey, entries.length);
       const oid = stableOwnId(m);
       if (oid) ownIdToGroup.set(oid, groupKey);
       entries.push({ type: 'own', item: m, groupKey, order: entries.length });
     });
 
-    unique.external.forEach((x, idx) => {
+    unique.external.forEach((x) => {
       let groupKey = ownNameGroupKey(x?.name);
       const eid = stableExtId(x);
       if (eid && index && typeof index.owners === 'function') {
         try {
           const owners = index.owners(eid) || [];
-          const sameOwner = owners.find((o) => o && o.relation !== 'related' && o.module);
+          const sameOwner = owners.find((o) => o && o.relation === 'same' && o.module);
           if (sameOwner) {
             const sameKey = ownNameGroupKey(sameOwner.module.name);
             const oid = stableOwnId(sameOwner.module);
@@ -514,7 +514,7 @@
           }
         } catch { /* 忽略 */ }
       }
-      if (!groupKey) groupKey = `__ext_${idx}`;
+      if (!groupKey) groupKey = Symbol('ext');
       entries.push({ type: 'ext', item: x, groupKey, order: entries.length });
     });
 

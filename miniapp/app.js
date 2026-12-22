@@ -1422,7 +1422,7 @@
   }
 
   function tideFactsPills(m) {
-    const pills = ['<span class="tide-pill is-own">自研</span>'];
+    const pills = [];
     const abilities = Array.isArray(m?.abilities) ? m.abilities : [];
     if (m?.mitm === '不需要') pills.push('<span class="tide-pill is-ok">免 MITM</span>');
     else if (m?.mitm === '需要') pills.push('<span class="tide-pill is-warn">需 MITM</span>');
@@ -3646,6 +3646,12 @@
         tg.onEvent('fullscreenChanged', syncTgSafeArea);
         tg.onEvent('contentSafeAreaChanged', syncTgSafeArea);
         tg.onEvent('safeAreaChanged', syncTgSafeArea);
+        tg.onEvent('homeScreenAdded', () => {
+          const title = document.getElementById('home-screen-title');
+          const sub = document.getElementById('home-screen-sub');
+          if (title) title.textContent = '已添加到主屏幕';
+          if (sub) sub.textContent = '可从设备桌面直接打开 KolaFlow';
+        });
         tg.onEvent('gyroscopeChanged', () => {
           if (view !== 'home' || document.hidden || reduceMotion?.matches) return;
           const x = Math.max(-6, Math.min(6, (Number(tg.Gyroscope?.y) || 0) * 1.4));
@@ -6051,13 +6057,16 @@
         ${entryRow('changelog', 'file-text', '小程序更新日志', `当前版本 v${version} · Tide 潮汐`)}
         ${entryRow('about', 'sparkles', '关于 KolaFlow', `版本 v${version} · 数据与权限说明`)}
       </nav>`;
-    if (inTelegram && supports('8.0') && typeof tg.checkHomeScreenStatus === 'function') {
+    if (supports('8.0') && typeof tg.checkHomeScreenStatus === 'function') {
       try {
         tg.checkHomeScreenStatus((status) => {
+          const entry = document.getElementById('home-screen-entry');
           const title = document.getElementById('home-screen-title');
           const sub = document.getElementById('home-screen-sub');
-          if (!title || !sub) return;
-          if (status === 'added') {
+          if (!entry || !title || !sub) return;
+          if (status === 'unsupported') {
+            entry.hidden = true;
+          } else if (status === 'added') {
             title.textContent = '已添加到主屏幕';
             sub.textContent = '可从设备桌面直接打开 KolaFlow';
           }
@@ -6088,10 +6097,9 @@
       <div class="modal-section card">
         <ol class="shelf-help-list">
           <li>在 Telegram 内打开小程序，等待身份与会员状态确认；浏览对所有 Telegram 用户开放。</li>
-          <li>自研库：打开模块详情，会员可一键导入 Surge 或复制个人配置链接。</li>
-          <li>外部库：查看原始配置并跳转源站；外部模块由社区作者维护，导入前请核对脚本与 MITM 范围。</li>
-          <li>收藏、关注与最近浏览保存在当前设备当前账号，不会上传；自研收藏沿用原有偏好同步。</li>
-          <li>导入权限未解锁时，按提示加入讨论群、关注频道并启动 bot，然后刷新状态。</li>
+          <li>打开任意模块详情可查看声明与说明；导入 Surge 前请核对脚本与 MITM 范围。</li>
+          <li>受保护模块的导入与复制需加入讨论群、关注频道并启动 bot 后解锁。</li>
+          <li>收藏、关注与最近浏览保存在当前设备当前账号，不会上传；原有偏好同步保持不变。</li>
         </ol>
         <div class="shelf-note">本页不显示任何登录凭据。若会话过期，请重新验证或从机器人重新打开小程序。</div>
         <button class="btn btn-outline-secondary" id="help-perm" type="button" style="margin-top:10px">查看权限状态</button>
@@ -6108,19 +6116,18 @@
     const version = String(window.APP_VERSION || '?');
     modalTitle.textContent = '关于 KolaFlow';
     modalSub.textContent = `Mini App v${esc(version)} · Tide 潮汐`;
-    const extLabel = extAll.length ? `已载入 ${extAll.length} 个` : '社区模块索引';
+    const totalModules = activeModules.length + extAll.length;
     modalBody.innerHTML = `
       <div class="modal-section card">
-        <p class="modal-desc">KolaFlow 是面向 Surge 用户的模块工作台：<b>自研库</b>收录 ${activeModules.length} 个团队维护的模块；<b>外部库</b>索引社区模块，可搜索、筛选并跳转源站安装。</p>
-        <p class="modal-desc">浏览对所有 Telegram 用户开放；自研模块的导入与复制需加入讨论群、关注频道并启动 bot 后解锁。会员状态与账号角色均以服务端返回为准。</p>
+        <p class="modal-desc">KolaFlow 是面向 Surge 用户的统一模块工作台，支持搜索、筛选、收藏与一键转交 Surge。</p>
+        <p class="modal-desc">浏览对所有 Telegram 用户开放；部分受保护模块的导入与复制需加入讨论群、关注频道并启动 bot 后解锁。会员状态与账号角色均以服务端返回为准。</p>
         <div class="shelf-info-grid">
           <div class="shelf-info-row"><span>小程序版本</span><b>v${esc(version)} · Tide 潮汐</b></div>
           <div class="shelf-info-row"><span>数据版本</span><b>${esc(String(window.MODULES_BUILD || '未提供'))}</b></div>
-          <div class="shelf-info-row"><span>自研模块</span><b>${activeModules.length} 个</b></div>
-          <div class="shelf-info-row"><span>外部索引</span><b>${esc(extLabel)}</b></div>
+          <div class="shelf-info-row"><span>当前模块数</span><b>${extAll.length ? `共 ${totalModules} 个` : `已载入 ${activeModules.length} 个`}</b></div>
           <div class="shelf-info-row"><span>本地数据</span><b>仅收藏、关注与最近浏览，存于当前设备当前账号</b></div>
         </div>
-        <p class="shelf-note">关注作者按署名分组，不代表平台认证；外部模块内容与配置由原作者负责，导入前请核对脚本与 MITM 范围。此处不显示登录凭据。</p>
+        <p class="shelf-note">关注作者按署名分组，不代表平台认证；导入前请核对脚本与 MITM 范围。此处不显示登录凭据。</p>
         <div class="btn-list" style="margin-top:10px">
           <button class="btn btn-outline-secondary" id="about-help" type="button">帮助与安装指引</button>
           ${hasVerifiedIdentity() ? '<button class="btn btn-outline-secondary" id="about-perm" type="button">查看权限状态</button>' : ''}

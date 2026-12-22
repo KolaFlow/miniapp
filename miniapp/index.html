@@ -5,19 +5,19 @@
   <meta name="surge-log-ver" content="88529f8f3241">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="color-scheme" content="light dark" />
-  <meta name="theme-color" content="#f3f7f8" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#091218" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#eef4f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#060d13" media="(prefers-color-scheme: dark)">
   <title>KolaFlow · Tide 潮汐</title>
   <link rel="dns-prefetch" href="https://is1-ssl.mzstatic.com">
   <script src="telegram-web-app.js" defer fetchpriority="low"></script>
   <!-- Tabler 1.7.5（Bootstrap 5 兼容组件底座）+ Tide · 潮汐令牌与组件层 -->
   <link rel="stylesheet" href="vendor/tabler.css?v=c32f647f8107">
-  <link rel="stylesheet" href="tokens.css?v=576bd9521eb6">
-  <link rel="stylesheet" href="tabler-luma.css?v=a5dfec56111b">
+  <link rel="stylesheet" href="tokens.css?v=e57fbdb5b2f8">
+  <link rel="stylesheet" href="tabler-luma.css?v=2b0a41a75784">
   <link rel="stylesheet" href="app.css?v=800d31338fdf">
-  <link rel="stylesheet" href="tide.css?v=0021db440ed7">
-  <link rel="stylesheet" href="detail.css?v=269e4f5773ec">
-  <link rel="stylesheet" href="shelf.css?v=901a1a2f3ca0">
+  <link rel="stylesheet" href="tide.css?v=58318db79c39">
+  <link rel="stylesheet" href="detail.css?v=bfa485184c01">
+  <link rel="stylesheet" href="shelf.css?v=29093caf518a">
   <script>
     // 首帧前同步明暗标记，避免深色模式闪白；Telegram 内由 app.js 校正。
     (() => {
@@ -35,11 +35,14 @@
       <div class="brand-lockup">
         <span class="brand-badge"><img class="brand-mark" src="kolaflow-icon.png" width="32" height="32" alt="" decoding="async"></span>
         <span class="brand-name">KolaFlow</span>
+        <span class="brand-chip" aria-hidden="true">Tide</span>
         <span class="role-badge" id="role-badge" role="status" hidden aria-label="身份未确认"></span>
       </div>
+      <span class="tide-context-pill" id="tide-context-pill" aria-hidden="true" hidden></span>
       <div class="tide-actions">
-        <button class="tide-icon-btn" id="tide-favs" type="button" aria-label="我的收藏">
+        <button class="tide-icon-btn tide-favs-btn" id="tide-favs" type="button" aria-label="我的收藏">
           <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-bookmark"></use></svg>
+          <span class="tide-favs-badge" id="tide-favs-badge" hidden>0</span>
         </button>
         <button class="who btn btn-ghost-secondary" id="who" type="button" aria-label="进入我的" hidden>
           <span class="who-initial" id="who-initial" hidden></span>
@@ -60,16 +63,33 @@
   </section>
 
   <section class="explore" id="explore" hidden aria-label="搜索与发现" tabindex="-1">
-    <label class="lookup tide-lookup">
-      <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-search"></use></svg>
-      <input id="explore-search" type="search" placeholder="搜索模块、作者或功能" aria-label="搜索模块、作者或功能" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
-    </label>
-    <div class="tide-kinds" id="explore-kinds" role="group" aria-label="结果分类">
-      <button class="tide-kind" data-explore-kind="all" type="button" aria-pressed="true">全部</button>
-      <button class="tide-kind" data-explore-kind="apps" type="button" aria-pressed="false">应用</button>
-      <button class="tide-kind" data-explore-kind="modules" type="button" aria-pressed="false">模块</button>
-      <button class="tide-kind" data-explore-kind="authors" type="button" aria-pressed="false">作者</button>
-      <button class="tide-kind" data-explore-kind="topics" type="button" aria-pressed="false">专题</button>
+    <div class="explore-cockpit">
+      <div class="lookup tide-lookup">
+        <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-search"></use></svg>
+        <input id="explore-search" type="search" placeholder="搜索模块、作者或功能" aria-label="搜索模块、作者或功能" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+        <button class="lookup-clear" id="explore-search-clear" type="button" aria-label="清空搜索词" hidden>
+          <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-x"></use></svg>
+        </button>
+      </div>
+      <div class="tide-kinds" id="explore-kinds" role="group" aria-label="结果分类">
+        <button class="tide-kind" data-explore-kind="all" type="button" aria-pressed="true">全部</button>
+        <button class="tide-kind" data-explore-kind="apps" type="button" aria-pressed="false">应用</button>
+        <button class="tide-kind" data-explore-kind="modules" type="button" aria-pressed="false">模块</button>
+        <button class="tide-kind" data-explore-kind="authors" type="button" aria-pressed="false">作者</button>
+        <button class="tide-kind" data-explore-kind="topics" type="button" aria-pressed="false">专题</button>
+      </div>
+      <div class="explore-toolbar">
+        <div class="explore-cap-row" id="explore-caps" role="group" aria-label="能力快筛">
+          <button class="explore-cap-chip" data-explore-cap="all" type="button" aria-pressed="true">全部</button>
+          <button class="explore-cap-chip" data-explore-cap="mitmFree" type="button" aria-pressed="false">免 MITM</button>
+          <button class="explore-cap-chip" data-explore-cap="script" type="button" aria-pressed="false">含脚本</button>
+          <button class="explore-cap-chip" data-explore-cap="params" type="button" aria-pressed="false">可配参数</button>
+        </div>
+        <button class="explore-density-btn" id="explore-density-toggle" type="button" aria-pressed="false" aria-label="切换紧凑列表">
+          <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-list-details"></use></svg>
+          <span>舒适</span>
+        </button>
+      </div>
     </div>
     <div id="explore-results" class="tide-results"></div>
   </section>
@@ -221,15 +241,17 @@
 
   <!-- Surge 更新日志：通道优先（正式版 / Beta），正式版内按平台分组 -->
   <section class="surge" id="surge" hidden aria-label="Surge 更新日志" tabindex="-1">
-    <div class="updates-hero card">
-      <div>
-        <p class="home-kicker">KolaFlow Mini App</p>
-        <h2>Tide <span>· 潮汐</span></h2>
-        <p id="updates-version">Tide 潮汐</p>
+    <div class="updates-cockpit card">
+      <div class="updates-hero">
+        <div>
+          <p class="home-kicker">KolaFlow Mini App</p>
+          <h2>Tide <span>· 潮汐</span></h2>
+          <p id="updates-version">Tide 潮汐</p>
+        </div>
+        <button class="btn btn-sm btn-outline-primary updates-more" id="app-changelog" type="button">小程序日志</button>
       </div>
-      <button class="btn btn-sm btn-outline-primary updates-more" id="app-changelog" type="button">小程序日志</button>
+      <div class="sync-status-bar" id="sync-status-bar" role="status" aria-live="polite" aria-label="目录同步状态"></div>
     </div>
-    <div class="sync-status-bar" id="sync-status-bar" role="status" aria-live="polite" aria-label="目录同步状态"></div>
     <div class="surge-tabs nav nav-pills" role="tablist" aria-label="更新通道">
       <button class="nav-link surge-tab" data-channel="stable" type="button" role="tab" aria-pressed="true">正式版</button>
       <button class="nav-link surge-tab" data-channel="beta" type="button" role="tab" aria-pressed="false">Beta</button>
@@ -263,7 +285,11 @@
       <svg class="tabler-icon dock-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-layout-grid"></use></svg><span>模块</span>
     </button>
     <button class="nav-link dock-btn" data-view="surge" type="button">
-      <svg class="tabler-icon dock-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-activity"></use></svg><span>更新</span>
+      <span class="dock-ico-wrap">
+        <svg class="tabler-icon dock-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-activity"></use></svg>
+        <i class="dock-ping" id="dock-update-dot" hidden aria-hidden="true"></i>
+      </span>
+      <span>更新</span>
     </button>
     <button class="nav-link dock-btn" data-view="me" type="button">
       <svg class="tabler-icon dock-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-user"></use></svg><span>我的</span>
@@ -338,11 +364,11 @@
 
   <div class="toast" id="toast" role="status" popover="manual"></div>
 
-  <script src="modules-data.js?v=187ece8cd4a3" defer></script>
+  <script src="modules-data.js?v=7e9d8caae111" defer></script>
   <script src="catalog-core.js?v=826fc3f11188" defer></script>
   <script src="shelf.js?v=090ce7c32593" defer></script>
-  <script src="explore.js?v=a2a63f2c445d" defer></script>
+  <script src="explore.js?v=71327a4466e2" defer></script>
   <script src="console-live.js?v=408a8e3c67d8" defer></script>
-  <script src="app.js?v=cd0082ade7b8" defer></script>
+  <script src="app.js?v=326a58cd9967" defer></script>
 </body>
 </html>

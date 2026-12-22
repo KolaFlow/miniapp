@@ -18,7 +18,10 @@
 
   const exploreEl = document.getElementById('explore');
   const searchEl = document.getElementById('explore-search');
+  const clearSearchBtn = document.getElementById('explore-search-clear');
   const kindsEl = document.getElementById('explore-kinds');
+  const capsEl = document.getElementById('explore-caps');
+  const densityBtn = document.getElementById('explore-density-toggle');
   const resultsEl = document.getElementById('explore-results');
 
   const state = {
@@ -27,6 +30,8 @@
     topic: '',
     app: '',
     author: '',
+    capFilter: 'all',
+    compact: false,
     limit: PAGE_SIZE,
     stack: [],
   };
@@ -829,6 +834,21 @@
     </section>`;
   }
 
+  function matchesCapFilter(item, cap) {
+    if (!cap || cap === 'all') return true;
+    if (!item || typeof item !== 'object') return false;
+    const abilities = Array.isArray(item.abilities) ? item.abilities : [];
+    if (cap === 'mitmFree') return item.mitm === '不需要' || item.mitm === '不涉及';
+    if (cap === 'script') return Boolean(item.script) || abilities.includes('Script');
+    if (cap === 'params') return abilities.includes('可配参数');
+    return true;
+  }
+
+  function filterByCap(list) {
+    if (!Array.isArray(list) || state.capFilter === 'all') return list || [];
+    return list.filter((item) => matchesCapFilter(item, state.capFilter));
+  }
+
   function renderNoQuery(index) {
     const all = directory(index);
     const st = externalStatus();
@@ -849,26 +869,28 @@
     if (state.kind === 'topics') {
       return statusNote() + renderTopicsList(TOPICS, all);
     }
+    const ownFiltered = filterByCap(all.own);
+    const extFiltered = filterByCap(all.external);
     if (state.kind === 'modules') {
-      if (!all.own.length && !all.external.length) {
+      if (!ownFiltered.length && !extFiltered.length) {
         if (!st.loaded && st.pending) return statusNote();
-        return statusNote() + emptyMarkup('暂时没有可展示的模块', '当前目录中没有处于启用状态的模块。');
+        return statusNote() + emptyMarkup(state.capFilter !== 'all' ? '当前能力筛选下暂无模块' : '暂时没有可展示的模块', state.capFilter !== 'all' ? '点击上方「全部」可查看完整目录。' : '当前目录中没有处于启用状态的模块。');
       }
-      return statusNote() + renderModulesSection(all.own, all.external, index, state.limit, '模块');
+      return statusNote() + renderModulesSection(ownFiltered, extFiltered, index, state.limit, '模块');
     }
     // 全部视图：统一模块列表（方案 B 同名自研前置），淡化来源区分。
-    const merged = mergeUnifiedModules(all.own, all.external, index);
+    const merged = mergeUnifiedModules(ownFiltered, extFiltered, index);
     const visible = merged.slice(0, state.limit);
     const remaining = merged.length - visible.length;
     return `${statusNote()}
       ${visible.length ? `<section class="tide-section" aria-label="全部模块">
-        ${sectionHead('全部模块', `<span class="meta">${sourceSummary({ own: all.own, external: st.loaded ? all.external : [] })}</span>`)}
+        ${sectionHead('全部模块', `<span class="meta">${sourceSummary({ own: ownFiltered, external: st.loaded ? extFiltered : [] })}</span>`)}
         <div class="tide-items">${visible.map((entry) => renderUnifiedRow(entry, index)).join('')}</div>
       </section>` : ''}
       ${moreButton(remaining)}
-      ${renderTopicsList(TOPICS, all)}
-      ${renderSuggestions(all, index, state.limit)}
-      ${!visible.length && !(!st.loaded && st.pending) ? emptyMarkup('目录中暂时没有可展示的模块') : ''}`;
+      ${state.capFilter === 'all' ? renderTopicsList(TOPICS, all) : ''}
+      ${state.capFilter === 'all' ? renderSuggestions(all, index, state.limit) : ''}
+      ${!visible.length && !(!st.loaded && st.pending) ? emptyMarkup(state.capFilter !== 'all' ? '当前能力筛选下暂无模块' : '目录中暂时没有可展示的模块') : ''}`;
   }
 
   function emptyMarkup(title, text = '') {
@@ -892,21 +914,24 @@
       if (!matched.length) return noMatchMarkup(q, all);
       return statusNote() + renderTopicsList(matched, all);
     }
+    const ownFiltered = filterByCap(result.own);
+    const extFiltered = filterByCap(result.external);
     if (state.kind === 'modules') {
-      if (!uniqueDirectHits(result.own, result.external).own.length && !uniqueDirectHits(result.own, result.external).external.length) return noMatchMarkup(q, all);
-      return statusNote() + `<div class="line tide-line tide-result-meta"><span class="meta" role="status">${esc(sourceSummary(result))}</span>${tagOrClear(q)}</div>` +
-        renderModulesSection(result.own, result.external, index, state.limit, '模块');
+      const modUnique = uniqueDirectHits(ownFiltered, extFiltered);
+      if (!modUnique.own.length && !modUnique.external.length) return noMatchMarkup(q, all);
+      return statusNote() + `<div class="line tide-line tide-result-meta"><span class="meta" role="status">${esc(sourceSummary({ own: ownFiltered, external: extFiltered }))}</span>${tagOrClear(q)}</div>` +
+        renderModulesSection(ownFiltered, extFiltered, index, state.limit, '模块');
     }
     // 全部：应用只保留可下钻摘要；直接命中按稳定 ID 去重后完整列出，避免同一对象重复入口。
     const nq = normalize(q);
     const matchedTopics = TOPICS.filter((topic) => normalize(topic.name + ' ' + topic.dek).includes(nq));
-    const unique = uniqueDirectHits(result.own, result.external);
+    const unique = uniqueDirectHits(ownFiltered, extFiltered);
     const hasAny = result.apps.length || unique.own.length || unique.external.length || result.authors.length || matchedTopics.length;
     if (!hasAny) return noMatchMarkup(q, all);
     return `${statusNote()}
-      <div class="line tide-line tide-result-meta"><span class="meta" role="status">${esc(sourceSummary(result))}</span>${tagOrClear(q)}</div>
+      <div class="line tide-line tide-result-meta"><span class="meta" role="status">${esc(sourceSummary({ own: ownFiltered, external: extFiltered }))}</span>${tagOrClear(q)}</div>
       ${renderAppsList(result.apps, index, state.limit, { summaryOnly: true, result })}
-      ${renderModulesSection(result.own, result.external, index, state.limit, '模块')}
+      ${renderModulesSection(ownFiltered, extFiltered, index, state.limit, '模块')}
       ${renderAuthorsList(result.authors, state.limit)}
       ${renderTopicsList(matchedTopics, all)}`;
   }
@@ -934,8 +959,8 @@
   function renderTopicDetail(index, topic) {
     const all = directory(index);
     const st = externalStatus();
-    const own = all.own.filter((m) => topic.own(m));
-    const external = all.external.filter((x) => topic.external(x));
+    const own = filterByCap(all.own.filter((m) => topic.own(m)));
+    const external = filterByCap(all.external.filter((x) => topic.external(x)));
     const merged = mergeUnifiedModules(own, external, index);
     const visible = merged.slice(0, state.limit);
     const remaining = merged.length - visible.length;
@@ -1139,12 +1164,29 @@
   }
 
   function syncTabs() {
-    if (!kindsEl) return;
-    kindsEl.setAttribute('data-active-kind', state.kind);
-    const buttons = kindsEl.querySelectorAll('[data-explore-kind]');
-    for (const btn of buttons) {
-      btn.setAttribute('aria-pressed', String(btn.getAttribute('data-explore-kind') === state.kind));
+    if (kindsEl) {
+      kindsEl.setAttribute('data-active-kind', state.kind);
+      const buttons = kindsEl.querySelectorAll?.('[data-explore-kind]') || [];
+      for (const btn of buttons) {
+        btn.setAttribute('aria-pressed', String(btn.getAttribute('data-explore-kind') === state.kind));
+      }
     }
+    if (capsEl) {
+      const capButtons = capsEl.querySelectorAll?.('[data-explore-cap]') || [];
+      for (const btn of capButtons) {
+        btn.setAttribute('aria-pressed', String(btn.getAttribute('data-explore-cap') === state.capFilter));
+      }
+    }
+    if (densityBtn) {
+      densityBtn.setAttribute?.('aria-pressed', String(state.compact));
+      densityBtn.setAttribute?.('aria-label', state.compact ? '切换舒适列表' : '切换紧凑列表');
+      densityBtn.innerHTML = `${icon(state.compact ? 'layout-grid' : 'list-details')}<span>${state.compact ? '紧凑' : '舒适'}</span>`;
+    }
+    if (clearSearchBtn) {
+      const hasText = Boolean((searchEl && searchEl.value) || state.q);
+      clearSearchBtn.hidden = !hasText;
+    }
+    resultsEl?.classList?.toggle?.('is-compact', state.compact);
   }
 
   function render() {
@@ -1420,6 +1462,7 @@
         else cancelPendingSearch();
       });
       searchEl.addEventListener('input', (e) => {
+        if (clearSearchBtn) clearSearchBtn.hidden = !searchEl.value;
         if (composing || e?.isComposing) return;
         if (!isExploreActive()) { cancelPendingSearch(); return; }
         queueSearch();
@@ -1431,6 +1474,39 @@
         cancelPendingSearch();
         if (!isExploreActive()) return;
         applySearchInput();
+      });
+    }
+    if (clearSearchBtn) {
+      clearSearchBtn.addEventListener('click', (e) => {
+        e.preventDefault?.();
+        cancelPendingSearch();
+        state.q = '';
+        state.limit = PAGE_SIZE;
+        if (searchEl) {
+          searchEl.value = '';
+          searchEl.focus?.();
+        }
+        render();
+        syncURL(true);
+      });
+    }
+    if (capsEl) {
+      capsEl.addEventListener('click', (e) => {
+        const btn = e.target?.closest?.('[data-explore-cap]');
+        if (!btn) return;
+        e.preventDefault?.();
+        const next = btn.getAttribute('data-explore-cap') || 'all';
+        if (state.capFilter === next) return;
+        state.capFilter = next;
+        state.limit = PAGE_SIZE;
+        render();
+      });
+    }
+    if (densityBtn) {
+      densityBtn.addEventListener('click', (e) => {
+        e.preventDefault?.();
+        state.compact = !state.compact;
+        syncTabs();
       });
     }
     if (kindsEl) {

@@ -1,26 +1,26 @@
 {
   "schemaVersion": 1,
-  "build": "187ece8cd4a3",
+  "build": "7e9d8caae111",
   "artifacts": [
     {
       "path": "miniapp/app-meta.json",
-      "sha256": "1063017062f504d9653d44e5a035db8c26d37fd9004b094a90464244517593e2",
-      "bytes": 6068
+      "sha256": "f1ab9ea32946a51b898965c337bb16a67cbd7d8968f71ee13d40e9b29abf7449",
+      "bytes": 7946
     },
     {
       "path": "miniapp/index.html",
-      "sha256": "e05bb12c0b37537bb36d8c46128f7ff452f91a57ebc9af897018f149155240a1",
-      "bytes": 23142
+      "sha256": "30b0aa7acd1870e3f8b09fb5907a0b5e7b48c1f07811f4fb006156fb69abf372",
+      "bytes": 24878
     },
     {
       "path": "miniapp/module-catalog.json",
-      "sha256": "c0c7083b7b7448135dcbbd4efbac15c88e0c2d8bd781b1765a086e26eb6f210c",
+      "sha256": "b99e0e062f4e4065f0e3d32e84a57bcb392b5a547283976f566b0018d1f5b352",
       "bytes": 3939
     },
     {
       "path": "miniapp/modules-data.js",
-      "sha256": "ef4f9c33dc6a6fc973bcefe85ab7541507cbf0f8f66c34ba858a061a3c3589fd",
-      "bytes": 9420
+      "sha256": "9c18ade8a4f10cd36d0094aa337241595c1a721683d42ab6030289631b56b607",
+      "bytes": 11067
     },
     {
       "path": "miniapp/surge-log.json",
@@ -76,8 +76,8 @@
     },
     {
       "path": "internal/artifact/index.template.html",
-      "sha256": "bb89c7cdb28b0c2577efbffe6f1b8ecfe55e3ce3141c6047b13030bb34354efa",
-      "bytes": 22984
+      "sha256": "59e080cfa37c065ca33b553f61d41c2ffa67098f58f8f67d7566647281946735",
+      "bytes": 24720
     },
     {
       "path": "internal/artifact/schema.go",
@@ -86,8 +86,8 @@
     },
     {
       "path": "internal/modulecatalog/modulecatalog.go",
-      "sha256": "ee73acf26296ac93bbb24510ba367240548a6328ba4c1c7c1e5e0401d1a63f89",
-      "bytes": 43215
+      "sha256": "fc6211c0d24a6ef73adfbe4dc116e4f94f1a43e38ef54a79924ca83e28ed3a91",
+      "bytes": 44868
     },
     {
       "path": "internal/modulecatalog/tabler.template.css",
@@ -106,8 +106,8 @@
     },
     {
       "path": "miniapp/app.js",
-      "sha256": "cd0082ade7b83952f51f30c469b6c83d2f7ba56807c0ffd09514dd2ab8bb16fc",
-      "bytes": 317483
+      "sha256": "326a58cd996703a9ada3ac629328f2ea9c85878596b78054fde64a9922297cbd",
+      "bytes": 320820
     },
     {
       "path": "miniapp/catalog-core.js",
@@ -121,13 +121,13 @@
     },
     {
       "path": "miniapp/detail.css",
-      "sha256": "269e4f5773ec9c9f25f83b859ae6e40adda4edc298a51a87a0a9aa3c22b88898",
-      "bytes": 51918
+      "sha256": "bfa485184c01966e86f0ddea67a1ed7efff4dc68501c9ef0f32080a10ec8a423",
+      "bytes": 52998
     },
     {
       "path": "miniapp/explore.js",
-      "sha256": "a2a63f2c445d509c3611212a0585d1776dfa3705548c641836869a6daaf6a328",
-      "bytes": 69530
+      "sha256": "71327a4466e2290acc564afb858269c27b722bdcfaa67285acc8023ded51a0df",
+      "bytes": 72857
     },
     {
       "path": "miniapp/links.json",
@@ -136,8 +136,8 @@
     },
     {
       "path": "miniapp/shelf.css",
-      "sha256": "901a1a2f3ca0741400523cf664a26baabb8536660cd285f2a1e6e7e75a4e7fb9",
-      "bytes": 10558
+      "sha256": "29093caf518a065f6e9ae6225cbc0c2dd19c58dce8bf3d6b2404368e627b1617",
+      "bytes": 12101
     },
     {
       "path": "miniapp/shelf.js",
@@ -151,18 +151,18 @@
     },
     {
       "path": "miniapp/tabler-luma.css",
-      "sha256": "a5dfec56111b4e9464939f0a4b888cc96712f555ed40f675fc40f7a13bf4cee9",
-      "bytes": 5466
+      "sha256": "2b0a41a757849ea4d694d75f61e97230a6796435d05826db0f9af87d81ea10f6",
+      "bytes": 5389
     },
     {
       "path": "miniapp/tide.css",
-      "sha256": "0021db440ed7a3c49bc107a29c3b197a89671c454b08d84b3715904ec10165b8",
-      "bytes": 49276
+      "sha256": "58318db79c39caba8d063590a2f84972ff0d47e083c9d5599e27ab96805a3f78",
+      "bytes": 59324
     },
     {
       "path": "miniapp/tokens.css",
-      "sha256": "576bd9521eb6df1d700a1ffff136a9fffba86f6edfd11ec7340633967279960c",
-      "bytes": 9476
+      "sha256": "e57fbdb5b2f88f6f988e9678d36c6a7cfffb969960de5a77b00ba627cb23c4e3",
+      "bytes": 11075
     },
     {
       "path": "miniapp/vendor/LICENSE.tabler",

@@ -57,21 +57,33 @@
 .shelf-stat {
   display: grid;
   gap: 2px;
-  padding: 8px 6px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--accent-soft, #dbf3ee) 55%, var(--bg, #fff));
+  padding: 9px 6px;
+  border: 1px solid color-mix(in srgb, var(--glass-line, var(--line, #dde6e9)) 70%, transparent);
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--accent-soft, #dbf3ee) 52%, var(--bg-elev, #fff));
+  box-shadow: var(--card-specular, none);
   text-align: center;
   min-width: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform .14s var(--ease-emphasized, ease), border-color .16s ease;
+}
+.shelf-stat:active {
+  transform: scale(.95);
 }
 
 .shelf-stat span {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--hint, #536a76);
 }
 
 .shelf-stat b {
+  font-family: var(--font-mono, monospace);
   font-size: 17px;
-  font-weight: 700;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
   color: var(--text, #122d38);
 }
 
@@ -113,6 +125,38 @@
   border-radius: 11px;
   background: color-mix(in srgb, var(--accent, #006e69) 10%, var(--bg, #fff));
   color: var(--accent, #006e69);
+}
+
+/* v4.3.2：五色宝石图标菜单组与双列工作台 Bento */
+.shelf-gem-list .shelf-row[data-entry="favs"] .shelf-row-icon {
+  background: color-mix(in srgb, var(--accent, #00756e) 14%, transparent);
+  color: var(--accent, #00756e);
+}
+.shelf-gem-list .shelf-row[data-entry="following"] .shelf-row-icon {
+  background: color-mix(in srgb, #e55373 14%, transparent);
+  color: #e55373;
+}
+.shelf-gem-list .shelf-row[data-entry="authorsFollowed"] .shelf-row-icon {
+  background: color-mix(in srgb, var(--blue, #3d7bd4) 14%, transparent);
+  color: var(--blue, #3d7bd4);
+}
+.shelf-gem-list .shelf-row[data-entry="updates"] .shelf-row-icon {
+  background: color-mix(in srgb, #1f9d6b 14%, transparent);
+  color: #1f9d6b;
+}
+.shelf-gem-list .shelf-row[data-entry="history"] .shelf-row-icon {
+  background: color-mix(in srgb, var(--plum, #8d5fa3) 14%, transparent);
+  color: var(--plum, #8d5fa3);
+}
+.profile-bento-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+  gap: 8px;
+}
+.profile-bento-grid .console-entry {
+  margin: 0;
+  height: 100%;
+  border-radius: 14px;
 }
 
 .shelf-row-icon .tabler-icon {

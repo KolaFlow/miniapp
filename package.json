@@ -1,6 +1,6 @@
 {
   "name": "kolaflow-miniapp",
-  "version": "4.1.5",
+  "version": "4.1.6",
   "private": true,
   "description": "KolaFlow Telegram Mini App (Tide · 潮汐) — open-source frontend and synthetic demo",
   "license": "MIT",

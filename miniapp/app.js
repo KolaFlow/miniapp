@@ -4237,7 +4237,16 @@
   }
 
   function setCopyLabel(btn, label) {
-    (btn.querySelector('span') || btn).textContent = label;
+    if (!btn) return;
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('title', label);
+    if (btn.classList?.contains('sheet-cta-icon')) {
+      btn.classList.toggle('is-ready', label !== '复制链接');
+      return;
+    }
+    const span = btn.querySelector('span');
+    if (span) span.textContent = label;
+    else btn.textContent = label;
   }
 
   function invalidateLinkCopy() {

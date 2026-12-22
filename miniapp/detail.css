@@ -674,6 +674,11 @@ dialog#modal:has(.sheet-sticky-cta) {
 .sheet-cta-icon:disabled { opacity: .45; cursor: default; }
 .sheet-cta-icon .tabler-icon { inline-size: 19px; block-size: 19px; }
 
+.sheet-cta-icon.is-ready {
+  color: var(--accent);
+  border-color: color-mix(in oklab, var(--accent) 45%, transparent);
+  background: var(--accent-soft);
+}
 .sheet-cta-icon[aria-pressed="true"] {
   border-color: color-mix(in srgb, var(--accent, #006e69) 38%, transparent);
   background: var(--accent-soft, #dbf3ee);

@@ -760,7 +760,40 @@
     </section>`;
   }
 
+  const RECENT_SEARCH_KEY = 'kolaflow_recent_searches';
+  const MAX_RECENT_SEARCHES = 6;
+
+  function loadRecentSearches() {
+    try {
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(RECENT_SEARCH_KEY) : null;
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((s) => typeof s === 'string' && s.trim()).slice(0, MAX_RECENT_SEARCHES) : [];
+    } catch { return []; }
+  }
+
+  function saveRecentSearch(term) {
+    const clean = String(term || '').trim();
+    if (!clean || clean.length > 60) return;
+    try {
+      const list = [clean, ...loadRecentSearches().filter((s) => s !== clean)].slice(0, MAX_RECENT_SEARCHES);
+      if (typeof localStorage !== 'undefined') localStorage.setItem(RECENT_SEARCH_KEY, JSON.stringify(list));
+    } catch { /* 存储不可用时静默忽略 */ }
+  }
+
+  function clearRecentSearches() {
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.removeItem(RECENT_SEARCH_KEY);
+    } catch { /* 忽略 */ }
+  }
+
   function renderSuggestions(all, index, limit) {
+    const recent = loadRecentSearches();
+    const recentHtml = recent.length
+      ? `<section class="tide-suggest" aria-label="最近搜索">
+          <div class="line tide-line"><h2>最近搜索</h2><button class="link tide-link" type="button" data-explore-clear-recent>清除</button></div>
+          <div class="tide-chips">${recent.map((q) => `<button class="tide-chip tide-chip-query" type="button" data-explore-suggest="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+        </section>`
+      : '';
     const topicButtons = TOPICS.map((topic) => `<button class="tide-chip" type="button" data-explore-topic="${esc(topic.id)}">${esc(topic.name)}</button>`);
     const topApps = [...(all.apps || [])]
       .sort((a, b) => (b?.modules?.length || 0) - (a?.modules?.length || 0))
@@ -781,8 +814,8 @@
       .filter((m) => m && m.name)
       .map((m) => `<button class="tide-chip tide-chip-query" type="button" data-explore-suggest="${esc(m.name)}">${esc(m.name)}</button>`);
     const chips = [...topicButtons, ...appButtons, ...authorButtons, ...queryButtons];
-    if (!chips.length) return '';
-    return `<section class="tide-suggest" aria-label="搜索建议">
+    if (!chips.length) return recentHtml;
+    return `${recentHtml}<section class="tide-suggest" aria-label="搜索建议">
       <div class="line tide-line"><h2>试试这些</h2><span class="meta">来自当前目录的真实条目</span></div>
       <div class="tide-chips">${chips.join('')}</div>
     </section>`;
@@ -1221,6 +1254,7 @@
       state.stack = [];
     }
     if (!opts.silent) {
+      if (next.trim()) saveRecentSearch(next);
       render();
       scrollTop();
       syncURL(true);
@@ -1427,12 +1461,19 @@
           syncURL(false);
           return;
         }
+        if (e.target?.closest?.('[data-explore-clear-recent]')) {
+          e.preventDefault?.();
+          clearRecentSearches();
+          render();
+          return;
+        }
         const suggest = e.target?.closest?.('[data-explore-suggest]');
         if (suggest) {
           e.preventDefault?.();
           saveCurrentEntry();
           cancelPendingSearch();
           const term = suggest.getAttribute('data-explore-suggest') || '';
+          saveRecentSearch(term);
           state.kind = 'all';
           state.topic = '';
           state.app = '';
@@ -1542,6 +1583,7 @@
     handleBack: back,
     back,
     onViewChange,
+    mergeUnifiedModules,
     currentState: () => ({ ...state, stack: state.stack.slice() }),
   };
 })();

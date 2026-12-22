@@ -306,7 +306,6 @@
   const statusFiltersEl = document.getElementById('status-filters');
   const quickFiltersEl = document.getElementById('quick-filters');
   const libSearchEl = document.getElementById('lib-search');
-  const sourceSegmentEl = document.getElementById('library-source');
   const discoverEl = document.getElementById('discover');
   const exploreEl = document.getElementById('explore');
   const libFilterMoreEl = document.getElementById('lib-filter-more');
@@ -3229,10 +3228,13 @@
     else el.innerHTML = '';
   }
 
+  let configDialogActiveSection = '';
+
   function clearConfigDialogDom() {
     configDialogConfigText = '';
     configDialogModuleKey = '';
     configDialogEpoch = -1;
+    configDialogActiveSection = '';
     configDialogSub.textContent = '';
     clearElement(configDialogContent);
     const tocBar = document.getElementById('config-toc');
@@ -3326,18 +3328,66 @@
     configDialogConfigText = allowed ? configText : '';
     configDialogModuleKey = allowed ? String(module) : '';
     configDialogEpoch = allowed ? ownerEpoch : -1;
+    function extractConfigSectionText(configText, sectionName) {
+      if (!configText || !sectionName) return '';
+      const targetKey = sectionName.trim().toLowerCase();
+      const lines = configText.split('\n');
+      const out = [];
+      let capturing = false;
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (/^\[[^\]]+\]$/.test(trimmed)) {
+          const name = trimmed.slice(1, -1).trim().toLowerCase();
+          if (capturing) break;
+          if (name === targetKey) {
+            capturing = true;
+            out.push(line);
+          }
+          continue;
+        }
+        if (capturing) out.push(line);
+      }
+      return out.join('\n').trim();
+    }
+
+    function copyActiveConfigSection() {
+      if (!configDialog.open || sessionExpired || !whitelisted || !verifiedUid) return;
+      if (!configDialogActiveSection || !configDialogConfigText ||
+          configDialogModuleKey !== detailModule || configDialogEpoch !== ownerEpoch) return;
+      if (!detailData || detailData.config !== configDialogConfigText) return;
+      const chunk = extractConfigSectionText(configDialogConfigText, configDialogActiveSection);
+      if (!chunk) return;
+      haptic('light');
+      const btn = document.getElementById('config-copy-section');
+      if (execCopy(chunk)) {
+        if (btn) btn.textContent = `已复制 [${configDialogActiveSection}]`;
+        toast(`已复制 [${configDialogActiveSection}] 分段`);
+        setTimeout(() => {
+          if (btn?.isConnected && configDialog.open && configDialogActiveSection) {
+            btn.textContent = `复制 [${configDialogActiveSection}]`;
+          }
+        }, 1800);
+      } else {
+        toast('复制失败，请长按配置文本手动复制');
+      }
+    }
+
     let copyBar = document.getElementById('config-copy-bar');
     if (!copyBar) {
       copyBar = document.createElement('div');
       copyBar.id = 'config-copy-bar';
       copyBar.className = 'config-copy-bar';
-      copyBar.innerHTML = `<div class="config-copy-meta"><span class="config-copy-file" id="config-copy-file"></span><span class="config-copy-lines" id="config-copy-lines"></span></div><button class="btn btn-sm btn-outline-primary config-copy-btn" id="config-copy" type="button">${svgIcon('copy', 'tabler-icon-sm')}<span class="config-copy-label">复制配置</span></button>`;
+      copyBar.innerHTML = `<div class="config-copy-meta"><span class="config-copy-file" id="config-copy-file"></span><span class="config-copy-lines" id="config-copy-lines"></span></div><div class="config-copy-actions"><button class="config-toc-copy-btn" id="config-copy-section" type="button" hidden>复制当前段</button><button class="btn btn-sm btn-outline-primary config-copy-btn" id="config-copy" type="button">${svgIcon('copy', 'tabler-icon-sm')}<span class="config-copy-label">复制配置</span></button></div>`;
+      copyBar.querySelector('#config-copy-section')?.addEventListener('click', copyActiveConfigSection);
       if (configDialogContent?.parentNode === configDialogBody) {
         configDialogBody.insertBefore(copyBar, configDialogContent);
       } else {
         configDialogBody.appendChild(copyBar);
       }
     }
+    const copySectionBtn = document.getElementById('config-copy-section');
+    if (copySectionBtn) { copySectionBtn.hidden = true; copySectionBtn.disabled = !allowed; }
+    configDialogActiveSection = '';
     const copyFileEl = document.getElementById('config-copy-file');
     const copyLinesEl = document.getElementById('config-copy-lines');
     if (copyFileEl) copyFileEl.textContent = fileLabel;
@@ -3357,11 +3407,21 @@
       tocBar.addEventListener('click', (ev) => {
         const pill = ev.target?.closest?.('[data-jump-sec]');
         if (!pill) return;
-        const secKey = String(pill.dataset.jumpSec || '').toLowerCase();
+        const secName = String(pill.dataset.jumpSec || '').trim();
+        const secKey = secName.toLowerCase();
         const target = Array.from(configDialogContent?.querySelectorAll('[data-config-section]') || [])
           .find((el) => String(el.getAttribute('data-config-section') || '').toLowerCase() === secKey);
         if (target) {
           haptic('selection');
+          configDialogActiveSection = secName;
+          for (const el of tocBar.querySelectorAll('.config-toc-pill')) {
+            el.classList.toggle('is-active', el === pill);
+          }
+          const secBtn = document.getElementById('config-copy-section');
+          if (secBtn && configDialogConfigText) {
+            secBtn.textContent = `复制 [${secName}]`;
+            secBtn.hidden = false;
+          }
           target.scrollIntoView({ behavior: reduceMotion?.matches ? 'auto' : 'smooth', block: 'start' });
         }
       });
@@ -3468,7 +3528,7 @@
   document.getElementById('config-close').addEventListener('click', () => configDialog.close());
 
   // HTML inert：弹层打开时让背景内容不可聚焦/不可交互（原生 dialog 已自带，这里显式声明便于审计）
-  const backdropRegions = ['.hero', '#discover', '#library-source', '#explore', '#tabs', '#category-scroll', '#list-summary', '#modules', '#external', '#surge', '#profile', '#dock'];
+  const backdropRegions = ['.hero', '#discover', '#explore', '#tabs', '#category-scroll', '#list-summary', '#modules', '#external', '#surge', '#profile', '#dock'];
   const setBackdropInert = (on) => {
     for (const sel of backdropRegions) {
       const el = document.querySelector(sel);
@@ -4835,7 +4895,7 @@
 
   function switchView(v, silent, opts = {}) {
     // 兼容旧链接 ?view=lib / ?view=external，统一收敛到单一模块库视图 explore。
-    if ((v === 'lib' || v === 'external') && !opts.preserveLegacyView) v = 'explore';
+    if (v === 'lib' || v === 'external') v = 'explore';
     if (view !== v) invalidateLinkCopy();
     if (!VIEWS.has(v)) return;
     const changed = view !== v;
@@ -4926,7 +4986,6 @@
       if (statusFiltersEl) statusFiltersEl.hidden = !isLib;
       if (quickFiltersEl) quickFiltersEl.hidden = !isLib;
       if (libFilterMoreEl) libFilterMoreEl.hidden = !isLib;
-      if (sourceSegmentEl) sourceSegmentEl.hidden = !inCatalog;
       if (listSummaryEl) listSummaryEl.hidden = !isLib;
       if (exploreEl) exploreEl.hidden = !isExplore;
       listEl.hidden = !isLib;
@@ -4940,14 +4999,6 @@
       document.getElementById('profile').hidden = !isMe;
       const dock = document.getElementById('dock');
       if (dock) dock.hidden = false;
-      const segOrder = ['explore', 'lib', 'external'];
-      const segIdx = segOrder.indexOf(v);
-      if (sourceSegmentEl && segIdx >= 0) {
-        sourceSegmentEl.style.setProperty('--seg-idx', String(segIdx));
-      }
-      for (const b of document.querySelectorAll('.source-btn')) {
-        b.setAttribute('aria-pressed', String(b.getAttribute('data-source') === v));
-      }
       const dockView = inCatalog ? 'explore' : v;
       const dockOrder = ['home', 'explore', 'surge', 'me'];
       const dockIdx = Math.max(0, dockOrder.indexOf(dockView));
@@ -5718,15 +5769,6 @@
       renderSurge();
     });
   }
-
-  if (sourceSegmentEl) sourceSegmentEl.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-source]');
-    if (!btn) return;
-    const next = btn.getAttribute('data-source');
-    if (next !== 'explore' && next !== 'lib' && next !== 'external') return;
-    if (next === view) return;
-    switchView(next);
-  });
 
   const tideFavsEl = document.getElementById('tide-favs');
   if (tideFavsEl) tideFavsEl.addEventListener('click', () => openExplore({ kind: 'favs' }));

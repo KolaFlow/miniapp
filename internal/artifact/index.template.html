@@ -5,8 +5,8 @@
   <meta name="surge-log-ver" content="12dd5d9d0f02">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="color-scheme" content="light dark" />
-  <meta name="theme-color" content="#f3f7f8" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#091218" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#eef4f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#060d13" media="(prefers-color-scheme: dark)">
   <title>KolaFlow · Tide 潮汐</title>
   <link rel="dns-prefetch" href="https://is1-ssl.mzstatic.com">
   <script src="telegram-web-app.js" defer fetchpriority="low"></script>
@@ -35,11 +35,14 @@
       <div class="brand-lockup">
         <span class="brand-badge"><img class="brand-mark" src="kolaflow-icon.png" width="32" height="32" alt="" decoding="async"></span>
         <span class="brand-name">KolaFlow</span>
+        <span class="brand-chip" aria-hidden="true">Tide</span>
         <span class="role-badge" id="role-badge" role="status" hidden aria-label="身份未确认"></span>
       </div>
+      <span class="tide-context-pill" id="tide-context-pill" aria-hidden="true" hidden></span>
       <div class="tide-actions">
-        <button class="tide-icon-btn" id="tide-favs" type="button" aria-label="我的收藏">
+        <button class="tide-icon-btn tide-favs-btn" id="tide-favs" type="button" aria-label="我的收藏">
           <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-bookmark"></use></svg>
+          <span class="tide-favs-badge" id="tide-favs-badge" hidden>0</span>
         </button>
         <button class="who btn btn-ghost-secondary" id="who" type="button" aria-label="进入我的" hidden>
           <span class="who-initial" id="who-initial" hidden></span>
@@ -263,7 +266,11 @@
       <svg class="tabler-icon dock-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-layout-grid"></use></svg><span>模块</span>
     </button>
     <button class="nav-link dock-btn" data-view="surge" type="button">
-      <svg class="tabler-icon dock-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-activity"></use></svg><span>更新</span>
+      <span class="dock-ico-wrap">
+        <svg class="tabler-icon dock-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-activity"></use></svg>
+        <i class="dock-ping" id="dock-update-dot" hidden aria-hidden="true"></i>
+      </span>
+      <span>更新</span>
     </button>
     <button class="nav-link dock-btn" data-view="me" type="button">
       <svg class="tabler-icon dock-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-user"></use></svg><span>我的</span>

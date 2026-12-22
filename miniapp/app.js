@@ -38,14 +38,14 @@
     if (!inTelegram) return;
     const p = tg.themeParams || {};
     try {
-      // 兜底色与 tokens.css 的 Tide 三级画布色保持一致，消除原生顶底栏与页面色差断层。
-      const fallback = tg.colorScheme === 'dark' ? '#091218' : '#f3f7f8';
+      // 兜底色与 tokens.css 的 Tide Spatial 画布色保持一致，消除原生顶底栏与页面色差断层。
+      const fallback = tg.colorScheme === 'dark' ? '#060d13' : '#eef4f6';
       const canvasColor = p.bg_color || fallback;
       tg.setHeaderColor(canvasColor);
       tg.setBackgroundColor(canvasColor);
     } catch (_) { /* 旧版本不支持 */ }
     if (supports('7.10')) {
-      try { tg.setBottomBarColor(p.bg_color || (tg.colorScheme === 'dark' ? '#091218' : '#f3f7f8')); } catch (_) { /* 忽略 */ }
+      try { tg.setBottomBarColor(p.bg_color || (tg.colorScheme === 'dark' ? '#060d13' : '#eef4f6')); } catch (_) { /* 忽略 */ }
     }
   }
 
@@ -914,6 +914,18 @@
     for (const btn of document.querySelectorAll('[data-shelf-clear-history]')) {
       const count = enabled ? state.ids('history').length : 0;
       btn.disabled = count === 0;
+    }
+    // v4.3.0: 同步顶栏收藏角标与底栏「更新」呼吸微点
+    const favBadge = document.getElementById('tide-favs-badge');
+    if (favBadge) {
+      const favTotal = activeFavoriteCount() + (enabled ? state.ids('externalFavs').length : 0);
+      favBadge.hidden = favTotal === 0;
+      favBadge.textContent = favTotal > 99 ? '99+' : String(favTotal);
+    }
+    const dockPing = document.getElementById('dock-update-dot');
+    if (dockPing) {
+      const hasUpdates = enabled && state.ids('updates').length > 0;
+      dockPing.hidden = !hasUpdates;
     }
     applyShelfLabels();
     syncProfileShelfMarkup();
@@ -6708,17 +6720,31 @@
     }
   }
 
-  // 滚动超过 8px 时为顶栏开启磨砂底衬，同时为首页海岸 Hero 施加轻景深视差。
+  // v4.3.0: 滚动超过 24px 时将顶栏收拢为灵动毛玻璃胶囊并展示页面上下文，同时为首页海岸 Hero 施加轻景深视差。
   const heroAppBarEl = document.querySelector('.hero.appbar');
   if (heroAppBarEl) {
     let scrolled = false;
+    const contextPillEl = document.getElementById('tide-context-pill');
+    const syncContextPill = () => {
+      if (!contextPillEl) return;
+      const labels = {
+        home: `${activeModules.length + extAll.length || activeModules.length} 项已就绪`,
+        explore: '统一模块库',
+        surge: '更新雷达',
+        me: '个人空间',
+      };
+      const text = labels[view] || '';
+      contextPillEl.textContent = text;
+      contextPillEl.hidden = !scrolled || !text;
+    };
     const syncAppBarScroll = () => {
       const y = window.scrollY;
-      const next = y > 8;
+      const next = y > 24;
       if (next !== scrolled) {
         scrolled = next;
         heroAppBarEl.classList.toggle('is-scrolled', next);
       }
+      syncContextPill();
       if (document.documentElement.dataset.motion !== 'off' && view === 'home') {
         const topicEl = homeContentEl?.querySelector?.('.tide-topic');
         if (topicEl && topicEl.style && typeof topicEl.style.setProperty === 'function') {

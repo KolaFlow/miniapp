@@ -5,17 +5,17 @@
   <meta name="surge-log-ver" content="88529f8f3241">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="color-scheme" content="light dark" />
-  <meta name="theme-color" content="#f3f7f8" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#091218" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#eef4f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#060d13" media="(prefers-color-scheme: dark)">
   <title>KolaFlow · Tide 潮汐</title>
   <link rel="dns-prefetch" href="https://is1-ssl.mzstatic.com">
   <script src="telegram-web-app.js" defer fetchpriority="low"></script>
   <!-- Tabler 1.7.5（Bootstrap 5 兼容组件底座）+ Tide · 潮汐令牌与组件层 -->
   <link rel="stylesheet" href="vendor/tabler.css?v=c32f647f8107">
-  <link rel="stylesheet" href="tokens.css?v=576bd9521eb6">
-  <link rel="stylesheet" href="tabler-luma.css?v=a5dfec56111b">
+  <link rel="stylesheet" href="tokens.css?v=e57fbdb5b2f8">
+  <link rel="stylesheet" href="tabler-luma.css?v=2b0a41a75784">
   <link rel="stylesheet" href="app.css?v=800d31338fdf">
-  <link rel="stylesheet" href="tide.css?v=0021db440ed7">
+  <link rel="stylesheet" href="tide.css?v=f2f8c5fe362d">
   <link rel="stylesheet" href="detail.css?v=269e4f5773ec">
   <link rel="stylesheet" href="shelf.css?v=901a1a2f3ca0">
   <script>
@@ -35,11 +35,14 @@
       <div class="brand-lockup">
         <span class="brand-badge"><img class="brand-mark" src="kolaflow-icon.png" width="32" height="32" alt="" decoding="async"></span>
         <span class="brand-name">KolaFlow</span>
+        <span class="brand-chip" aria-hidden="true">Tide</span>
         <span class="role-badge" id="role-badge" role="status" hidden aria-label="身份未确认"></span>
       </div>
+      <span class="tide-context-pill" id="tide-context-pill" aria-hidden="true" hidden></span>
       <div class="tide-actions">
-        <button class="tide-icon-btn" id="tide-favs" type="button" aria-label="我的收藏">
+        <button class="tide-icon-btn tide-favs-btn" id="tide-favs" type="button" aria-label="我的收藏">
           <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-bookmark"></use></svg>
+          <span class="tide-favs-badge" id="tide-favs-badge" hidden>0</span>
         </button>
         <button class="who btn btn-ghost-secondary" id="who" type="button" aria-label="进入我的" hidden>
           <span class="who-initial" id="who-initial" hidden></span>
@@ -263,7 +266,11 @@
       <svg class="tabler-icon dock-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-layout-grid"></use></svg><span>模块</span>
     </button>
     <button class="nav-link dock-btn" data-view="surge" type="button">
-      <svg class="tabler-icon dock-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-activity"></use></svg><span>更新</span>
+      <span class="dock-ico-wrap">
+        <svg class="tabler-icon dock-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-activity"></use></svg>
+        <i class="dock-ping" id="dock-update-dot" hidden aria-hidden="true"></i>
+      </span>
+      <span>更新</span>
     </button>
     <button class="nav-link dock-btn" data-view="me" type="button">
       <svg class="tabler-icon dock-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-user"></use></svg><span>我的</span>
@@ -338,11 +345,11 @@
 
   <div class="toast" id="toast" role="status" popover="manual"></div>
 
-  <script src="modules-data.js?v=187ece8cd4a3" defer></script>
+  <script src="modules-data.js?v=514b0e0a4ba3" defer></script>
   <script src="catalog-core.js?v=826fc3f11188" defer></script>
   <script src="shelf.js?v=090ce7c32593" defer></script>
   <script src="explore.js?v=a2a63f2c445d" defer></script>
   <script src="console-live.js?v=408a8e3c67d8" defer></script>
-  <script src="app.js?v=cd0082ade7b8" defer></script>
+  <script src="app.js?v=9ee62cbd6f3b" defer></script>
 </body>
 </html>

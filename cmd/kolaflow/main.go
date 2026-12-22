@@ -2,7 +2,9 @@
 //
 // 子命令：
 //
-//	build [--check]  以合成样例数据生成 Miniapp 的 JSON、兼容 JS、index.html 与 release manifest
+//	build [--check] [--input DIR] [--output DIR] [--base-url URL] [--extension NAME]
+//	    以合成样例数据（或 --input 指定的显式输入根）生成 Miniapp 的 JSON、兼容 JS、
+//	    index.html 与 release manifest；--output 指定独立输出目录。
 package main
 
 import (
@@ -19,7 +21,7 @@ type subcommand struct {
 }
 
 var subcommands = []subcommand{
-	{name: "build", help: "  build [--check]   生成并校验版本化 JSON、兼容脚本、页面与 release manifest", run: buildRun},
+	{name: "build", help: "  build [--check] [--input DIR] [--output DIR] [--extension NAME]  生成并校验版本化 JSON、兼容脚本、页面与 release manifest", run: buildRun},
 }
 
 func usage() {

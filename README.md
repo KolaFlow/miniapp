@@ -61,6 +61,9 @@ KolaFlow Telegram Mini App（Tide · 潮汐）的**开源前端与构建工具**
 go run ./cmd/kolaflow build
 go run ./cmd/kolaflow build --check
 
+# 可选：显式输入/输出目录与固定本地扩展脚本（详见 contracts/README.md）
+go run ./cmd/kolaflow build --input <输入根> --output <输出目录> --extension admin-console.js
+
 # 2. 启动本地演示（默认 http://127.0.0.1:8787/）
 node demo/server.mjs            # 或 npm run demo
 ```
@@ -99,7 +102,7 @@ node demo/server.mjs            # 或 npm run demo
 | `vendor/tabler.css` | 由模板生成的 Tabler 分片载入包装 |
 | `release-manifest.json` | 构建号、产物与输入的文件清单及 SHA-256 |
 
-构建会校验全部公开 JSON Schema、模块元数据与模块总览的一致性、链接与脚本标签唯一性；`build --check` 用于 CI 检查产物漂移。
+构建会校验全部公开 JSON Schema、模块元数据与模块总览的一致性、链接与脚本标签唯一性、页面资源按部署基址的同源/存在/唯一/加载顺序；`build --check` 用于 CI 检查产物漂移。`links.bot`、资源解析、可选本地脚本占位与 Profile 扩展位契约见 `contracts/README.md`。
 
 ## 测试与验证
 

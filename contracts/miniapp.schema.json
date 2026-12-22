@@ -34,7 +34,11 @@
         "channel": { "type": "string" },
         "group_id": { "type": "string" },
         "channel_id": { "type": "string" },
-        "bot": { "type": "string" }
+        "bot": {
+          "type": "string",
+          "pattern": "^https://t\\.me/[A-Za-z][A-Za-z0-9_]{1,28}[Bb][Oo][Tt]$",
+          "description": "可选 Bot 链接。缺省或空串时 app-meta 不输出 bot，window.LINKS.bot 为 null 且前端隐藏入口；普通跳转直接打开该地址，startapp 深链为 <bot>?startapp="
+        }
       }
     }
   }

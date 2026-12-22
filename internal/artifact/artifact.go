@@ -54,8 +54,20 @@ type Result struct {
 	Files map[string][]byte
 }
 
+// Options 控制一次构建的可选扩展与资源校验基址。公开构建使用零值即可；
+// 私有装配可通过 Extensions 注入固定本地脚本，不改变公开默认产物。
+type Options struct {
+	Extensions      []string
+	ResourceBaseURL string
+}
+
 // Build renders all deterministic artifacts in memory.
 func Build(base string) (Result, error) {
+	return BuildWithOptions(base, Options{})
+}
+
+// BuildWithOptions 以显式输入根 base 构建全部产物；默认使用合成样例且无扩展。
+func BuildWithOptions(base string, opts Options) (Result, error) {
 	if err := validateSchemas(base); err != nil {
 		return Result{}, err
 	}
@@ -108,7 +120,8 @@ func Build(base string) (Result, error) {
 	if err != nil {
 		return Result{}, fmt.Errorf("读取页面模板 %s 失败：%w", IndexTemplatePath, err)
 	}
-	index, err := modulecatalog.RenderScriptVersions(string(indexBytes), filepath.Join(base, "miniapp"), miniappArtifacts.BuildID)
+	miniappDir := filepath.Join(base, "miniapp")
+	index, err := modulecatalog.RenderScriptVersionsWithExtensions(string(indexBytes), miniappDir, miniappArtifacts.BuildID, opts.Extensions)
 	if err != nil {
 		return Result{}, err
 	}
@@ -116,11 +129,18 @@ func Build(base string) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	index, err = modulecatalog.RenderAssetVersions(index, filepath.Join(base, "miniapp"))
+	index, err = modulecatalog.RenderAssetVersions(index, miniappDir)
 	if err != nil {
 		return Result{}, err
 	}
-	wrapper, err := modulecatalog.RenderTablerWrapper(filepath.Join(base, "miniapp"))
+	baseURL := opts.ResourceBaseURL
+	if baseURL == "" {
+		baseURL = DefaultResourceBaseURL
+	}
+	if err := ValidateResources(index, miniappDir, baseURL, opts.Extensions); err != nil {
+		return Result{}, err
+	}
+	wrapper, err := modulecatalog.RenderTablerWrapper(miniappDir)
 	if err != nil {
 		return Result{}, err
 	}
@@ -152,7 +172,7 @@ func Build(base string) (Result, error) {
 		}
 	}
 
-	inputs, err := collectInputs(base, surgeJSON)
+	inputs, err := collectInputs(base, surgeJSON, opts.Extensions)
 	if err != nil {
 		return Result{}, err
 	}
@@ -182,15 +202,30 @@ func Build(base string) (Result, error) {
 	return Result{Build: miniappArtifacts.BuildID, Files: files}, nil
 }
 
+// outputFilePath 把 manifest 的逻辑路径（miniapp/...）映射到实际输出位置。
+// outputDir 为空时沿用仓库内 miniapp/；显式输出目录时保留 miniapp/ 下的相对结构。
+func outputFilePath(base, outputDir, logical string) string {
+	if outputDir == "" {
+		return filepath.Join(base, filepath.FromSlash(logical))
+	}
+	rel := strings.TrimPrefix(filepath.ToSlash(logical), "miniapp/")
+	return filepath.Join(outputDir, filepath.FromSlash(rel))
+}
+
 // Check rebuilds all artifacts and reports files that differ from disk.
 func Check(base string) error {
-	result, err := Build(base)
+	return CheckWithOptions(base, "", Options{})
+}
+
+// CheckWithOptions 按显式输入根、输出目录与构建选项重新生成并校验漂移。
+func CheckWithOptions(base, outputDir string, opts Options) error {
+	result, err := BuildWithOptions(base, opts)
 	if err != nil {
 		return err
 	}
 	var problems []string
 	for name, want := range result.Files {
-		got, err := os.ReadFile(filepath.Join(base, name))
+		got, err := os.ReadFile(outputFilePath(base, outputDir, name))
 		switch {
 		case os.IsNotExist(err):
 			problems = append(problems, name+" 缺失")
@@ -209,6 +244,11 @@ func Check(base string) error {
 
 // Write persists a completed build result.
 func Write(base string, result Result) ([]string, error) {
+	return WriteTo(base, "", result)
+}
+
+// WriteTo 把构建结果写入显式输出目录（空则写入 <base>/miniapp）。
+func WriteTo(base, outputDir string, result Result) ([]string, error) {
 	names := make([]string, 0, len(result.Files))
 	for name := range result.Files {
 		names = append(names, name)
@@ -217,7 +257,7 @@ func Write(base string, result Result) ([]string, error) {
 	var changed []string
 	for _, name := range names {
 		want := result.Files[name]
-		path := filepath.Join(base, name)
+		path := outputFilePath(base, outputDir, name)
 		got, err := os.ReadFile(path)
 		if err == nil && bytes.Equal(got, want) {
 			continue
@@ -245,7 +285,7 @@ func loadSurgeLog(base string) (surgelog.Doc, error) {
 	return surgelog.DecodeJSON(data)
 }
 
-func collectInputs(base string, surgeJSON []byte) ([]FileRef, error) {
+func collectInputs(base string, surgeJSON []byte, extensions []string) ([]FileRef, error) {
 	// miniapp/index.html、miniapp/vendor/tabler.css 本身是构建输出（见 manifest.artifacts），
 	// 从模板/内嵌模板重建，不把磁盘旧内容当输入；surge-log.json 同时记入 inputs 与 artifacts，
 	// 保证手改数据会让 manifest 漂移并可被 build --check 发现。
@@ -297,6 +337,10 @@ func collectInputs(base string, surgeJSON []byte) ([]FileRef, error) {
 			return nil, err
 		}
 		paths = append(paths, filepath.ToSlash(rel))
+	}
+	paths = uniqueSorted(paths)
+	for _, name := range extensions {
+		paths = append(paths, "miniapp/"+name)
 	}
 	paths = uniqueSorted(paths)
 	refs := make([]FileRef, 0, len(paths))

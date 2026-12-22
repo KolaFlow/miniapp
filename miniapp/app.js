@@ -4838,6 +4838,7 @@
       if (isLib && (libQueryChanged || opts.renderLib)) renderList();
       if (isExt && extQueryChanged && extLoaded) renderExternal();
       if (isMe) renderProfile();
+      else unmountProfileExtensions();
       if (isSurge) renderSurge();
       if (window.__tideExplore && typeof window.__tideExplore.onViewChange === 'function') {
         window.__tideExplore.onViewChange(v);
@@ -5763,7 +5764,66 @@
     }
   });
 
+  // ---- Profile 扩展位：通用挂载生命周期 ----
+  // 扩展脚本在 app.js 之后按固定顺序加载，通过 window.KolaFlowProfile.register 注册：
+  //   { id, mount({ slot, me, role }), unmount({ slot, me, role }) }
+  // 每次 Profile 重绘前先卸载旧挂载并清空 slot，再调用 mount；离开「我的」或身份变化
+  // 重绘同样触发卸载。重复渲染不会重复挂载，扩展异常不得影响主导航。
+  const profileExtensions = [];
+  let profileExtensionContext = null;
+  let profileExtensionMounted = [];
+
+  function unmountProfileExtensions() {
+    if (!profileExtensionMounted.length) return;
+    const context = profileExtensionContext;
+    const mounted = profileExtensionMounted;
+    profileExtensionMounted = [];
+    profileExtensionContext = null;
+    for (const ext of mounted.slice().reverse()) {
+      try { ext.unmount(context); } catch (_) { /* 扩展清理失败不阻断主流程 */ }
+    }
+  }
+
+  function mountProfileExtensions(slot, me) {
+    unmountProfileExtensions();
+    if (!slot) return;
+    slot.innerHTML = '';
+    const context = { slot, element: slot, me: me || {}, role: me && me.role ? me.role : 'user' };
+    profileExtensionContext = context;
+    for (const ext of profileExtensions.slice()) {
+      try {
+        ext.mount(context);
+        profileExtensionMounted.push(ext);
+      } catch (_) { /* 单个扩展失败不影响其他扩展与页面 */ }
+    }
+  }
+
+  const profileExtensionApi = {
+    register(extension) {
+      if (!extension || typeof extension !== 'object' || typeof extension.id !== 'string' ||
+          !extension.id.trim() || typeof extension.mount !== 'function' || typeof extension.unmount !== 'function') {
+        throw new TypeError('profile extension requires id, mount and unmount');
+      }
+      const id = extension.id.trim();
+      if (profileExtensions.some((item) => item.id === id)) throw new Error('duplicate profile extension: ' + id);
+      const entry = { id, mount: extension.mount, unmount: extension.unmount };
+      profileExtensions.push(entry);
+      return () => {
+        const index = profileExtensions.indexOf(entry);
+        if (index >= 0) profileExtensions.splice(index, 1);
+        const mountedIndex = profileExtensionMounted.indexOf(entry);
+        if (mountedIndex >= 0) {
+          profileExtensionMounted.splice(mountedIndex, 1);
+          try { entry.unmount(profileExtensionContext); } catch (_) { /* 忽略 */ }
+        }
+      };
+    },
+    list: () => profileExtensions.map((item) => item.id),
+  };
+  window.KolaFlowProfile = profileExtensionApi;
+
   function renderProfile() {
+    unmountProfileExtensions();
     const me = lastMe || {};
     const name = me.name || (me.username ? '@' + me.username : 'Telegram 用户');
     const sub = [me.username ? '@' + me.username : '', me.uid ? 'ID ' + me.uid : ''].filter(Boolean).join(' · ');
@@ -5858,6 +5918,7 @@
           <span class="chev" aria-hidden="true">${svgIcon('chevron-right')}</span>
         </button>
       </div>
+      <div id="profile-extension-slot" class="profile-extension-slot" data-profile-slot></div>
       <nav class="shelf-card" aria-label="帮助与关于">
         <div class="shelf-section-head"><h3 class="shelf-section-title">帮助与关于</h3></div>
         ${entryRow('help', 'info-circle', '帮助与安装指引', '身份、会员、自研导入与外部模块说明')}
@@ -5876,6 +5937,7 @@
       fallback();
     }
     ensureShelfExternalNames();
+    mountProfileExtensions(document.getElementById('profile-extension-slot'), me);
   }
 
   function openHelpGuide() {

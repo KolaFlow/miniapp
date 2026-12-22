@@ -8,6 +8,7 @@
 | `module-catalog.schema.json` | `miniapp/module-catalog.json` 与 `modules-data.js` 的模块展示字段契约 |
 | `module-meta.schema.json` | `contracts/module-meta.json`（模块元数据输入）契约 |
 | `release-manifest.schema.json` | `miniapp/release-manifest.json` 契约：产物与输入的文件清单及摘要 |
+| `release.schema.json` | 可选显式发布展示元数据（`--release-meta`）：版本、代号与更新日志 |
 | `surge-log.schema.json` | `miniapp/surge-log.json` 契约：Surge 更新日志样例结构 |
 | `module-meta.json` | 合成示例模块的元数据输入（slug、图标、反馈路由与外部版本关联） |
 
@@ -39,7 +40,8 @@
 
 ## 构建输入与输出
 
-`kolaflow build [--check] [--input DIR] [--output DIR] [--base-url URL] [--extension NAME]`：
+`kolaflow build [--check] [--input DIR] [--output DIR] [--base-url URL] [--extension NAME] [--release-meta FILE]`：
 
 - 默认读取仓库根（含合成样例 `modules/`、`contracts/`、`miniapp/links.json`、`miniapp/surge-log.json`、`internal/artifact/index.template.html`），输出到 `<输入根>/miniapp/`；不需要私有仓库或凭据即可完成构建与 `npm run verify`。
 - `--input DIR` 指定显式输入根；`--output DIR` 指定独立输出目录（生成文件保持 `miniapp/` 下的相对结构，例如 `<output>/index.html`、`<output>/vendor/tabler.css`），manifest 中仍记录逻辑路径。`--check` 校验输出目录与源码生成结果是否一致。
+- `--release-meta FILE` 可选读取显式发布展示元数据（符合 `contracts/release.schema.json`，仅含版本、代号与更新日志），覆盖默认合成样例并写入 `app-meta.json`、`modules-data.js` 与数据 BuildID；不传时保持公开内置样例不变。显式文件作为 `release-meta.json` 逻辑输入记入 `release-manifest.json`（含摘要与字节数）。

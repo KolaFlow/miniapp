@@ -59,6 +59,108 @@ type changelogEntry struct {
 	Items   []string `json:"items"`
 }
 
+// ReleaseMeta 是构建时可选显式读入的产品展示元数据（version/codename/changelog）。
+// 公开默认构建使用内置示例；私有装配可通过 --release-meta 显式传入同一契约的 JSON。
+type ReleaseMeta struct {
+	Version   string
+	Codename  string
+	Changelog []changelogEntry
+}
+
+// DefaultReleaseMeta 返回公开仓库内置的合成展示元数据。
+func DefaultReleaseMeta() *ReleaseMeta {
+	return &ReleaseMeta{Version: appVersion, Changelog: append([]changelogEntry(nil), appChangelog...)}
+}
+
+var releaseVersionRe = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
+
+// ParseReleaseMeta 严格解析显式发布元数据；版本必须为 semver，日志首项匹配当前版本且严格递减。
+func ParseReleaseMeta(data []byte) (*ReleaseMeta, error) {
+	var doc struct {
+		SchemaVersion int              `json:"schemaVersion"`
+		Version       string           `json:"version"`
+		Codename      string           `json:"codename"`
+		Changelog     []changelogEntry `json:"changelog"`
+	}
+	if err := json.Unmarshal(data, &doc); err != nil {
+		return nil, fmt.Errorf("解析 release metadata 失败：%w", err)
+	}
+	if doc.SchemaVersion != 1 {
+		return nil, fmt.Errorf("release metadata schemaVersion 必须为 1")
+	}
+	if !releaseVersionRe.MatchString(doc.Version) {
+		return nil, fmt.Errorf("release metadata version 必须为 MAJOR.MINOR.PATCH：%q", doc.Version)
+	}
+	if strings.TrimSpace(doc.Codename) == "" || strings.TrimSpace(doc.Codename) != doc.Codename {
+		return nil, fmt.Errorf("release metadata codename 不能为空或带首尾空白")
+	}
+	if len(doc.Changelog) == 0 {
+		return nil, fmt.Errorf("release metadata changelog 不能为空")
+	}
+	versionKey := func(value string) ([]int, bool) {
+		if !releaseVersionRe.MatchString(value) {
+			return nil, false
+		}
+		parts := strings.Split(value, ".")
+		out := make([]int, 3)
+		for i, part := range parts {
+			if _, err := fmt.Sscanf(part, "%d", &out[i]); err != nil {
+				return nil, false
+			}
+		}
+		return out, true
+	}
+	compare := func(a, b []int) int {
+		for i := 0; i < 3; i++ {
+			if a[i] < b[i] {
+				return -1
+			}
+			if a[i] > b[i] {
+				return 1
+			}
+		}
+		return 0
+	}
+	current, ok := versionKey(doc.Version)
+	if !ok {
+		return nil, fmt.Errorf("release metadata version 非法")
+	}
+	seen := map[string]bool{}
+	var previous []int
+	for i, entry := range doc.Changelog {
+		key, ok := versionKey(entry.Version)
+		if !ok {
+			return nil, fmt.Errorf("release metadata changelog[%d].version 非法：%q", i, entry.Version)
+		}
+		if seen[entry.Version] {
+			return nil, fmt.Errorf("release metadata changelog 版本重复：%s", entry.Version)
+		}
+		seen[entry.Version] = true
+		if _, err := time.Parse("2006-01-02", entry.Date); err != nil {
+			return nil, fmt.Errorf("release metadata changelog[%d].date 非法：%q", i, entry.Date)
+		}
+		if len(entry.Items) == 0 {
+			return nil, fmt.Errorf("release metadata changelog[%d].items 不能为空", i)
+		}
+		for j, item := range entry.Items {
+			if strings.TrimSpace(item) == "" {
+				return nil, fmt.Errorf("release metadata changelog[%d].items[%d] 不能为空", i, j)
+			}
+		}
+		if i == 0 && entry.Version != doc.Version {
+			return nil, fmt.Errorf("release metadata changelog 首项 %s 与当前版本 %s 不一致", entry.Version, doc.Version)
+		}
+		if previous != nil && compare(previous, key) <= 0 {
+			return nil, fmt.Errorf("release metadata changelog 必须按版本严格递减")
+		}
+		previous = key
+	}
+	if compare(previous, current) > 0 {
+		return nil, fmt.Errorf("release metadata 当前版本必须不低于日志首项")
+	}
+	return &ReleaseMeta{Version: doc.Version, Codename: doc.Codename, Changelog: doc.Changelog}, nil
+}
+
 // appChangelog 按版本倒序（新在前），供「我的 → 版本更新日志」展示。
 // 公开仓库仅保留合成示例条目。
 var appChangelog = []changelogEntry{
@@ -539,7 +641,7 @@ func BuildID(mods []Module, links Links) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return buildID(list, links)
+	return buildID(list, links, appVersion)
 }
 
 // RenderJS 把模块清单渲染成 miniapp 直接加载的 modules-data.js。
@@ -580,14 +682,24 @@ type AppMeta struct {
 
 // BuildArtifacts renders all Mini App metadata from one in-memory model.
 func BuildArtifacts(mods []Module, links Links) (Artifacts, error) {
+	return BuildArtifactsWithRelease(mods, links, nil)
+}
+
+// BuildArtifactsWithRelease renders metadata using optional explicit release metadata.
+// Nil release metadata preserves the public repository's built-in synthetic sample.
+func BuildArtifactsWithRelease(mods []Module, links Links, releaseMeta *ReleaseMeta) (Artifacts, error) {
 	if err := links.Validate(); err != nil {
 		return Artifacts{}, err
+	}
+	release := releaseMeta
+	if release == nil {
+		release = DefaultReleaseMeta()
 	}
 	list, err := displayList(mods)
 	if err != nil {
 		return Artifacts{}, err
 	}
-	id, err := buildID(list, links)
+	id, err := buildID(list, links, release.Version)
 	if err != nil {
 		return Artifacts{}, err
 	}
@@ -601,8 +713,8 @@ func BuildArtifacts(mods []Module, links Links) (Artifacts, error) {
 	}
 	app, err := marshalIndented(AppMeta{
 		SchemaVersion: 1,
-		Version:       appVersion,
-		Changelog:     appChangelog,
+		Version:       release.Version,
+		Changelog:     release.Changelog,
 		InstallBase:   installBase,
 		Links:         links,
 	})
@@ -647,10 +759,10 @@ func BuildArtifacts(mods []Module, links Links) (Artifacts, error) {
 	sb.WriteString("';\n")
 	sb.WriteString("// Mini App 版本与变更日志：每次前端改动由维护者递增 appVersion 并追加一条。\n")
 	sb.WriteString("window.APP_VERSION = ")
-	b2, _ := json.Marshal(appVersion)
+	b2, _ := json.Marshal(release.Version)
 	sb.Write(b2)
 	sb.WriteString(";\nwindow.APP_CHANGELOG = ")
-	b3, _ := json.Marshal(appChangelog)
+	b3, _ := json.Marshal(release.Changelog)
 	sb.Write(b3)
 	sb.WriteString(";\n")
 	return Artifacts{
@@ -661,12 +773,12 @@ func BuildArtifacts(mods []Module, links Links) (Artifacts, error) {
 	}, nil
 }
 
-func buildID(list []DisplayModule, links Links) (string, error) {
+func buildID(list []DisplayModule, links Links, version string) (string, error) {
 	payload, err := json.Marshal(struct {
 		Modules []DisplayModule `json:"modules"`
 		Links   Links           `json:"links"`
 		AppVer  string          `json:"appVer"`
-	}{list, links, appVersion})
+	}{list, links, version})
 	if err != nil {
 		return "", err
 	}

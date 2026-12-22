@@ -67,6 +67,49 @@ func TestBuildCLIExplicitInputOutputAndExtension(t *testing.T) {
 	}
 }
 
+func TestBuildCLIExplicitReleaseMeta(t *testing.T) {
+	repo, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := t.TempDir()
+	copyTree(t, repo, input)
+	out := t.TempDir()
+	metaPath := filepath.Join(t.TempDir(), "release.json")
+	meta := `{"schemaVersion":1,"version":"3.2.1","codename":"Fixture","changelog":[{"version":"3.2.1","date":"2026-12-22","items":["命令行显式元数据"]}]}`
+	if err := os.WriteFile(metaPath, []byte(meta), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"--input", input, "--output", out, "--release-meta", metaPath}
+	if err := buildRun(args); err != nil {
+		t.Fatalf("--release-meta 构建失败：%v", err)
+	}
+	appMeta, err := os.ReadFile(filepath.Join(out, "app-meta.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !contains(string(appMeta), `"version": "3.2.1"`) || !contains(string(appMeta), "命令行显式元数据") {
+		t.Fatal("--release-meta 未写入 app-meta.json")
+	}
+	modulesData, err := os.ReadFile(filepath.Join(out, "modules-data.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !contains(string(modulesData), `window.APP_VERSION = "3.2.1";`) {
+		t.Fatal("--release-meta 未写入 modules-data.js")
+	}
+	if err := buildRun(append(args, "--check")); err != nil {
+		t.Fatalf("显式元数据输出 --check 应通过：%v", err)
+	}
+	badMeta := filepath.Join(t.TempDir(), "bad.json")
+	if err := os.WriteFile(badMeta, []byte(`{"schemaVersion":1,"version":"3.2.1"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := buildRun([]string{"--input", input, "--output", t.TempDir(), "--release-meta", badMeta}); err == nil {
+		t.Fatal("非法 release-meta 应被拒绝")
+	}
+}
+
 func contains(s, sub string) bool {
 	for i := 0; i+len(sub) <= len(s); i++ {
 		if s[i:i+len(sub)] == sub {

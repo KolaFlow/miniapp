@@ -61,8 +61,8 @@ KolaFlow Telegram Mini App（Tide · 潮汐）的**开源前端与构建工具**
 go run ./cmd/kolaflow build
 go run ./cmd/kolaflow build --check
 
-# 可选：显式输入/输出目录与固定本地扩展脚本（详见 contracts/README.md）
-go run ./cmd/kolaflow build --input <输入根> --output <输出目录> --extension admin-console.js
+# 可选：显式输入/输出目录、固定本地扩展脚本与显式发布展示元数据（详见 contracts/README.md）
+go run ./cmd/kolaflow build --input <输入根> --output <输出目录> --extension local-ext.js --release-meta release.json
 
 # 2. 启动本地演示（默认 http://127.0.0.1:8787/）
 node demo/server.mjs            # 或 npm run demo

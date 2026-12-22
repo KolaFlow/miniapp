@@ -57,6 +57,26 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 html[data-fullscreen="1"] .hero {
   padding-block-start: var(--safe-top);
 }
+/* 全屏模式下固定于 safe-top 区域的渐进式毛玻璃遮罩，防止滚动内容穿透系统状态栏与胶囊。 */
+html[data-fullscreen="1"] body::before {
+  content: "";
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  block-size: calc(var(--safe-top) + 18px);
+  z-index: 45;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--bg) 92%, transparent) 0%,
+    color-mix(in srgb, var(--bg) 72%, transparent) 58%,
+    transparent 100%
+  );
+  -webkit-backdrop-filter: saturate(160%) blur(16px);
+  backdrop-filter: saturate(160%) blur(16px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 66%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 66%, transparent 100%);
+}
 .hero-top {
   position: sticky; inset-block-start: 0; z-index: 35;
   min-block-size: 58px; gap: 8px; align-items: center;

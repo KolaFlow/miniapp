@@ -1467,10 +1467,10 @@
     const artEl = document.getElementById('tide-art');
     const art = artEl ? artEl.innerHTML : '';
     const quick = [
-      { label: '去广告', icon: 'shield-lock', topic: '去广告' },
-      { label: '面板', icon: 'chart-bar', topic: '实用面板' },
-      { label: '网络工具', icon: 'wifi', topic: '网络工具' },
-      { label: '外部库', icon: 'world', scene: 'external' },
+      { label: '去广告', sub: '清爽浏览 · 少干扰', icon: 'shield-lock', topic: '去广告' },
+      { label: '面板', sub: '流量与状态速览', icon: 'chart-bar', topic: '实用面板' },
+      { label: '网络工具', sub: '代理与连通诊断', icon: 'wifi', topic: '网络工具' },
+      { label: '外部库', sub: '探索更多模块', icon: 'world', scene: 'external' },
     ];
     const topicMeta = (topicId, fallbackOwn) => {
       const api = window.__tideExplore;
@@ -1502,7 +1502,7 @@
       </button>
       <div class="quick tide-quick">
         ${quick.map((item) => `<button type="button" ${item.topic ? `data-home-topic="${esc(item.topic)}"` : `data-home-scene="${esc(item.scene)}"`}>
-          <span class="tile">${svgIcon(item.icon)}</span><span>${esc(item.label)}</span>
+          <span class="tile">${svgIcon(item.icon)}</span><span class="tide-quick-copy"><span>${esc(item.label)}</span><small>${esc(item.sub)}</small></span>
         </button>`).join('')}
       </div>
       <section class="tide-collections" aria-label="精选合集">
@@ -3290,6 +3290,7 @@
         }
       } else if (/^\[[^\]]+\]$/.test(trimmed)) {
         section = trimmed.slice(1, -1).toLowerCase();
+        row.setAttribute('data-config-section', trimmed.slice(1, -1).trim());
         appendCodeToken(row, line, 'syn-section');
       } else if (['script', 'map local', 'header rewrite', 'body rewrite', 'url rewrite'].includes(section)) {
         highlightDeclarationLine(row, line);
@@ -3343,6 +3344,42 @@
     if (copyBtn) copyBtn.disabled = !allowed;
     const copyLabel = copyBtn?.querySelector('.config-copy-label');
     if (copyLabel) copyLabel.textContent = '复制配置';
+    // 顶部区块快速跳转胶囊（Mini TOC）：仅在识别出 2 个以上 [Section] 时展示。
+    let tocBar = document.getElementById('config-toc');
+    if (!tocBar) {
+      tocBar = document.createElement('div');
+      tocBar.id = 'config-toc';
+      tocBar.className = 'config-toc';
+      tocBar.setAttribute('role', 'navigation');
+      tocBar.setAttribute('aria-label', '配置区块跳转');
+      tocBar.addEventListener('click', (ev) => {
+        const pill = ev.target.closest('[data-jump-sec]');
+        if (!pill) return;
+        const secName = pill.getAttribute('data-jump-sec');
+        const target = Array.from(configDialogContent?.querySelectorAll('[data-config-section]') || [])
+          .find((el) => el.getAttribute('data-config-section') === secName);
+        if (target) {
+          haptic('selection');
+          target.scrollIntoView({ behavior: reduceMotion?.matches ? 'auto' : 'smooth', block: 'start' });
+        }
+      });
+      if (configDialogContent?.parentNode === configDialogBody) {
+        configDialogBody.insertBefore(tocBar, configDialogContent);
+      }
+    }
+    const secNames = Array.from(configDialogContent?.querySelectorAll('[data-config-section]') || [])
+      .map((el) => el.getAttribute('data-config-section'))
+      .filter(Boolean);
+    const uniqueSecs = [...new Set(secNames)];
+    if (uniqueSecs.length >= 2) {
+      tocBar.innerHTML = uniqueSecs.map((s) =>
+        `<button class="config-toc-pill" type="button" data-jump-sec="${esc(s)}">[${esc(s)}]</button>`
+      ).join('');
+      tocBar.hidden = false;
+    } else {
+      tocBar.innerHTML = '';
+      tocBar.hidden = true;
+    }
     configDialogBody.scrollTop = 0;
   }
 
@@ -3503,11 +3540,53 @@
   });
   if (modalHead) modalHead.addEventListener('pointercancel', cancelMetaPress);
 
+  // ---- 潮汐四时色彩与 TG 全屏 / 安全区 / 陀螺仪 ----
+  function applyTimeOfDay() {
+    const h = new Date().getHours();
+    const tod = h >= 5 && h < 10 ? 'dawn' : h >= 10 && h < 17 ? 'day' : h >= 17 && h < 20 ? 'sunset' : 'night';
+    document.documentElement.dataset.tod = tod;
+  }
+  applyTimeOfDay();
+
+  function syncTgSafeArea() {
+    if (!inTelegram || !supports('8.0')) return;
+    try {
+      const ca = tg.contentSafeAreaInset || {};
+      const sa = tg.safeAreaInset || {};
+      const top = Math.max(Number(sa.top) || 0, Number(ca.top) || 0);
+      const bottom = Math.max(Number(sa.bottom) || 0, Number(ca.bottom) || 0);
+      if (top > 0) document.documentElement.style.setProperty('--tg-content-safe-area-inset-top', `${top}px`);
+      if (bottom > 0) document.documentElement.style.setProperty('--tg-content-safe-area-inset-bottom', `${bottom}px`);
+      document.documentElement.dataset.fullscreen = tg.isFullscreen ? '1' : '0';
+    } catch (_) { /* 旧客户端忽略 */ }
+  }
+
+  let gyroRunning = false;
+  function syncGyroscope() {
+    if (!inTelegram || !supports('8.0') || !tg.Gyroscope) return;
+    const shouldRun = view === 'home' && !document.hidden && !reduceMotion?.matches;
+    try {
+      if (shouldRun && !gyroRunning && typeof tg.Gyroscope.start === 'function') {
+        tg.Gyroscope.start({ refresh_rate: 100 });
+        gyroRunning = true;
+      } else if (!shouldRun && gyroRunning && typeof tg.Gyroscope.stop === 'function') {
+        tg.Gyroscope.stop();
+        gyroRunning = false;
+        document.documentElement.style.setProperty('--gyro-x', '0px');
+        document.documentElement.style.setProperty('--gyro-y', '0px');
+      }
+    } catch (_) { /* 传感器不可用或被拒，静默回退 */ }
+  }
+
   // ---- Telegram 事件与初始化 ----
   if (inTelegram) {
     document.documentElement.dataset.tg = '1';
     tg.ready();
     tg.expand();
+    if (supports('8.0') && typeof tg.requestFullscreen === 'function') {
+      try { tg.requestFullscreen(); } catch (_) { /* 非移动端或拒绝时保持 expand */ }
+    }
+    syncTgSafeArea();
     syncNativeColors();
     try {
       tg.onEvent('themeChanged', () => { applyTheme(); syncNativeColors(); syncButtons(); });
@@ -3537,13 +3616,30 @@
       });
     }
     if (supports('8.0')) {
-      // 回到前台：恢复安装按钮并刷新主题色。
+      // 回到前台：恢复安装按钮、刷新主题色与四时色彩，按需恢复陀螺仪。
       tg.onEvent('activated', () => {
         try { tg.MainButton.hideProgress(); } catch (_) { /* 忽略 */ }
         applyTheme();
+        applyTimeOfDay();
+        syncTgSafeArea();
         syncNativeColors();
+        syncGyroscope();
         void loadIdentity();
       });
+      try {
+        tg.onEvent('fullscreenChanged', syncTgSafeArea);
+        tg.onEvent('contentSafeAreaChanged', syncTgSafeArea);
+        tg.onEvent('safeAreaChanged', syncTgSafeArea);
+        tg.onEvent('gyroscopeChanged', () => {
+          if (view !== 'home' || document.hidden || reduceMotion?.matches) return;
+          const x = Math.max(-6, Math.min(6, (Number(tg.Gyroscope?.y) || 0) * 1.4));
+          const y = Math.max(-5, Math.min(5, (Number(tg.Gyroscope?.x) || 0) * 1.1));
+          document.documentElement.style.setProperty('--gyro-x', `${x.toFixed(2)}px`);
+          document.documentElement.style.setProperty('--gyro-y', `${y.toFixed(2)}px`);
+        });
+      } catch (_) { /* 忽略 */ }
+      document.addEventListener('visibilitychange', syncGyroscope);
+      syncGyroscope();
       // prepared message 过期：清缓存重取，提示再点一次；用户取消（USER_DECLINED）静默。
       tg.onEvent('shareMessageFailed', (ev) => {
         if (!ev || ev.error !== 'MESSAGE_EXPIRED') return;
@@ -4843,6 +4939,7 @@
       if (window.__tideExplore && typeof window.__tideExplore.onViewChange === 'function') {
         window.__tideExplore.onViewChange(v);
       }
+      syncGyroscope();
       syncTgBack();
     };
 

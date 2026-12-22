@@ -18,8 +18,17 @@ dialog#config-dialog::backdrop {
   dialog#modal::backdrop,
   dialog#ext-detail::backdrop,
   dialog#config-dialog::backdrop {
-    -webkit-backdrop-filter: blur(3px);
-    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+  }
+}
+
+/* iOS Sheet 景深退后：主弹层打开时底层画布轻微缩放 */
+@media (prefers-reduced-motion: no-preference) {
+  body:has(dialog#modal[open], dialog#ext-detail[open]) > :is(.hero, .discover, .explore, .list, .external, .surge, .profile) {
+    transform: scale(0.968);
+    transform-origin: center top;
+    transition: transform .34s cubic-bezier(.22, 1, .36, 1);
   }
 }
 
@@ -1298,6 +1307,35 @@ dialog#config-dialog {
 
 .config-copy-btn:disabled {
   opacity: .48;
+}
+
+.config-toc {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 7px 10px;
+  border-inline: 1px solid var(--code-line, #213745);
+  background: color-mix(in srgb, var(--code-bar, #132430) 86%, var(--code-bg, #0c1820));
+}
+.config-toc::-webkit-scrollbar { display: none; }
+.config-toc[hidden] { display: none; }
+.config-toc-pill {
+  flex: 0 0 auto;
+  min-width: 0;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--code-ink, #e4eff4) 18%, transparent);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--code-ink, #e4eff4);
+  font: 600 11px/1 ui-monospace, "SFMono-Regular", Consolas, monospace;
+  white-space: nowrap;
+}
+.config-toc-pill:active {
+  background: color-mix(in srgb, #76dfcb 22%, transparent);
+  border-color: #76dfcb;
 }
 
 .config-dialog-body pre {

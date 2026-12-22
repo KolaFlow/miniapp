@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -294,6 +295,93 @@ func TestRenderScriptVersionsAndAssets(t *testing.T) {
 	for _, part := range []string{"./tabler.part1.css?v=", "./tabler.part2.css?v="} {
 		if !strings.Contains(string(wrapper), part) {
 			t.Errorf("vendor/tabler.css 缺少 %s", part)
+		}
+	}
+}
+
+func TestRenderScriptVersionsWithLocalExtensions(t *testing.T) {
+	root := filepath.Join("..", "..")
+	template, err := os.ReadFile(filepath.Join(root, "internal", "artifact", "index.template.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(string(template), LocalExtensionsMarker) != 1 {
+		t.Fatal("模板应包含唯一的本地扩展脚本占位")
+	}
+	// 在临时目录准备核心脚本与扩展脚本，验证占位替换和扩展顺序。
+	dir := t.TempDir()
+	for _, name := range append([]string{dataScriptName, "telegram-web-app.js"}, contentScriptAssets...) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("// "+name+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"ext-one.js", "ext-two.js"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("// "+name+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out, err := RenderScriptVersionsWithExtensions(string(template), dir, "abcdef123456", []string{"ext-one.js", "ext-two.js"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out, LocalExtensionsMarker) {
+		t.Fatal("渲染结果不应保留占位注释")
+	}
+	one := strings.Index(out, `src="ext-one.js?v=`)
+	two := strings.Index(out, `src="ext-two.js?v=`)
+	app := strings.Index(out, `src="app.js?v=`)
+	if one < 0 || two < 0 || app < 0 || one > two || one < app {
+		t.Fatalf("扩展脚本应按声明顺序排在核心脚本之后：one=%d two=%d app=%d", one, two, app)
+	}
+	if !regexp.MustCompile(`src="ext-one\.js\?v=[0-9a-f]{12}" defer></script>`).MatchString(out) {
+		t.Fatal("扩展脚本应带内容哈希")
+	}
+
+	plain, err := RenderScriptVersions(string(template), dir, "abcdef123456")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(plain, "ext-one.js") || strings.Contains(plain, LocalExtensionsMarker) {
+		t.Fatal("无扩展构建不应注入脚本或保留占位")
+	}
+
+	for _, bad := range [][]string{
+		{"https://evil.example/ext.js"},
+		{"../ext-one.js"},
+		{"app.js"},
+		{"ext-one.js", "ext-one.js"},
+		{"missing.js"},
+	} {
+		if _, err := RenderScriptVersionsWithExtensions(string(template), dir, "abcdef123456", bad); err == nil {
+			t.Errorf("非法扩展应失败：%v", bad)
+		}
+	}
+
+	noMarker := strings.Replace(string(template), LocalExtensionsMarker, "", 1)
+	if _, err := RenderScriptVersionsWithExtensions(noMarker, dir, "abcdef123456", nil); err == nil {
+		t.Fatal("缺少扩展占位应失败")
+	}
+	dupMarker := strings.Replace(string(template), LocalExtensionsMarker, LocalExtensionsMarker+"\n  "+LocalExtensionsMarker, 1)
+	if _, err := RenderScriptVersionsWithExtensions(dupMarker, dir, "abcdef123456", nil); err == nil {
+		t.Fatal("重复扩展占位应失败")
+	}
+}
+
+func TestLinksValidateRejectsInvalidBot(t *testing.T) {
+	for _, ok := range []string{"", "https://t.me/Example_bot"} {
+		if err := (Links{Bot: ok}).Validate(); err != nil {
+			t.Errorf("合法 bot 被拒绝：%q -> %v", ok, err)
+		}
+	}
+	for _, bad := range []string{
+		"http://t.me/example_bot",
+		"https://t.me/bot",
+		"https://t.me/example",
+		"https://evil.example/example_bot",
+		"https://t.me/example_bot?startapp=",
+	} {
+		if err := (Links{Bot: bad}).Validate(); err == nil {
+			t.Errorf("非法 bot 应被拒绝：%q", bad)
 		}
 	}
 }

@@ -150,6 +150,8 @@
   .console-entry b { font-weight: 600; }
   .console-entry small { display: block; color: var(--hint); font-size: 11px; }
   .console-entry span.chev { margin-inline-start: auto; color: var(--hint); font-size: 18px; }
+  /* 通用 Profile 扩展挂载位：无扩展时完全收起，不占布局。 */
+  .profile-extension-slot:empty { display: none; }
   .who {
     display: flex; align-items: center; gap: 6px; min-inline-size: 0;
     min-block-size: 44px;

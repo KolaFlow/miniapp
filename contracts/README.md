@@ -12,3 +12,34 @@
 | `module-meta.json` | 合成示例模块的元数据输入（slug、图标、反馈路由与外部版本关联） |
 
 公开仓库不包含 Worker 私有接口契约、生产数据或私仓快照。所有样例数据均为合成内容。
+
+## 链接配置（`miniapp/links.json` 与 `app-meta.json` / `window.LINKS`）
+
+- `links.group`、`links.channel`、`links.group_id`、`links.channel_id` 为必填字符串；空串表示未配置。
+- `links.bot` 为可选字段：缺省或空串时 `app-meta.json` 不输出 `bot`，生成的 `window.LINKS.bot` 为 `null`，前端隐藏 bot 入口。
+- 非空 `links.bot` 必须是 `https://t.me/<BotUsername>` 形式（用户名 5–32 位，字母开头、以 `bot` 结尾），由 schema `pattern`、`modulecatalog.Links.Validate` 与 `npm run verify` 共同校验；`http`、其他域名、查询串、路径或锚点一律拒绝。
+- 普通跳转（`data-open` / `data-join="bot"`）直接打开 `links.bot`；`startapp` 深链使用 `<bot>?startapp=`。`app-meta.json` 的 `links` 与 `modules-data.js` 的 `window.LINKS` 归一化（缺省/空串等价于 `null`）后必须一致。
+
+## 资源引用与部署基址
+
+`kolaflow build` 生成的 `miniapp/index.html` 会按部署基址校验全部 `<script src>` 与 `<link rel="stylesheet" href>`：
+
+- 引用按部署基址解析后必须同源（scheme 与 host 一致）且位于基址路径之下；禁止 `..`、反斜杠、跨域协议相对地址与锚点。
+- 等价的相对路径（如 `app.js`、`./app.js`，根基址下的 `/app.js`）解析到同一资源时均通过。
+- 每个资源必须真实存在于 `miniapp/` 目录中且只能出现一次；缺失、重复、错误来源或文件缺失都会使构建失败。
+- 核心脚本顺序固定为 `telegram-web-app.js` → `modules-data.js` → `catalog-core.js` → `shelf.js` → `explore.js` → `console-live.js` → `app.js`；样式顺序固定为 `vendor/tabler.css` → `tokens.css` → `tabler-luma.css` → `app.css` → `tide.css` → `detail.css` → `shelf.css`。
+- 默认部署基址为 `https://miniapp.example.invalid/`，可通过 `--base-url` 覆盖；它只参与本地解析校验，不指向任何真实服务。
+
+## 可选本地脚本占位与 Profile 扩展位
+
+- 模板 `internal/artifact/index.template.html` 在核心脚本之后保留唯一占位注释 `<!-- kolaflow:local-extensions -->`。公开构建不传扩展时移除该行；`--extension <name>.js`（可重复，按声明顺序）只在占位处注入本地脚本，并附带内容 SHA256 前 12 位 `?v=`。
+- 扩展脚本名必须是 `<input>/miniapp/` 下真实存在的本地 `.js` 文件名：不允许 URL、路径分隔符、`..`、重复或与核心脚本同名；构建不会接受配置里的任意脚本、内联代码或远程地址。
+- `renderProfile()` 在「控制台」与「帮助与关于」之间渲染通用挂载位 `<div id="profile-extension-slot" data-profile-slot>`，并在每次渲染后调用已注册扩展的 `mount({ slot, element, me, role })`。重绘前、离开「我的」以及身份/角色变化引发的重绘都会先调用上一次的 `unmount(context)`；重复渲染时先卸载并清空 slot，再重新挂载，保证同一扩展最多只有一个挂载。
+- 扩展通过 `window.KolaFlowProfile.register({ id, mount, unmount })` 注册（`id` 唯一，返回注销函数）；参数不合法或重复 `id` 会抛错。辅助接口 `window.KolaFlowProfile.list()` 返回已注册 `id`。扩展异常不影响主导航与其他扩展。
+
+## 构建输入与输出
+
+`kolaflow build [--check] [--input DIR] [--output DIR] [--base-url URL] [--extension NAME]`：
+
+- 默认读取仓库根（含合成样例 `modules/`、`contracts/`、`miniapp/links.json`、`miniapp/surge-log.json`、`internal/artifact/index.template.html`），输出到 `<输入根>/miniapp/`；不需要私有仓库或凭据即可完成构建与 `npm run verify`。
+- `--input DIR` 指定显式输入根；`--output DIR` 指定独立输出目录（生成文件保持 `miniapp/` 下的相对结构，例如 `<output>/index.html`、`<output>/vendor/tabler.css`），manifest 中仍记录逻辑路径。`--check` 校验输出目录与源码生成结果是否一致。

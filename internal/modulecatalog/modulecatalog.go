@@ -102,6 +102,18 @@ type Links struct {
 	Bot       string `json:"bot,omitempty"`
 }
 
+// botLinkRe 限定 links.bot 为 Telegram Bot 用户名链接，普通跳转直接使用该地址，
+// startapp 深链在其后追加 ?startapp=。空串或缺省表示不提供 bot 入口。
+var botLinkRe = regexp.MustCompile(`^https://t\.me/[A-Za-z][A-Za-z0-9_]{1,28}[Bb][Oo][Tt]$`)
+
+// Validate 校验链接配置；bot 允许缺省或空串，非空时必须是合法的 Bot 链接。
+func (l Links) Validate() error {
+	if l.Bot != "" && !botLinkRe.MatchString(l.Bot) {
+		return fmt.Errorf("links.bot 必须是 https://t.me/<BotUsername> 形式：%q", l.Bot)
+	}
+	return nil
+}
+
 // LoadLinks 读取链接配置；文件不存在时返回零值（渲染 null），保持向后兼容。
 func LoadLinks(path string) (Links, error) {
 	var l Links
@@ -114,6 +126,9 @@ func LoadLinks(path string) (Links, error) {
 	}
 	if err := json.Unmarshal(b, &l); err != nil {
 		return l, fmt.Errorf("解析 %s: %w", path, err)
+	}
+	if err := l.Validate(); err != nil {
+		return l, fmt.Errorf("%s: %w", path, err)
 	}
 	return l, nil
 }
@@ -565,6 +580,9 @@ type AppMeta struct {
 
 // BuildArtifacts renders all Mini App metadata from one in-memory model.
 func BuildArtifacts(mods []Module, links Links) (Artifacts, error) {
+	if err := links.Validate(); err != nil {
+		return Artifacts{}, err
+	}
 	list, err := displayList(mods)
 	if err != nil {
 		return Artifacts{}, err
@@ -720,11 +738,98 @@ func replaceLocalScript(html, name, version string) (string, error) {
 	return html[:loc[0]] + tag + html[loc[1]:], nil
 }
 
+// ---- 可选本地扩展脚本占位 ----
+//
+// 模板在核心脚本之后保留唯一的占位注释；公开构建不传扩展时移除该行。
+// 扩展只能是 miniappDir 下真实存在的本地 .js 文件名，不允许 URL、路径分隔符、
+// 目录穿越或与核心脚本同名，按声明顺序注入并附带内容哈希；配置不能注入任意脚本。
+
+const LocalExtensionsMarker = "<!-- kolaflow:local-extensions -->"
+
+var (
+	extensionScriptRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,62}\.js$`)
+	extensionsLineRe  = regexp.MustCompile(`(?m)^([ \t]*)` + regexp.QuoteMeta(LocalExtensionsMarker) + `[ \t]*\r?\n?`)
+)
+
+func coreScriptName(name string) bool {
+	return name == dataScriptName || name == "telegram-web-app.js" || slices.Contains(contentScriptAssets, name)
+}
+
+// ExtensionScript 是已通过本地白名单校验的扩展脚本。
+type ExtensionScript struct {
+	Name string
+	Path string
+	Hash string
+}
+
+func resolveExtensionScripts(miniappDir string, names []string) ([]ExtensionScript, error) {
+	seen := make(map[string]bool, len(names))
+	out := make([]ExtensionScript, 0, len(names))
+	for _, name := range names {
+		if !extensionScriptRe.MatchString(name) || filepath.Base(name) != name || strings.ContainsAny(name, `/\`) {
+			return nil, fmt.Errorf("不支持的本地扩展脚本名 %q（只允许本地 .js 文件名）", name)
+		}
+		if coreScriptName(name) {
+			return nil, fmt.Errorf("本地扩展脚本不得与核心脚本同名：%s", name)
+		}
+		if seen[name] {
+			return nil, fmt.Errorf("本地扩展脚本重复：%s", name)
+		}
+		seen[name] = true
+		path := filepath.Join(miniappDir, name)
+		info, err := os.Stat(path)
+		if err != nil || !info.Mode().IsRegular() {
+			return nil, fmt.Errorf("本地扩展脚本不存在：%s", name)
+		}
+		hash, err := assetHash(path)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, ExtensionScript{Name: name, Path: path, Hash: hash})
+	}
+	return out, nil
+}
+
+func renderExtensionScripts(html string, exts []ExtensionScript) (string, error) {
+	locs := extensionsLineRe.FindAllStringSubmatchIndex(html, 2)
+	switch len(locs) {
+	case 0:
+		return "", fmt.Errorf("模板缺少本地扩展脚本占位 %s", LocalExtensionsMarker)
+	case 1:
+	default:
+		return "", fmt.Errorf("模板的本地扩展脚本占位重复")
+	}
+	loc := locs[0]
+	if len(exts) == 0 {
+		return html[:loc[0]] + html[loc[1]:], nil
+	}
+	indent := html[loc[2]:loc[3]]
+	var sb strings.Builder
+	for _, ext := range exts {
+		sb.WriteString(indent + `<script src="` + ext.Name + `?v=` + ext.Hash + `" defer></script>` + "\n")
+	}
+	return html[:loc[0]] + sb.String() + html[loc[1]:], nil
+}
+
 // RenderScriptVersions 按现代构建链刷新 index.html 的本地脚本版本：
 // modules-data.js 使用数据 BuildID，其余脚本使用各自内容 SHA256 前 12 位。
 // 每个脚本标签必须恰好出现一次；缺失或重复都报错，且不写入磁盘。
 func RenderScriptVersions(html, miniappDir, buildID string) (string, error) {
-	out, err := replaceLocalScript(html, dataScriptName, buildID)
+	return RenderScriptVersionsWithExtensions(html, miniappDir, buildID, nil)
+}
+
+// RenderScriptVersionsWithExtensions 在核心脚本之外，按声明顺序把可选本地扩展脚本
+// 渲染到模板占位处；扩展名与文件内容都经过校验，拒绝任意来源的脚本注入。
+func RenderScriptVersionsWithExtensions(html, miniappDir, buildID string, extensions []string) (string, error) {
+	exts, err := resolveExtensionScripts(miniappDir, extensions)
+	if err != nil {
+		return "", err
+	}
+	out, err := renderExtensionScripts(html, exts)
+	if err != nil {
+		return "", err
+	}
+	out, err = replaceLocalScript(out, dataScriptName, buildID)
 	if err != nil {
 		return "", err
 	}

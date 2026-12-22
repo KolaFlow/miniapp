@@ -32,7 +32,7 @@ const idx = catalog.createIndex(own, normalized);
 
 test('API 冻结且只暴露目录与配置接口', () => {
   assert.equal(Object.isFrozen(catalog), true);
-  assert.deepEqual(Object.keys(catalog).sort(), ['createIndex', 'facts', 'inspectConfig', 'loadCatalog', 'normalizeExternalModules']);
+  assert.deepEqual(Object.keys(catalog).sort(), ['canonicalAppId', 'createIndex', 'facts', 'groupCatalogVariants', 'inspectConfig', 'loadCatalog', 'normalizeExternalModules', 'riskBadgesOf']);
 });
 
 test('合成快照规范化：白名单字段、可信 id 与 rawUrl 一致', () => {
@@ -330,4 +330,38 @@ test('分片失败、来源错配、重复 ID 或未审核条目不得成为可�
     if (path === '/catalog/index') return { schemaVersion: 1, shards: [{ sourceId: 'demo', count: 1 }] };
     throw Error('offline');
   }), /offline/);
+});
+
+test('阶段 2：保留合法 riskFlags，输出安全风险徽章并按同 App 分组折叠（自研优先）', () => {
+  const normalized = catalog.normalizeExternalModules([
+    {
+      id: 'demo:a',
+      sourceId: 'demo',
+      name: '示例解锁',
+      rawUrl: 'https://raw.githubusercontent.com/example/demo/main/a.sgmodule',
+      reviewStatus: 'approved',
+      riskFlags: ['mitm_decrypt', 'cookie_capture', 'unlock', 'unlock', 'BAD FLAG!', 'unknown_flag']
+    }
+  ]);
+  assert.deepEqual(Array.from(normalized[0].riskFlags), ['mitm_decrypt', 'cookie_capture', 'unlock', 'unknown_flag']);
+
+  const badges = Array.from(catalog.riskBadgesOf(normalized[0]));
+  assert.deepEqual(badges.map((b) => b.flag), ['mitm_decrypt', 'cookie_capture', 'unlock']);
+  assert.equal(badges.find((b) => b.flag === 'cookie_capture').level, 'warn');
+  assert.equal(badges.find((b) => b.flag === 'unlock').level, 'warn');
+  assert.deepEqual(Array.from(catalog.riskBadgesOf({})), []);
+
+  assert.equal(catalog.canonicalAppId('示例应用去广告 v1.2.3（测试）'), '示例应用');
+  assert.equal(catalog.canonicalAppId('示例应用 净化 增强'), '示例应用');
+  assert.equal(catalog.canonicalAppId('DemoApp AdBlock'), 'demoapp');
+
+  const groups = Array.from(catalog.groupCatalogVariants([
+    { id: 'tp:old', sourceType: 'third_party', name: '示例应用净化', updatedAt: '2026-11-01' },
+    { id: 'tp:new', sourceType: 'third_party', name: '示例应用去广告 v2.0', updatedAt: '2026-12-20' },
+    { id: 'kolaflow:demo', sourceType: 'official', name: '示例应用去广告', updatedAt: '2026-12-01' }
+  ]));
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].canonicalAppId, '示例应用');
+  assert.equal(groups[0].primary.id, 'kolaflow:demo');
+  assert.deepEqual(Array.from(groups[0].variants).map((v) => v.id), ['kolaflow:demo', 'tp:new', 'tp:old']);
 });

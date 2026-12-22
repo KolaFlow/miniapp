@@ -2161,3 +2161,140 @@ dialog#ext-detail .ext-detail-body {
     border-color: var(--text, #122d38);
   }
 }
+
+/* ---- v4.1.4：声明式风险徽章、同 App 变体折叠与参数预设生成器 ---- */
+.risk-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.risk-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  border: 1px solid transparent;
+}
+.risk-badge.is-warn {
+  color: #b42318;
+  background: color-mix(in srgb, #f04438 12%, transparent);
+  border-color: color-mix(in srgb, #f04438 28%, transparent);
+}
+.risk-badge.is-caution {
+  color: #b54708;
+  background: color-mix(in srgb, #f79009 12%, transparent);
+  border-color: color-mix(in srgb, #f79009 28%, transparent);
+}
+.risk-badge.is-info {
+  color: var(--hint, #526770);
+  background: var(--neutral-soft, rgba(18, 45, 56, .06));
+  border-color: var(--line, rgba(18, 45, 56, .12));
+}
+.variant-count-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent, #0f766e);
+  background: var(--accent-soft, rgba(15, 118, 110, .1));
+}
+.variant-fold,
+.arg-preset-panel {
+  margin-block-start: 12px;
+  border: 1px solid var(--line, rgba(18, 45, 56, .12));
+  border-radius: 14px;
+  background: var(--surface, #fff);
+  overflow: hidden;
+}
+.variant-fold > summary,
+.arg-preset-panel > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 14px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  list-style: none;
+}
+.variant-fold > summary::-webkit-details-marker,
+.arg-preset-panel > summary::-webkit-details-marker { display: none; }
+.variant-fold-count {
+  min-inline-size: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  text-align: center;
+  color: var(--accent, #0f766e);
+  background: var(--accent-soft, rgba(15, 118, 110, .1));
+}
+.variant-fold-list { display: grid; border-top: 1px solid var(--line, rgba(18, 45, 56, .1)); }
+.variant-fold-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--line, rgba(18, 45, 56, .08));
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
+  color: inherit;
+}
+.variant-fold-row:last-child { border-bottom: 0; }
+.variant-fold-row b { display: block; font-size: 13px; }
+.variant-fold-row small { display: block; font-size: 11px; color: var(--hint, #526770); margin-top: 2px; }
+.variant-fold-tag {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: var(--accent, #0f766e);
+  background: var(--accent-soft, rgba(15, 118, 110, .12));
+}
+.arg-preset-panel > summary small { font-size: 11px; font-weight: 500; color: var(--hint, #526770); }
+.arg-preset-body { padding: 0 14px 14px; border-top: 1px solid var(--line, rgba(18, 45, 56, .08)); }
+.arg-preset-note { margin: 10px 0; font-size: 12px; color: var(--hint, #526770); line-height: 1.5; }
+.arg-preset-list { display: grid; gap: 8px; }
+.arg-preset-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+.arg-preset-row.is-text input[type="text"] {
+  inline-size: min(190px, 56%);
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line, rgba(18, 45, 56, .16));
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+}
+.arg-preset-out {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.arg-preset-out code {
+  flex: 1 1 180px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  font-size: 11px;
+  background: var(--neutral-soft, rgba(18, 45, 56, .06));
+  word-break: break-all;
+}

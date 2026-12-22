@@ -1995,6 +1995,11 @@
         <div class="ext-self-links" aria-label="已有 KolaFlow 自研版">
           ${owners.map(({ module, relation }) => `<button class="ext-self-link" data-self-detail-id="${esc(readKey(module))}" type="button"><span>已有 KolaFlow 自研版</span><b>${esc(module.name)}</b><small>${esc(externalRelationLabel(relation))}</small></button>`).join('')}
         </div>` : '';
+    const riskMarkup = riskBadgesMarkup(x);
+    const variantOthers = sameAppOtherVariants(x);
+    const variantChipMarkup = variantOthers.length
+      ? `<span class="variant-count-chip">同类 ${variantOthers.length + 1} 版</span>`
+      : '';
     return `
       <article class="ext-card card" data-ext-card-id="${esc(key)}" style="--ext-hue:${EXT_CATEGORY_HUE[cat] ?? 275}">
         <header class="ext-card-head">
@@ -2003,6 +2008,7 @@
             <div class="ext-card-kicker">
               <span class="ext-cat badge">${esc(cat)}</span>
               ${x.version ? `<span class="ext-version">v${esc(String(x.version))}</span>` : ''}
+              ${variantChipMarkup}
               <span class="module-lifecycle">${moduleLifecycleMarkup(lifecycle)}</span>
             </div>
             <h3 class="ext-name">${highlight(x.name ?? '', q) || '（未命名）'}</h3>
@@ -2010,6 +2016,7 @@
           <div class="ext-marks">${shelfFollow}${shelfFav}</div>
         </header>
         <p class="ext-desc">${highlight(desc, q) || '（无简介）'}</p>
+        ${riskMarkup}
         ${tagMarkup}
         ${ownerMarkup}
         <footer class="ext-card-foot">
@@ -2023,6 +2030,125 @@
       </article>`;
   }
 
+
+  function riskBadgesMarkup(item, { includeExternal = false } = {}) {
+    try {
+      const fn = window.KolaCatalog?.riskBadgesOf;
+      if (typeof fn !== 'function') return '';
+      const badges = fn(item).filter((b) => includeExternal || b.flag !== 'external_source');
+      if (!badges.length) return '';
+      return `<ul class="risk-badges" aria-label="安全与权限提示">${badges.map((b) => `<li class="risk-badge is-${esc(b.level)}">${esc(b.label)}</li>`).join('')}</ul>`;
+    } catch {
+      return '';
+    }
+  }
+
+  function sameAppOtherVariants(item) {
+    try {
+      const groupFn = window.KolaCatalog?.groupCatalogVariants;
+      const keyFn = window.KolaCatalog?.canonicalAppId;
+      if (typeof groupFn !== 'function' || typeof keyFn !== 'function' || !item) return [];
+      const selfId = String(item.id || '');
+      const selfKey = keyFn(item.name, item.sourceModuleId || selfId);
+      if (!selfKey) return [];
+      const pool = [];
+      for (const m of Array.isArray(MODULES) ? MODULES : []) {
+        if (m && isModuleActive(m)) pool.push({ ...m, id: `kolaflow:${readKey(m)}`, sourceType: 'official', _selfRef: m });
+      }
+      for (const ext of Array.isArray(extAll) ? extAll : []) {
+        if (ext) pool.push(ext);
+      }
+      const match = groupFn(pool).find((g) => g.canonicalAppId === selfKey);
+      if (!match || !Array.isArray(match.variants) || match.variants.length <= 1) return [];
+      return match.variants.filter((v) => String(v.id || '') !== selfId);
+    } catch {
+      return [];
+    }
+  }
+
+  function variantFoldMarkup(item) {
+    const others = sameAppOtherVariants(item);
+    if (!others.length) return '';
+    const rows = others.slice(0, 12).map((v) => {
+      const isOfficial = v.sourceType === 'official' || String(v.id || '').startsWith('kolaflow:');
+      const meta = [isOfficial ? '自研优先' : (v.author || '第三方'), v.version ? `v${v.version}` : '', v.updatedAt || ''].filter(Boolean).join(' · ');
+      const attr = isOfficial && v._selfRef
+        ? `data-self-detail-id="${esc(readKey(v._selfRef))}"`
+        : `data-variant-ext-id="${esc(extItemId(v))}"`;
+      return `<button class="variant-fold-row" type="button" ${attr}><span><b>${esc(v.name || '未命名模块')}</b><small>${esc(meta)}</small></span>${isOfficial ? '<em class="variant-fold-tag">自研</em>' : ''}</button>`;
+    }).join('');
+    return `<details class="variant-fold"><summary><span>同 App 其他版本</span><span class="variant-fold-count">${others.length}</span></summary><div class="variant-fold-list">${rows}</div></details>`;
+  }
+
+  function parseModuleArguments(text) {
+    if (typeof text !== 'string' || !text) return [];
+    const lines = text.split(/\r?\n/);
+    let rawArgs = '';
+    for (const line of lines) {
+      const m = line.match(/^\s*#!arguments\s*=\s*(.+)$/i);
+      if (m) { rawArgs = m[1].trim(); break; }
+    }
+    if (!rawArgs) return [];
+    const entries = [];
+    for (const part of rawArgs.split(',')) {
+      const item = part.trim();
+      if (!item) continue;
+      const eq = item.indexOf(':');
+      const pairEq = eq >= 0 ? eq : item.indexOf('=');
+      if (pairEq <= 0) continue;
+      const key = item.slice(0, pairEq).trim();
+      const val = item.slice(pairEq + 1).trim().replace(/^["']|["']$/g, '');
+      if (!key || !/^[A-Za-z0-9_.\-\u4e00-\u9fff]{1,40}$/.test(key)) continue;
+      const lower = val.toLowerCase();
+      entries.push({ key, value: val, kind: (lower === 'true' || lower === 'false') ? 'bool' : 'text' });
+      if (entries.length >= 16) break;
+    }
+    return entries;
+  }
+
+  function renderExtArgPresets(config) {
+    const panel = document.getElementById('ext-arg-presets');
+    if (!panel) return;
+    const args = parseModuleArguments(config);
+    if (!args.length) {
+      panel.hidden = true;
+      panel.innerHTML = '';
+      return;
+    }
+    const buildLine = () => {
+      const parts = [];
+      panel.querySelectorAll('[data-arg-key]').forEach((el) => {
+        const k = el.getAttribute('data-arg-key');
+        const v = el.type === 'checkbox' ? (el.checked ? 'true' : 'false') : String(el.value || '').trim();
+        if (k) parts.push(`${k}:${v}`);
+      });
+      return `#!arguments=${parts.join(', ')}`;
+    };
+    const controls = args.map((arg) => {
+      if (arg.kind === 'bool') {
+        const checked = arg.value.toLowerCase() === 'true' ? ' checked' : '';
+        return `<label class="arg-preset-row"><span>${esc(arg.key)}</span><input type="checkbox" data-arg-key="${esc(arg.key)}"${checked}></label>`;
+      }
+      return `<label class="arg-preset-row is-text"><span>${esc(arg.key)}</span><input type="text" data-arg-key="${esc(arg.key)}" value="${esc(arg.value)}" maxlength="120"></label>`;
+    }).join('');
+    panel.innerHTML = `<summary><span>参数预设生成器</span><small>预设 · 待导入</small></summary><div class="arg-preset-body"><p class="arg-preset-note">仅在本地生成兼容 Surge 的参数片段，不代表设备已生效；修改后请自行复制并导入。</p><div class="arg-preset-list">${controls}</div><div class="arg-preset-out"><code id="ext-arg-preview">${esc(`#!arguments=${args.map((a) => `${a.key}:${a.value}`).join(', ')}`)}</code><button class="btn btn-sm btn-outline-primary" type="button" data-arg-copy>复制参数行</button></div></div>`;
+    panel.hidden = false;
+    const preview = panel.querySelector('#ext-arg-preview');
+    const syncPreview = () => { if (preview) preview.textContent = buildLine(); };
+    panel.querySelectorAll('[data-arg-key]').forEach((el) => el.addEventListener('input', syncPreview));
+    panel.querySelector('[data-arg-copy]')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      const line = buildLine();
+      try {
+        await navigator.clipboard.writeText(line);
+        btn.textContent = '已复制';
+        setTimeout(() => { btn.textContent = '复制参数行'; }, 1500);
+      } catch {
+        btn.textContent = '请手动复制';
+        setTimeout(() => { btn.textContent = '复制参数行'; }, 1800);
+      }
+    });
+  }
 
   function externalPriorityModules(matched, query) {
     const q = String(query || '').trim().toLowerCase();
@@ -2360,6 +2486,9 @@
       <p class="detail-lede ext-detail-desc${descLong ? ' is-clamped' : ''}" id="ext-detail-lede">${esc(desc || '暂无简介，请以原始配置为准。')}</p>
       ${descLong ? '<button class="detail-lede-toggle" type="button" data-desc-toggle aria-expanded="false" aria-controls="ext-detail-lede">展开完整说明</button>' : ''}
       ${tags.length ? `<ul class="ext-tags" aria-label="模块标签">${tags.map((tag) => `<li class="ext-tag badge">${svgIcon('tag', 'tabler-icon-sm')}${esc(tag)}</li>`).join('')}</ul>` : ''}
+      ${riskBadgesMarkup(x, { includeExternal: true })}
+      ${variantFoldMarkup(x)}
+      <details class="arg-preset-panel" id="ext-arg-presets" hidden></details>
       <section class="ext-config-summary" id="ext-config-summary" aria-live="polite" aria-label="配置静态声明摘要">${extConfigSummaryMarkup(null, 'loading')}</section>
       <section class="ext-facts ext-facts-card" aria-labelledby="ext-facts-title">
         <h3 id="ext-facts-title">来源与授权核对</h3>
@@ -2486,8 +2615,10 @@
       extDetailConfigState = usable ? 'ready' : 'unverified';
       if (usable) {
         setExtConfigSummary(info, 'done', '', false);
+        renderExtArgPresets(config);
       } else if (config) {
         setExtConfigSummary(info, 'done', '静态校验未通过，声明不能作为可靠性依据；可重新读取或核对原始配置。', true);
+        renderExtArgPresets('');
       } else {
         setExtConfigSummary(null, 'error', '配置内容为空，无法得到声明摘要，请核对原始来源。', true);
       }
@@ -3057,6 +3188,16 @@
       return;
     }
     if (e.target.closest('#ext-config-copy')) copyExtConfig();
+  });
+  extDetailBodyEl.addEventListener('click', (e) => {
+    const btn = e.target?.closest?.('[data-variant-ext-id]');
+    if (!btn) return;
+    const vid = btn.getAttribute('data-variant-ext-id');
+    const target = (Array.isArray(extAll) ? extAll : []).find((item) => extItemId(item) === vid);
+    if (!target || target === extDetailModule) return;
+    overlayFocusSkip.add('extDetail');
+    extDetailEl.close();
+    requestAnimationFrame(() => openExtDetail(target));
   });
   extDetailBodyEl.addEventListener('change', (e) => {
     if (e.target && e.target.id === 'ext-unverified-ack') syncExtInstallAction();

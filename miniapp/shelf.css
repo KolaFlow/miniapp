@@ -324,7 +324,7 @@
 
 [data-shelf-fav][aria-pressed="true"],
 [data-shelf-follow][aria-pressed="true"],
-[data-shelf-author][aria-pressed="true"] {
+[data-shelf-author][aria-pressed="true"]:not(.tide-follow-author) {
   color: var(--accent, #006e69);
 }
 

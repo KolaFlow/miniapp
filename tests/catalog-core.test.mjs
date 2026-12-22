@@ -30,9 +30,9 @@ const { own, rows } = loadSnapshots();
 const normalized = catalog.normalizeExternalModules(rows);
 const idx = catalog.createIndex(own, normalized);
 
-test('API 冻结且只暴露四个纯逻辑接口', () => {
+test('API 冻结且只暴露目录与配置接口', () => {
   assert.equal(Object.isFrozen(catalog), true);
-  assert.deepEqual(Object.keys(catalog).sort(), ['createIndex', 'facts', 'inspectConfig', 'normalizeExternalModules']);
+  assert.deepEqual(Object.keys(catalog).sort(), ['createIndex', 'facts', 'inspectConfig', 'loadCatalog', 'normalizeExternalModules']);
 });
 
 test('合成快照规范化：白名单字段、可信 id 与 rawUrl 一致', () => {
@@ -296,4 +296,38 @@ test('模块查询排序按精确、前缀、含词、其他字段，再按名�
     mini.search('alpha').external.map((item) => item.name),
     ['Alpha', 'Alpha A', 'Alpha B', 'Beta Alpha', 'Gamma']
   );
+});
+
+test('多源同名、分片、旧收藏与关联均按稳定 ID 解析', async () => {
+  const calls = [];
+  const shards = [{ sourceId: 'kolaflow', sourceType: 'official', count: 1 },
+    { sourceId: 'a', part: 1, count: 1 }, { sourceId: 'a', part: 2, count: 1 }, { sourceId: 'b', count: 1 }];
+  const list = await catalog.loadCatalog(async path => {
+    calls.push(path);
+    if (path === '/catalog/index') return { schemaVersion: 1, shards, legacyAliases: { 'zhiaon:old': 'a:2' } };
+    const sourceId = path.includes('/a?') ? 'a' : 'b';
+    const id = sourceId + ':' + path.at(-1);
+    return { v: 1, sourceId, fields: ['sourceId', 'id', 'name', 'rawUrl', 'reviewStatus', 'author'],
+      rows: [[sourceId, id, '同名', 'https://raw.githubusercontent.com/example/demo/main/a.sgmodule', 'approved', '作者']] };
+  });
+  assert.deepEqual(calls, ['/catalog/index', '/catalog/sources/a?part=1', '/catalog/sources/a?part=2', '/catalog/sources/b']);
+  const own = [{ name: '自研', externalVersions: [{ id: 'zhiaon:old', relation: 'related' }] }];
+  const index = catalog.createIndex(own, catalog.normalizeExternalModules(list));
+  assert.equal(index.externalById.get('zhiaon:old').id, 'a:2');
+  assert.equal(index.owners('a:2')[0].relation, 'related');
+  assert.equal(index.owners('b:b').length, 0);
+  assert.equal(list[0].author, '作者');
+});
+
+test('分片失败、来源错配、重复 ID 或未审核条目不得成为可安装目录', async () => {
+  const item = { id: 'demo:a', sourceId: 'demo', rawUrl: 'https://raw.githubusercontent.com/example/demo/main/a.sgmodule', reviewStatus: 'approved' };
+  for (const extra of [{ id: 'other:a' }, { reviewStatus: 'pending' }, { status: 'removed' },
+    { rawUrl: 'https://raw.githubusercontent.com@evil.test/a/b/main/x' }, { rawUrl: 'https://example.org/module' }]) {
+    assert.equal(catalog.normalizeExternalModules([{ ...item, ...extra }])[0].id, undefined);
+  }
+  assert.ok(catalog.normalizeExternalModules([item, item]).every(x => !x.id));
+  await assert.rejects(catalog.loadCatalog(async path => {
+    if (path === '/catalog/index') return { schemaVersion: 1, shards: [{ sourceId: 'demo', count: 1 }] };
+    throw Error('offline');
+  }), /offline/);
 });

@@ -238,7 +238,17 @@
         if (!raw) return emptyData();
         if (memo && memoRaw === raw) return cloneData(memo);
         try {
-          const parsed = normalizeData(JSON.parse(raw));
+          let parsed = normalizeData(JSON.parse(raw));
+          // 仅在内存中解析已有别名，未映射的记录原样保留。用户操作时再保存。
+          if (typeof userOptions.resolveId === 'function') {
+            for (const list of [parsed.externalFavs, parsed.following, parsed.history]) {
+              for (const item of list) {
+                const id = userOptions.resolveId(item.id);
+                if (isValidId(id)) item.id = id;
+              }
+            }
+            parsed = normalizeData(parsed);
+          }
           memoRaw = raw;
           memo = parsed;
           return cloneData(parsed);

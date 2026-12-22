@@ -6,7 +6,7 @@
   const SOURCE = 'zhiaon';
   const ID_PREFIX = SOURCE + ':';
   const RAW_URL_PATTERN = /^https:\/\/son\.zhiaon\.top\/m\/([A-Za-z0-9._~-]+)\.sgmodule$/;
-  const ID_PATTERN = /^zhiaon:[A-Za-z0-9._~-]+$/;
+  const ID_PATTERN = /^(?!kolaflow:)[a-z0-9][a-z0-9-]{0,47}:[A-Za-z0-9._~-]+$/;
   const UTC_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
   const SECTION_LINE_PATTERN = /^\[([A-Za-z][A-Za-z0-9 _-]{0,48})\]$/;
   const MAX_TAGS = 32;
@@ -86,6 +86,49 @@
     return out;
   }
 
+  // 仅在进入目录、搜索或读取收藏时加载。各分片按索引顺序合并，失败时不发布半份目录。
+  async function loadCatalog(get) {
+    const index = await get('/catalog/index');
+    if (index?.schemaVersion !== 1 || !Array.isArray(index.shards)) throw Error('invalid index');
+    const labels = new Map((index.categories || []).map(c => [c.id, c.label]));
+    const entries = index.shards.filter(s => s.sourceType !== 'official' && s.count !== 0);
+    const pages = [];
+    let next = 0;
+    async function read() {
+      while (next < entries.length) {
+        const i = next++;
+        const { sourceId, part, count } = entries[i];
+        if (!/^[a-z0-9][a-z0-9-]{0,47}$/.test(sourceId) ||
+            (part != null && (!Number.isSafeInteger(part) || part < 1))) throw Error('invalid source');
+        const page = await get('/catalog/sources/' + sourceId + (part ? '?part=' + part : ''));
+        const { fields, rows } = page;
+        if (page.v !== 1 || page.sourceId !== sourceId || !Array.isArray(fields) ||
+            !Array.isArray(rows) || rows.length !== count || new Set(fields).size !== fields.length) {
+          throw Error('invalid shard');
+        }
+        pages[i] = rows.map(row => {
+          if (!Array.isArray(row) || row.length !== fields.length) throw Error('invalid row');
+          const item = Object.fromEntries(fields.map((field, j) => [field, row[j]]));
+          if (item.sourceId !== sourceId || item.reviewStatus !== 'approved' || item.status === 'removed') {
+            throw Error('invalid entry');
+          }
+          delete item.legacyIds;
+          item.category = labels.get(item.categoryId) || item.rawCategory || item.category;
+          return item;
+        });
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(6, entries.length) }, read));
+    const list = normalizeExternalModules(pages.flat());
+    if (!list.length || list.some(x => !x.id || x.source === SOURCE)) throw Error('invalid catalog');
+    const byId = new Map(list.map(x => [x.id, x]));
+    for (const [alias, id] of Object.entries(index.legacyAliases || {})) {
+      if (!/^zhiaon:[A-Za-z0-9._~-]+$/.test(alias) || !byId.has(id)) throw Error('invalid alias');
+      (byId.get(id).legacyIds ||= []).push(alias);
+    }
+    return list;
+  }
+
   function normalizeExternalModules(list) {
     const input = Array.isArray(list) ? list : [];
     const records = [];
@@ -100,9 +143,15 @@
       const explicitPresent = explicitValue !== undefined && explicitValue !== null &&
         !(typeof explicitValue === 'string' && !explicitId);
 
-      // 身份只能来自可信 rawUrl；显式 id 仅用于一致性校验，冲突则整条降级为弱记录。
-      let trusted = Boolean(slug);
-      if (trusted && explicitPresent && explicitId !== ID_PREFIX + slug) trusted = false;
+      const source = readString(raw, 'sourceId') || readString(raw, 'source');
+      const modern = !slug && source && source !== SOURCE;
+      const key = modern ? explicitId : slug && ID_PREFIX + slug;
+      const trusted = modern
+        ? ID_PATTERN.test(key) && key.split(':')[0] === source &&
+          /^https:\/\/raw\.githubusercontent\.com\/[\w.-]+\/[\w.-]+\/[^/?#\s]+\/[^?#\s\\]+$/i.test(rawUrl) &&
+          !/\/(?:\.|%2e){1,2}(?:\/|$)/i.test(rawUrl) &&
+          readField(raw, 'reviewStatus') === 'approved' && readField(raw, 'status') !== 'removed'
+        : Boolean(slug) && (!explicitPresent || explicitId === key);
 
       const descriptionValue = readField(raw, 'description');
       const descValue = descriptionValue === undefined || descriptionValue === null
@@ -113,10 +162,16 @@
 
       const out = {};
       if (trusted) {
-        out.id = ID_PREFIX + slug;
+        out.id = key;
         out.rawUrl = rawUrl;
       }
-      out.source = SOURCE;
+      out.source = modern && trusted ? source : SOURCE;
+      if (modern && trusted) {
+        out.sourceName = cleanText(readField(raw, 'sourceName'), 200);
+        out.reviewStatus = readField(raw, 'reviewStatus');
+        const aliases = readField(raw, 'legacyIds');
+        if (Array.isArray(aliases)) out.legacyIds = aliases.filter(id => typeof id === 'string' && /^zhiaon:[A-Za-z0-9._~-]+$/.test(id));
+      }
       out.name = cleanText(readField(raw, 'name'), 500);
       out.description = cleanText(descValue, 20000);
       out.author = cleanText(readField(raw, 'author'), 500);
@@ -131,19 +186,19 @@
       if (firstSeen) out.firstSeenAt = firstSeen;
       if (published) out.publishedAt = published;
 
-      records.push({ out, slug, trusted });
+      records.push({ out, key, trusted });
     }
 
-    // 同一 rawUrl 派生的 id 重复出现时无法唯一归属，全部撤掉身份与可安装地址。
+    // 同一稳定 id 重复出现时无法唯一归属，全部撤掉身份与可安装地址。
     const counts = new Map();
     for (const record of records) {
-      if (!record.slug) continue;
-      const id = ID_PREFIX + record.slug;
+      if (!record.key) continue;
+      const id = record.key;
       counts.set(id, (counts.get(id) || 0) + 1);
     }
     for (const record of records) {
       if (!record.trusted) continue;
-      if ((counts.get(ID_PREFIX + record.slug) || 0) > 1) {
+      if ((counts.get(record.key) || 0) > 1) {
         delete record.out.id;
         delete record.out.rawUrl;
       }
@@ -424,15 +479,17 @@
       const id = readString(item, 'id').trim();
       if (!ID_PATTERN.test(id) || externalById.has(id)) continue;
       externalById.set(id, item);
+      for (const alias of item.legacyIds || []) externalById.set(alias, item);
     }
 
     const ownerMap = new Map();
     for (const module of ownList) {
       for (const ref of validExternalRefs(module)) {
-        let list = ownerMap.get(ref.id);
+        const target = externalById.get(ref.id)?.id || ref.id;
+        let list = ownerMap.get(target);
         if (!list) {
           list = [];
-          ownerMap.set(ref.id, list);
+          ownerMap.set(target, list);
         }
         list.push({ module, relation: ref.relation });
       }
@@ -444,7 +501,7 @@
     function owners(id) {
       const key = typeof id === 'string' ? id.trim() : '';
       if (!ID_PATTERN.test(key)) return [];
-      const list = ownerMap.get(key) || [];
+      const list = ownerMap.get(externalById.get(key)?.id || key) || [];
       return list.map((item) => ({ module: item.module, relation: item.relation }));
     }
 
@@ -782,6 +839,7 @@
   }
 
   const api = Object.freeze({
+    loadCatalog,
     normalizeExternalModules,
     createIndex,
     facts,

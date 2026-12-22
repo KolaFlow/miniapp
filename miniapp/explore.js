@@ -500,7 +500,7 @@
     const version = versionLabel(x.version, true);
     const rawSourceName = String(x.sourceName || '').trim();
     const rawSource = String(x.source || '').trim();
-    const source = (rawSourceName && !/zhiaon/i.test(rawSourceName))
+    const source = rawSourceName
       ? rawSourceName
       : ((rawSource && !/zhiaon/i.test(rawSource) && rawSource !== 'community') ? rawSource : '社区来源');
     const owners = ownersLabel(index, id);

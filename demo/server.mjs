@@ -188,7 +188,7 @@ export function createDemoServer({ root = DEFAULT_ROOT } = {}) {
         return;
       }
 
-      const apiPrefixes = ['/me', '/detail/', '/install/', '/ext-config', '/ext-copy', '/share-message/', '/share-surge', '/content/'];
+      const apiPrefixes = ['/catalog/', '/me', '/detail/', '/install/', '/ext-config', '/ext-copy', '/share-message/', '/share-surge', '/content/'];
       const isApi = apiPrefixes.some((p) => pathname === p || pathname.startsWith(p));
       if (isApi) {
         if (method !== 'GET' && method !== 'HEAD') { sendJson(res, 405, { error: 'method_not_allowed' }); return; }
@@ -246,6 +246,32 @@ export function createDemoServer({ root = DEFAULT_ROOT } = {}) {
           `<p><a id="install-link" href="${target}">在 Surge 中打开</a></p>` +
           `<p>演示环境不会真正启动 Surge。</p></body></html>`;
         sendText(res, 200, html, 'text/html; charset=utf-8');
+        return;
+      }
+
+      if (pathname.startsWith('/catalog/') || (['/ext-config', '/ext-copy'].includes(pathname) && url.searchParams.has('id'))) {
+        const { fields, rows } = JSON.parse(fs.readFileSync(path.join(root, 'miniapp', 'external-modules.json'), 'utf8'));
+        const aliases = {};
+        const entries = rows.map(row => {
+          const item = Object.fromEntries(fields.map((f, i) => [f, row[i]]));
+          const slug = EXTERNAL_RAW_RE.exec(item.rawUrl)?.[1];
+          if (!slug) return null;
+          const id = 'demo:' + slug;
+          aliases['zhiaon:' + slug] = id;
+          return { ...item, id, sourceId: 'demo', sourceName: 'Demo', reviewStatus: 'approved', status: 'active',
+            rawUrl: 'https://raw.githubusercontent.com/example/demo/main/' + slug + '.sgmodule' };
+        }).filter(Boolean);
+        const keys = Object.keys(entries[0]);
+        if (pathname === '/catalog/index') {
+          sendJson(res, 200, { schemaVersion: 1, legacyAliases: aliases, shards: [{ sourceId: 'demo', count: entries.length }] });
+        } else if (pathname === '/catalog/sources/demo') {
+          sendJson(res, 200, { v: 1, sourceId: 'demo', fields: keys, rows: entries.map(item => keys.map(k => item[k])) });
+        } else {
+          const item = entries.find(x => x.id === url.searchParams.get('id'));
+          if (!item || pathname.startsWith('/catalog/')) sendJson(res, 404, { error: 'not_found' });
+          else if (pathname === '/ext-config') sendText(res, 200, DEMO_CONFIG);
+          else sendJson(res, 200, { url: item.rawUrl });
+        }
         return;
       }
 

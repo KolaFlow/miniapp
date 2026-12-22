@@ -241,3 +241,19 @@ test('浏览历史：新到旧、去重、单独清除且不影响收藏关注',
   assert.equal(off.clearHistory(), false);
   assert.equal(disabled.ids('history').length, 0);
 });
+
+test('旧收藏按明确别名读取，保留未迁移记录且不在读取时写回', () => {
+  const storage = memoryStorage();
+  const ks = loadShelf(storage);
+  const old = ks.forUser('42');
+  old.setExternalFav('zhiaon:known', true);
+  old.setExternalFav('zhiaon:unknown', true);
+  old.setModuleFollow('zhiaon:known', true, '1', '作者');
+  const before = storage.dump();
+  const user = ks.forUser('42', { resolveId: id => id === 'zhiaon:known' ? 'demo:known' : id });
+  assert.equal(user.has('demo:known'), true);
+  assert.equal(user.follows('demo:known'), true);
+  assert.deepEqual(storage.dump(), before);
+  user.setExternalFav('demo:known', false);
+  assert.deepEqual(user.ids('externalFavs'), ['zhiaon:unknown']);
+});

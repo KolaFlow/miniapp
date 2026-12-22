@@ -739,10 +739,18 @@
     const summary = modules.length
       ? `${modules.length} 个模块${counts ? ' · ' + counts : ''}`
       : (!st.loaded && st.pending ? '外部库加载中…' : (!st.loaded && st.failed ? '外部库暂不可用' : '0 个模块'));
+    const initialRaw = name.replace(/^@+/, '').trim();
+    const initial = (Array.from(initialRaw)[0] || '?').toUpperCase();
+    let hash = 0;
+    for (let i = 0; i < name.length; i += 1) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+    const tone = hash % 5;
     return `<article class="tide-author-card">
       <button class="tide-author-hit" type="button" data-explore-author="${esc(name)}" aria-label="查看作者 ${esc(name)}">
-        <span class="tide-author-name">${esc(name)}</span>
-        <span class="meta">${esc(summary)}</span>
+        <span class="tide-author-avatar tone-${tone}" aria-hidden="true">${esc(initial)}</span>
+        <span class="tide-author-body">
+          <span class="tide-author-name">${esc(name)}</span>
+          <span class="meta">${esc(summary)}</span>
+        </span>
       </button>
       ${authorFollowButton(name)}
     </article>`;

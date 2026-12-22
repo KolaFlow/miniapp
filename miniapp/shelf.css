@@ -425,12 +425,20 @@
 }
 
 .shelf-recent-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 6px;
-  margin: 0;
-  padding: 0;
+  display: flex;
+  gap: 8px;
+  margin: 0 -2px;
+  padding: 2px;
   list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.shelf-recent-list::-webkit-scrollbar { display: none; }
+.shelf-recent-list > li {
+  flex: 0 0 auto;
+  scroll-snap-align: start;
 }
 
 .shelf-recent-item {

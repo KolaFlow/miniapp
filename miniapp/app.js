@@ -2517,6 +2517,7 @@
             </div>
             <div>
               <button class="btn btn-sm btn-outline-secondary ext-config-retry" id="ext-config-retry" type="button" hidden>重试</button>
+              <button class="btn btn-sm btn-outline-secondary ext-config-expand" id="ext-config-expand" type="button" disabled aria-pressed="false">全屏阅读</button>
               <button class="btn btn-sm btn-outline-primary ext-config-copy" id="ext-config-copy" type="button" disabled><span class="ext-config-copy-label">复制配置</span></button>
             </div>
           </div>
@@ -2609,6 +2610,8 @@
       status.textContent = `${config.split('\n').length} 行`;
       renderConfigCodeInto(text, config, '暂无内容');
       copy.disabled = !config;
+      const expandBtn = document.getElementById('ext-config-expand');
+      if (expandBtn) expandBtn.disabled = !config;
       // 只做静态文本分析，不执行配置中的任何脚本，也不把原文插入 HTML。
       const info = config ? catalogInspectConfig(config) : null;
       const usable = Boolean(config && info && info.valid);
@@ -3188,6 +3191,16 @@
       return;
     }
     if (e.target.closest('#ext-config-copy')) copyExtConfig();
+    const extExpandBtn = e.target.closest('#ext-config-expand');
+    if (extExpandBtn) {
+      const card = extExpandBtn.closest('.ext-config');
+      if (card) {
+        const expanded = card.classList.toggle('is-fullscreen');
+        extExpandBtn.setAttribute('aria-pressed', String(expanded));
+        extExpandBtn.textContent = expanded ? '退出全屏' : '全屏阅读';
+        haptic('light');
+      }
+    }
   });
   extDetailBodyEl.addEventListener('click', (e) => {
     const btn = e.target?.closest?.('[data-variant-ext-id]');
@@ -6182,12 +6195,11 @@
           <span class="profile-initial" id="profile-initial" hidden>${esc(name.trim().charAt(0).toUpperCase())}</span>
           <img class="profile-avatar" id="profile-avatar" alt="" hidden>
           <div class="profile-id">
-            <div class="profile-name">${esc(name)}</div>
+            <div class="profile-name">${esc(name)} <span class="profile-role-pill">${esc(roleLabel)}</span></div>
             <div class="profile-sub">${esc(sub)}</div>
           </div>
         </div>
         <div class="shelf-info-grid">
-          <div class="shelf-info-row"><span>账号角色</span><b>${esc(roleLabel)}</b></div>
           <div class="shelf-info-row"><span>小程序版本</span><b>v${esc(version)} · Tide 潮汐</b></div>
         </div>
         <div class="shelf-stats" role="group" aria-label="个人空间统计">
@@ -6227,13 +6239,17 @@
         </div>
         <div id="profile-history-list">${profileHistoryMarkup()}</div>
       </section>
-      <div class="profile-card card">
-        <h3>权限状态</h3>
-        ${identityOk ? permRows() : ''}
-        ${whitelisted
-          ? '<p class="modal-desc copy-hint">已解锁：导入 Surge 与复制链接可用。</p>'
-          : '<button class="btn btn-primary" id="profile-join" type="button">查看权限状态</button>'}
-      </div>
+      ${identityOk && whitelisted
+        ? `<details class="profile-card card profile-perm-fold">
+            <summary class="profile-perm-summary"><span class="profile-perm-ok">${svgIcon('check', 'tabler-icon-sm')}会员权限已全部激活</span><span class="profile-perm-toggle">展开明细</span></summary>
+            ${permRows()}
+            <p class="modal-desc copy-hint">已解锁：导入 Surge 与复制链接可用。</p>
+          </details>`
+        : `<div class="profile-card card">
+            <h3>权限状态</h3>
+            ${identityOk ? permRows() : ''}
+            <button class="btn btn-primary" id="profile-join" type="button">查看权限状态</button>
+          </div>`}
       <div class="profile-card card">
         <h3>控制台</h3>
         <button class="btn btn-outline-secondary console-entry" id="user-console-entry" type="button"

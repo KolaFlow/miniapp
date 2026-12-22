@@ -1036,6 +1036,41 @@ html[data-theme="dark"] :is(.tide-home-list, .tide-items, .tide-collection-card,
   border-color: color-mix(in oklab, var(--accent) 16%, var(--glass-line));
   border-radius: var(--radius-panel); box-shadow: var(--card-shadow), var(--card-specular);
 }
+/* ---- v4.2.0：潮汐通行证角色徽章与已解锁权限默认折叠条 ---- */
+.profile-role-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+  vertical-align: middle;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.profile-perm-fold { padding: 12px 16px; }
+.profile-perm-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+  min-block-size: 36px;
+}
+.profile-perm-summary::-webkit-details-marker { display: none; }
+.profile-perm-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ok, #0f766e);
+  font-size: 14px;
+  font-weight: 650;
+}
+.profile-perm-toggle { color: var(--hint); font-size: 12px; }
+.profile-perm-fold[open] .profile-perm-toggle { display: none; }
+.profile-perm-fold[open] .profile-perm-summary { margin-block-end: 10px; }
 .profile-actions, .profile-card, .session-card {
   background: var(--bg-elev); border-color: var(--glass-line);
   border-radius: var(--radius-panel); box-shadow: var(--card-shadow);

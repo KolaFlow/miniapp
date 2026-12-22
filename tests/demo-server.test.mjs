@@ -201,3 +201,16 @@ test('未知 API 路径返回 JSON 404', async () => {
   assert.equal(res.status, 404);
   assert.match(res.headers.get('content-type'), /application\/json/);
 });
+
+test('演示目录按来源读取，按 ID 复制与预览，失效会话被拒绝', async () => {
+  const index = await (await fetch(base + '/catalog/index')).json();
+  const page = await (await fetch(base + '/catalog/sources/demo')).json();
+  assert.equal(page.rows.length, index.shards[0].count);
+  const id = page.rows[0][page.fields.indexOf('id')];
+  assert.equal(index.legacyAliases['zhiaon:demo-adblock-alt'], id);
+  const copy = await (await fetch(base + '/ext-copy?id=' + encodeURIComponent(id))).json();
+  assert.equal(new URL(copy.url).hostname, 'raw.githubusercontent.com');
+  assert.equal((await fetch(base + '/ext-config?id=' + encodeURIComponent(id))).status, 200);
+  assert.equal((await fetch(base + '/ext-copy?id=demo:missing')).status, 404);
+  assert.equal((await fetch(base + '/catalog/index', { headers: cookieFor('expired') })).status, 401);
+});

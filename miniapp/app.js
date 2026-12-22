@@ -594,7 +594,7 @@
     let found = null;
     let count = 0;
     for (const x of extAll) {
-      if (x && x.id === id) {
+      if (x && (x.id === id || x.legacyIds?.includes(id))) {
         found = x;
         count += 1;
         if (count > 1) return null;
@@ -614,6 +614,7 @@
 
   let shelfStateOwner = null;
   let shelfStateInstance = null;
+  let shelfAliases = new Map();
   function shelfState() {
     const KS = typeof window !== 'undefined' ? window.KolaShelf : null;
     if (!hasVerifiedIdentity() || !KS || typeof KS.forUser !== 'function') {
@@ -623,7 +624,10 @@
     }
     if (!shelfStateInstance || shelfStateOwner !== verifiedUid) {
       shelfStateOwner = verifiedUid;
-      shelfStateInstance = KS.forUser(verifiedUid, { versionOf: shelfCurrentVersion });
+      shelfStateInstance = KS.forUser(verifiedUid, {
+        versionOf: shelfCurrentVersion,
+        resolveId: id => shelfAliases.get(id) || id,
+      });
     }
     return shelfStateInstance;
   }
@@ -1352,26 +1356,6 @@
       </article>`;
   }
 
-  function homeModuleCard(m) {
-    const mitm = MITM_LABEL[m.mitm] || { cls: 'mitm-na', text: m.mitm || '不涉及' };
-    const key = readKey(m);
-    return `
-      <article class="home-module-card card">
-        <button class="home-module-main" data-detail="${esc(key)}" type="button" aria-label="查看 ${esc(m.name)} 详情">
-          ${moduleIconMarkup(m)}
-          <span class="home-module-copy">
-            <span class="home-module-name">${esc(m.name)}</span>
-            <span class="home-module-meta">${esc(m.desc || mitm.text)}</span>
-          </span>
-        </button>
-        <div class="home-module-foot">
-          <span class="home-module-meta"><span class="status-dot ${mitm.cls}"></span> ${esc(mitm.text)}</span>
-          <span class="ver">${esc(m.version)}</span>
-          <button class="btn btn-sm btn-outline-primary home-open" data-detail="${esc(key)}" type="button">查看</button>
-        </div>
-      </article>`;
-  }
-
   const STATUS_FILTERS = [
     { key: 'all', label: '全部' },
     { key: 'new', label: '新加入' },
@@ -1703,9 +1687,8 @@
     }
   }
 
-  // ---- 外部模块库：仅读取同源静态快照（已移除历史单一外部源实时兜底） ----
-  const EXT_LOCAL_URL = 'external-modules.json';
-  const EXT_CACHE_KEY = 'ext:modules:v2';
+  // ---- 外部模块库：会话内读取同源分片目录 ----
+  const EXT_CACHE_KEY = 'ext:catalog:v3';
   const EXT_TTL = 24 * 3600 * 1000;
   const EXT_DATE_FORMATTER = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' });
   const EXT_RELATIVE_FORMATTER = new Intl.RelativeTimeFormat('zh-CN', { numeric: 'auto' });
@@ -1785,18 +1768,9 @@
     return x?.category?.name ?? '其它';
   }
 
-  // 仓库快照是列式（键名只出现一次，1540 条能省约 142 KB，避开 512 KiB 单文件门禁），
-  // 源站实时索引仍是对象数组。这里统一还原成对象，下游渲染与安装链路不必知道两种形态。
-  function extRowsToObject(parsed) {
-    if (Array.isArray(parsed)) return parsed;
-    const { fields, rows } = parsed ?? {};
-    if (!Array.isArray(fields) || !Array.isArray(rows)) throw new Error('bad data');
-    return rows.map((row) => Object.fromEntries(fields.map((field, i) => [field, row[i] ?? ''])));
-  }
-
   function extSourceLabel(x) {
     const name = String(x?.sourceName || '').trim();
-    if (name && !/zhiaon/i.test(name)) return name;
+    if (name) return name;
     const source = String(x?.source || '').trim();
     if (!source || /zhiaon/i.test(source) || source === 'community') return '社区';
     return source;
@@ -1981,7 +1955,7 @@
     const note = document.getElementById('ext-install-gate');
     if (note) note.textContent = '本次仅转交一次；Surge 会再次确认，本页不记录安装结果。';
     const url = new URL('/ext-install', installBase);
-    url.searchParams.set('raw', ctx.raw.toString());
+    url.searchParams.set('id', item.id);
     url.searchParams.set('initData', tg.initData);
     haptic('medium');
     openExternal(url.toString());
@@ -1996,7 +1970,8 @@
     const stableKey = typeof x.id === 'string' ? x.id.trim() : '';
     const shelfKey = EXT_ID_RE.test(stableKey) ? stableKey : '';
     const lifeKey = shelfKey || stableKey;
-    const lifecycle = moduleLifecycle(x, lifeKey ? seen[lifeKey] : '');
+    const previous = x.legacyIds?.find(id => seen[id]);
+    const lifecycle = moduleLifecycle(x, lifeKey ? seen[lifeKey] || (previous && seen[previous]) : '');
     const originText = extSourceText(x);
     const tags = Array.isArray(x.tags) ? x.tags.filter((tag) => typeof tag === 'string') : [];
     const visibleTags = tags.slice(0, 3);
@@ -2131,25 +2106,13 @@
     return null;
   }
 
-  // 外部来源访问前的保守校验：只接受 https 且无凭据的原始地址。
-  function extSafeRawUrl(x) {
-    if (typeof x?.rawUrl !== 'string' || !x.rawUrl.trim()) return '';
-    try {
-      const parsed = new URL(x.rawUrl.trim());
-      if (parsed.protocol !== 'https:' || !parsed.hostname || parsed.username || parsed.password) return '';
-      return parsed.href;
-    } catch (_) {
-      return '';
-    }
-  }
-
   function extSourceVerified(x) {
     if (!x || typeof x !== 'object' || x.status === 'removed') return false;
     const source = String(x.source || '').trim();
     if (source === 'kolaflow') return false;
     const id = typeof x.id === 'string' ? x.id.trim() : '';
     if (!EXT_ID_RE.test(id)) return false;
-    return Boolean(extSafeRawUrl(x));
+    return Boolean(safeExternalRawUrl(x.rawUrl));
   }
 
   function extUpdatedLabel(x) {
@@ -2219,6 +2182,8 @@
     if (!refs.length) return '';
     const selfAvailable = options.selfAvailable !== false;
     const available = availableExternalVersions(module);
+    const unavailable = extLoaded && !extLoadFailed
+      ? refs.filter(ref => !available?.some(entry => entry.id === ref.id)) : [];
     const same = available?.filter((entry) => entry.relation === 'same') || [];
     const related = available?.filter((entry) => entry.relation === 'related') || [];
     const group = (title, entries, hint) => entries.length ? `
@@ -2247,6 +2212,9 @@
     const summary = available && available.length
       ? `同类 ${same.length} · 相关 ${related.length}`
       : '';
+    if (unavailable.length) {
+      externalMarkup += `<div class="other-version-empty">另有 ${unavailable.length} 个关联版本暂未核实来源，无法安装</div>`;
+    }
     return `
       <section class="modal-section card other-versions" data-other-versions-for="${esc(readKey(module))}" aria-labelledby="other-versions-title">
         <div class="other-versions-head">
@@ -2268,6 +2236,11 @@
   }
 
   function syncExternalGrouping() {
+    shelfAliases = new Map();
+    for (const item of extAll) {
+      if (item.id) for (const alias of item.legacyIds || []) shelfAliases.set(alias, item.id);
+    }
+    shelfStateInstance = null; // 目录变化后重新解析旧收藏、关注与历史。
     if (modal.open) pendingGroupingRender = true;
     else if (view === 'lib') renderList();
     if (!modal.open || !detailModule) return;
@@ -2491,7 +2464,7 @@
       return;
     }
     try {
-      const resp = await fetch(`${apiBase}/ext-config?raw=${encodeURIComponent(raw)}`, {
+      const resp = await fetch(`${apiBase}/ext-config?id=${encodeURIComponent(x.id)}`, {
         credentials: 'same-origin',
         cache: 'no-store',
       });
@@ -2817,8 +2790,9 @@
       }
       try {
         const fetchList = async (url) => {
-          const resp = await fetch(url, { cache: 'no-store' });
-          if (!externalIdentityValid()) {
+          if (request !== extLoadRequest || !externalIdentityValid()) throw Error('stale request');
+          const resp = await fetch(apiBase + url, { credentials: 'same-origin', cache: 'no-store' });
+          if (request !== extLoadRequest || !externalIdentityValid()) {
             const err = new Error('stale-identity');
             err.staleIdentity = true;
             throw err;
@@ -2835,12 +2809,12 @@
             err.staleIdentity = true;
             throw err;
           }
-          return extRowsToObject(parsed);
+          return parsed;
         };
-        const list = await fetchList(EXT_LOCAL_URL);
+        const list = await window.KolaCatalog.loadCatalog(fetchList);
         if (request !== extLoadRequest || !externalIdentityValid()) return extAll;
         extSnapshotStale = false;
-        extAll = normalizeExternalModules(list);
+        extAll = list;
         extLoaded = true;
         extLoadFailed = false;
         extCacheSet(extAll);
@@ -2861,7 +2835,7 @@
           renderExplore();
           renderSyncStatusBar();
         } else {
-          // 两源都挂且无缓存：明确错误态 + 重试，不能说成「没有匹配的模块」。
+          // 目录失败且无缓存：明确错误态 + 重试，不能说成「没有匹配的模块」。
           extLoaded = false;
           extLoadFailed = true;
           extAll = [];
@@ -2990,7 +2964,7 @@
     const copyBtn = e.target.closest('[data-ext-copy-id]');
     if (copyBtn) {
       const item = extVisibleItems.get(copyBtn.getAttribute('data-ext-copy-id'));
-      if (item) copyModuleLink('external', item.rawUrl, copyBtn);
+      if (item) copyModuleLink('external', item.id, copyBtn);
       return;
     }
     const detailBtn = e.target.closest('[data-ext-detail-id]');
@@ -3062,7 +3036,7 @@
     const copyLink = e.target.closest('[data-ext-detail-copy]');
     if (copyLink) {
       if (extDetailModule && extSourceVerified(extDetailModule)) {
-        copyModuleLink('external', extDetailModule.rawUrl, copyLink);
+        copyModuleLink('external', extDetailModule.id, copyLink);
       }
       return;
     }
@@ -4010,10 +3984,9 @@
         value = new URL(value, apiBase);
         if (value.origin !== apiBase) throw new Error('invalid link');
       } else {
-        const targetRaw = safeExternalRawUrl(job.target);
-        if (!targetRaw) throw new Error('invalid raw');
+        if (!EXT_ID_RE.test(job.target)) throw new Error('invalid id');
         const request = new URL('/ext-copy', apiBase);
-        request.searchParams.set('raw', targetRaw);
+        request.searchParams.set('id', job.target);
         const response = await fetch(request.href, { credentials: 'same-origin', cache: 'no-store' });
         if (!identityStillValid(job.snapshot) || copyJob !== job) return;
         if (isAuthExpiredStatus(response.status)) return;

@@ -500,7 +500,7 @@
     const version = versionLabel(x.version, true);
     const rawSourceName = String(x.sourceName || '').trim();
     const rawSource = String(x.source || '').trim();
-    const source = (rawSourceName && !/zhiaon/i.test(rawSourceName))
+    const source = rawSourceName
       ? rawSourceName
       : ((rawSource && !/zhiaon/i.test(rawSource) && rawSource !== 'community') ? rawSource : '社区来源');
     const owners = ownersLabel(index, id);
@@ -1013,9 +1013,10 @@
       ${statusNote()}
       ${pendingExt ? `<div class="tide-note tide-loading" role="status">${icon('loader-2', 'tabler-icon-sm')}<span>外部库加载中，部分条目稍后出现…</span></div>` : ''}
       ${failedExt ? `<div class="tide-error" role="alert"><span>外部索引加载失败，部分外部条目暂时无法显示</span><button class="link tide-link" type="button" data-explore-retry>重试</button></div>` : ''}
+      ${st.loaded && missingExternal.length ? `<div class="tide-note" role="status">${missingExternal.length} 条旧记录暂未匹配到可靠来源，已保留。</div>` : ''}
       ${body}
       ${moreButton(remaining)}
-      ${!resolved.length && !pendingExt ? emptyMarkup(kind === 'favs' ? '还没有收藏' : kind === 'history' ? '还没有查看记录' : kind === 'updates' ? '关注的模块暂时没有更新' : '这里还是空的', kind === 'favs' ? '用书签按钮收藏模块，自研与外部会一起出现在这里。' : kind === 'updates' ? '关注模块出现新版本后，这里会提示版本变化。' : kind === 'history' ? '成功打开模块详情后，最近浏览会记录在这里。' : '浏览模块或关注作者后，记录会出现在这里。') : ''}`;
+      ${!resolved.length && !missingExternal.length && !pendingExt ? emptyMarkup(kind === 'favs' ? '还没有收藏' : kind === 'history' ? '还没有查看记录' : kind === 'updates' ? '关注的模块暂时没有更新' : '这里还是空的', kind === 'favs' ? '用书签按钮收藏模块，自研与外部会一起出现在这里。' : kind === 'updates' ? '关注模块出现新版本后，这里会提示版本变化。' : kind === 'history' ? '成功打开模块详情后，最近浏览会记录在这里。' : '浏览模块或关注作者后，记录会出现在这里。') : ''}`;
   }
 
   function renderAuthorsFollowed(index) {

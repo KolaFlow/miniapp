@@ -50,7 +50,7 @@ type Module struct {
 
 // appVersion 是 Mini App 的展示版本，由维护者手动递增。
 // 与 BuildID（数据内容哈希）分工：BuildID 管缓存刷新，appVersion 管给用户看的版本更迭。
-const appVersion = "4.1.5"
+const appVersion = "4.1.6"
 
 // changelogEntry 是一条版本变更记录。
 type changelogEntry struct {
@@ -164,6 +164,13 @@ func ParseReleaseMeta(data []byte) (*ReleaseMeta, error) {
 // appChangelog 按版本倒序（新在前），供「我的 → 版本更新日志」展示。
 // 公开仓库仅保留合成示例条目。
 var appChangelog = []changelogEntry{
+	{"4.1.6", "2026-12-23", []string{
+		"全屏模式新增顶部渐进式毛玻璃遮罩，防止滚动内容穿透 iOS 状态栏与胶囊",
+		"修复详情底栏「复制链接」图标按钮被写入长文案导致的竖排溢出",
+		"修复作者列表「已关注」按钮被样式覆盖导致的纯深青色无字问题",
+		"提高底部悬浮导航岛不透明度并叠加底部轻量渐隐遮罩",
+		"防止详情头部日期折断、消除其他版本对照单字孤行并修正更新日志语义标签归类",
+	}},
 	{"4.1.5", "2026-12-22", []string{
 		"修复 Telegram Bot API 8.0+ 全屏模式下顶部浮动胶囊遮挡顶栏：安全区改为叠加计算系统 safeAreaInset 与 Telegram contentSafeAreaInset，并同步微调全屏下顶栏留白",
 	}},

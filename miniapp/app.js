@@ -2351,7 +2351,7 @@
           ${moduleIconMarkup(module)}
           <span class="other-version-copy">
             <span class="other-version-name">${esc(module.name)}</span>
-            <span class="other-version-meta">KolaFlow 自研 · 优先推荐${module.category ? ' · ' + esc(module.category) : ''}</span>
+            <span class="other-version-meta">自研 · 优先推荐${module.category ? ' · ' + esc(module.category) : ''}</span>
           </span>
           <span class="other-version-relation is-self">自研版</span>
           <span class="ver" title="${esc(detailVersionText(module.version))}">${esc(detailVersionText(module.version))}</span>
@@ -4237,7 +4237,16 @@
   }
 
   function setCopyLabel(btn, label) {
-    (btn.querySelector('span') || btn).textContent = label;
+    if (!btn) return;
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('title', label);
+    if (btn.classList?.contains('sheet-cta-icon')) {
+      btn.classList.toggle('is-ready', label !== '复制链接');
+      return;
+    }
+    const span = btn.querySelector('span');
+    if (span) span.textContent = label;
+    else btn.textContent = label;
   }
 
   function invalidateLinkCopy() {
@@ -4743,8 +4752,11 @@
     modalTitle.textContent = displayName;
     const versionValue = detailVersionText(latest?.version || meta.version);
     const dateValue = String(latest?.date || meta.updated || '').trim();
-    modalSub.textContent = ['KolaFlow 自研', meta.category || viewData.category, versionValue, dateValue]
-      .filter(Boolean).join(' · ') + (stale ? ' · 离线缓存' : '');
+    const subParts = ['KolaFlow 自研', meta.category || viewData.category, versionValue]
+      .filter(Boolean).map((item) => esc(item));
+    if (dateValue) subParts.push(`<span class="modal-sub-nowrap">${esc(dateValue)}</span>`);
+    if (stale) subParts.push('离线缓存');
+    modalSub.innerHTML = subParts.join(' · ');
     modalBody.innerHTML = renderDetail(viewData, module, stale);
     if (allowProtected && configDialog.open && viewData.config) {
       renderConfigDialog(module, viewData);
@@ -6335,8 +6347,8 @@
 
   function changelogBadge(items) {
     const text = (Array.isArray(items) ? items : []).join(' ');
-    if (/修复|解决|兼容|回退|兜底/.test(text)) return '<span class="ver-kind is-fix">修复</span>';
-    if (/新增|引入|建立|补齐|上线|支持/.test(text)) return '<span class="ver-kind is-feat">新增</span>';
+    if (/修复|解决|回退|兜底|崩溃|异常|报错|遮挡|溢出/.test(text)) return '<span class="ver-kind is-fix">修复</span>';
+    if (/新增|引入|建立|补齐|上线|支持|接入|升级|落地/.test(text)) return '<span class="ver-kind is-feat">新增</span>';
     return '<span class="ver-kind is-opt">优化</span>';
   }
 

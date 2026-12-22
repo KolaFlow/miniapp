@@ -1335,6 +1335,31 @@ dialog#config-dialog {
   font: 600 11px/1 ui-monospace, "SFMono-Regular", Consolas, monospace;
   white-space: nowrap;
 }
+.config-toc-pill.is-active {
+  background: color-mix(in srgb, #76dfcb 20%, transparent);
+  border-color: #76dfcb;
+  color: #e9fff9;
+}
+.config-toc-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, #76dfcb 38%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, #76dfcb 12%, transparent);
+  color: #a9f0e1;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.config-toc-copy-btn[hidden] { display: none; }
+.config-copy-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .config-code-line[data-config-section] {
   scroll-margin-top: 8px;
 }

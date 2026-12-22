@@ -494,33 +494,7 @@ html[data-theme="dark"] .tide-topic .button {
   color: var(--hint); font-size: 12px; margin-top: 2px;
 }
 
-/* ---- 来源分段与探索页 ---- */
-.source-segment {
-  position: relative;
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0; margin: 2px 18px 8px; padding: 4px;
-  border: 1px solid var(--glass-line); border-radius: 15px; background: var(--soft);
-}
-.source-indicator {
-  position: absolute;
-  inset-block: 4px; inset-inline-start: 4px;
-  inline-size: calc((100% - 8px) / 3);
-  border-radius: 11px;
-  background: var(--bg-elev);
-  box-shadow: 0 1px 3px oklch(0 0 0 / .08), var(--card-specular);
-  transform: translateX(calc(var(--seg-idx, 0) * 100%));
-  transition: transform .26s var(--ease-emphasized);
-  pointer-events: none;
-}
-.source-btn {
-  position: relative; z-index: 1;
-  display: inline-flex; align-items: center; justify-content: center;
-  min-height: 44px; border-radius: 11px; color: var(--hint); background: transparent;
-  font-size: 14px; font-weight: 550;
-  transition: color .18s ease;
-}
-.source-btn[aria-pressed="true"] { background: transparent; color: var(--text); box-shadow: none; font-weight: 650; }
-
+/* ---- 探索页 ---- */
 .explore { padding: 0 18px 20px; container-type: inline-size; }
 .tide-lookup {
   display: flex; align-items: center; gap: 9px;
@@ -990,7 +964,6 @@ body.auth-expired #explore { display: none !important; }
   .hero-top { margin-inline: -15px; padding-inline: 15px; }
   .discover, .explore { padding-inline: 15px; }
   .profile { padding-inline: 15px; }
-  .source-segment { margin-inline: 15px; }
   .toolbar { margin-inline: 15px; }
   .category-chips { padding-inline: 15px; }
   .tide-kinds { margin-inline: -15px; padding-inline: 15px; }
@@ -1012,7 +985,7 @@ body.auth-expired #explore { display: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
   .tide-mark, .tide-chip, .tide-kind, .tide-item-hit, .tide-hit,
-  .tide-more, .dock-btn, .dock-btn .dock-ico, .dock-indicator, .source-btn, .source-indicator,
+  .tide-more, .dock-btn, .dock-btn .dock-ico, .dock-indicator,
   .tide-home-search, .tide-topic, .tide-quick .tile, .tide-row, .tide-item,
   .tide-home-list > .tide-row, .tide-items > .tide-item,
   .tide-mark.is-popping svg, .ext-mark.is-popping svg,
@@ -1029,7 +1002,7 @@ body.auth-expired #explore { display: none !important; }
 @media (prefers-contrast: more) {
   :root { --line: #8fa3ad; --glass-line: #8fa3ad; --hint: #3f5763; }
   html[data-theme="dark"] { --line: #70909f; --glass-line: #70909f; --hint: #c9dae4; }
-  .tide-kind, .tide-chip, .source-btn, .status-filter, .quick-filter, .category-chip, .tide-pill {
+  .tide-kind, .tide-chip, .status-filter, .quick-filter, .category-chip, .tide-pill {
     border: 1px solid var(--text);
   }
   .tide-item-hit:focus-visible, .tide-hit:focus-visible, .tide-kind:focus-visible,

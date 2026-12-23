@@ -50,7 +50,7 @@ type Module struct {
 
 // appVersion 是 Mini App 的展示版本，由维护者手动递增。
 // 与 BuildID（数据内容哈希）分工：BuildID 管缓存刷新，appVersion 管给用户看的版本更迭。
-const appVersion = "4.2.0"
+const appVersion = "4.2.1"
 
 // changelogEntry 是一条版本变更记录。
 type changelogEntry struct {
@@ -164,6 +164,11 @@ func ParseReleaseMeta(data []byte) (*ReleaseMeta, error) {
 // appChangelog 按版本倒序（新在前），供「我的 → 版本更新日志」展示。
 // 公开仓库仅保留合成示例条目。
 var appChangelog = []changelogEntry{
+	{"4.2.1", "2026-12-23", []string{
+		"修复 Telegram 配置复制兼容性",
+		"新增页面顶部与底部浮动快捷按钮",
+		"用户控制台展示本人反馈工单进度",
+	}},
 	{"4.2.0", "2026-12-23", []string{
 		"发现页 2×2 Bento 快捷卡新增对应色系左上角微光渐变，提升首屏杂志感与层次辨识度",
 		"更新页「最近自研版本」改为横向滑动轨道（scroll-snap），并加大 Surge 时间轴卡片箭头间距",

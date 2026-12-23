@@ -863,6 +863,7 @@ var contentScriptAssets = []string{
 	"explore.js",
 	"console-live.js",
 	"app.js",
+	"catalog-updates.js",
 }
 
 var localScriptTagRes = func() map[string]*regexp.Regexp {
@@ -1022,7 +1023,8 @@ var cssLinkRes = map[string]*regexp.Regexp{
 	"app.css":         regexp.MustCompile(`href="/?app\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
 	"tide.css":        regexp.MustCompile(`href="/?tide\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
 	"detail.css":      regexp.MustCompile(`href="/?detail\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
-	"shelf.css":       regexp.MustCompile(`href="/?shelf\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
+	"shelf.css":           regexp.MustCompile(`href="/?shelf\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
+	"catalog-updates.css": regexp.MustCompile(`href="/?catalog-updates\.css(?:\?v=[0-9A-Za-z._-]+)?"`),
 }
 var vendorLinkRe = regexp.MustCompile(`href="/?vendor/tabler\.css(?:\?v=[0-9A-Za-z._-]+)?"`)
 

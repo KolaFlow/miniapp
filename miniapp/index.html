@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="tide.css?v=58318db79c39">
   <link rel="stylesheet" href="detail.css?v=bfa485184c01">
   <link rel="stylesheet" href="shelf.css?v=29093caf518a">
+  <link rel="stylesheet" href="catalog-updates.css?v=ffc429ac1bd3">
   <script>
     // 首帧前同步明暗标记，避免深色模式闪白；Telegram 内由 app.js 校正。
     (() => {
@@ -257,6 +258,7 @@
       <button class="nav-link surge-tab" data-channel="beta" type="button" role="tab" aria-pressed="false">Beta</button>
     </div>
     <div class="surge-body" id="surge-body"></div>
+    <section class="catalog-updates" id="catalog-updates-panel" aria-label="目录同步状态与模块变动"></section>
   </section>
 
   <section class="profile" id="profile" hidden aria-label="我的" tabindex="-1"></section>
@@ -370,5 +372,6 @@
   <script src="explore.js?v=71327a4466e2" defer></script>
   <script src="console-live.js?v=408a8e3c67d8" defer></script>
   <script src="app.js?v=326a58cd9967" defer></script>
+  <script src="catalog-updates.js?v=19b84e9127ce" defer></script>
 </body>
 </html>

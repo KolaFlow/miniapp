@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="vendor/tabler.css?v=c32f647f8107">
   <link rel="stylesheet" href="tokens.css?v=576bd9521eb6">
   <link rel="stylesheet" href="tabler-luma.css?v=a5dfec56111b">
-  <link rel="stylesheet" href="app.css?v=800d31338fdf">
+  <link rel="stylesheet" href="app.css?v=b34d33f7c897">
   <link rel="stylesheet" href="tide.css?v=0021db440ed7">
   <link rel="stylesheet" href="detail.css?v=269e4f5773ec">
   <link rel="stylesheet" href="shelf.css?v=901a1a2f3ca0">
@@ -336,6 +336,22 @@
 </svg>
   </template>
 
+  <nav class="scroll-jumps" id="scroll-jumps" aria-label="页面滚动" hidden>
+    <button class="scroll-jump scroll-jump-up" type="button" aria-label="回到顶部" title="回到顶部" hidden>
+      <svg class="scroll-jump-ring" viewBox="0 0 48 48" aria-hidden="true">
+        <circle cx="24" cy="24" r="22" pathLength="100"></circle>
+      </svg>
+      <svg class="scroll-jump-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M6 4h12M12 20V8m-6 6 6-6 6 6"></path>
+      </svg>
+    </button>
+    <button class="scroll-jump scroll-jump-down" type="button" aria-label="跳到底部" title="跳到底部" hidden>
+      <svg class="scroll-jump-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M6 20h12M12 4v12m-6-6 6 6 6-6"></path>
+      </svg>
+    </button>
+  </nav>
+
   <div class="toast" id="toast" role="status" popover="manual"></div>
 
   <script src="modules-data.js?v=187ece8cd4a3" defer></script>
@@ -343,6 +359,6 @@
   <script src="shelf.js?v=090ce7c32593" defer></script>
   <script src="explore.js?v=a2a63f2c445d" defer></script>
   <script src="console-live.js?v=408a8e3c67d8" defer></script>
-  <script src="app.js?v=cd0082ade7b8" defer></script>
+  <script src="app.js?v=f44395472f94" defer></script>
 </body>
 </html>

@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light dark" />
   <meta name="referrer" content="no-referrer" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>KolaFlow · QA 预发验收控制台</title>
+  <title>KolaFlow · Tide Staging QA</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -36,15 +36,21 @@
       }
     }
     * { box-sizing: border-box; }
-    body {
+    html, body {
       margin: 0;
+      height: 100%;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
-      padding: 24px 16px 48px;
     }
-    .wrap { max-width: 720px; margin: 0 auto; display: grid; gap: 16px; }
+    .gate {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 28px 16px 48px;
+      display: grid;
+      gap: 16px;
+    }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -69,8 +75,8 @@
     button {
       border: 0;
       border-radius: 10px;
-      padding: 10px 16px;
-      font-size: 14px;
+      padding: 9px 14px;
+      font-size: 13px;
       font-weight: 600;
       cursor: pointer;
     }
@@ -88,6 +94,50 @@
     }
     .badge.ok { color: var(--ok); }
     .badge.err { color: var(--err); }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    a { color: var(--accent); text-decoration: none; }
+
+    .workspace {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      height: 100vh;
+      height: 100dvh;
+    }
+    .qa-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      flex-wrap: wrap;
+    }
+    .qa-bar-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+    .qa-bar-actions { display: flex; gap: 8px; }
+    #qa-app {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: var(--bg);
+    }
+    dialog {
+      max-width: min(680px, 92vw);
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--card);
+      color: var(--text);
+      padding: 16px;
+    }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
     pre {
       margin: 10px 0 0;
       padding: 12px;
@@ -97,22 +147,21 @@
       overflow-x: auto;
       font-size: 12px;
       line-height: 1.45;
-      max-height: 360px;
+      max-height: 60vh;
     }
-    a { color: var(--accent); text-decoration: none; }
-    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    [hidden] { display: none !important; }
   </style>
 </head>
 <body>
-  <main class="wrap">
+  <main class="gate" id="qa-gate">
     <section class="card">
       <div class="row">
         <h1>Tide · Staging QA 验收入口</h1>
         <span class="badge" id="qa-status">未连接</span>
       </div>
       <p>
-        本页用于授权 Agents / 负责人验证独立 Staging Worker 的真实预发数据、身份权限与版本一致性。
-        一次性票据与短期 Bearer 会话<strong>仅保存在当前页面内存</strong>，不会写入 URL、localStorage 或 sessionStorage。
+        输入一次性 QA 票据兑换短期会话后，将直接加载<strong>完整的 Tide 小程序界面</strong>并连接到独立 Staging Worker。
+        票据与会话仅保存在当前页面内存，不写入 URL、localStorage 或 sessionStorage。
       </p>
       <p><a href="../">← 返回公开合成演示（/miniapp/）</a></p>
     </section>
@@ -120,26 +169,44 @@
     <section class="card">
       <h2>连接独立 Staging Worker</h2>
       <form id="qa-form" autocomplete="off">
-        <label for="qa-api-base">Staging Worker 地址（https://...）</label>
+        <label for="qa-api-base">Staging Worker 地址</label>
         <input id="qa-api-base" type="url" placeholder="https://<staging-worker>.workers.dev" required />
 
-        <label for="qa-ticket">一次性 QA 票据（仅内存兑换，提交后自动清空）</label>
-        <input id="qa-ticket" type="password" placeholder="粘贴短效 QA Ticket" required />
+        <label for="qa-ticket">一次性 QA 票据（5 分钟有效，用后即废）</label>
+        <input id="qa-ticket" type="password" placeholder="粘贴 QA Ticket" required />
 
         <div class="actions">
-          <button class="primary" id="qa-connect" type="submit">兑换并验证 Staging</button>
-          <button class="secondary" id="qa-refresh-catalog" type="button" disabled>读取真实目录索引</button>
-          <button class="secondary" id="qa-revoke" type="button" disabled>撤销当前会话</button>
+          <button class="primary" id="qa-connect" type="submit">兑换并进入完整 Tide</button>
         </div>
       </form>
       <p id="qa-message" role="status" aria-live="polite" style="margin-top:12px;"></p>
     </section>
-
-    <section class="card" id="qa-result-card" hidden>
-      <h2>预发验证回执（已脱敏，不含票据或 Token）</h2>
-      <pre id="qa-output"></pre>
-    </section>
   </main>
+
+  <section class="workspace" id="qa-workspace" hidden>
+    <header class="qa-bar">
+      <div class="qa-bar-info">
+        <span class="badge ok">Staging 已连接</span>
+        <span id="qa-bar-meta" style="color: var(--muted);"></span>
+      </div>
+      <div class="qa-bar-actions">
+        <button class="secondary" id="qa-show-receipt" type="button">回执 / 目录</button>
+        <button class="secondary" id="qa-revoke" type="button">撤销会话</button>
+      </div>
+    </header>
+    <iframe id="qa-app" title="Tide Staging QA 应用"></iframe>
+  </section>
+
+  <dialog id="qa-receipt-dialog">
+    <div class="row">
+      <h2 style="margin:0;">预发会话回执（不含票据/Token）</h2>
+      <button class="secondary" id="qa-close-dialog" type="button">关闭</button>
+    </div>
+    <div class="actions" style="margin-top:10px;">
+      <button class="secondary" id="qa-refresh-catalog" type="button">读取 /catalog/index</button>
+    </div>
+    <pre id="qa-output"></pre>
+  </dialog>
 
   <script>
     (() => {
@@ -148,34 +215,39 @@
       let state = {
         apiBase: '',
         token: '',
+        receipt: null,
       };
 
+      const gate = document.getElementById('qa-gate');
+      const workspace = document.getElementById('qa-workspace');
+      const appFrame = document.getElementById('qa-app');
+      const barMeta = document.getElementById('qa-bar-meta');
       const statusEl = document.getElementById('qa-status');
       const msgEl = document.getElementById('qa-message');
-      const outCard = document.getElementById('qa-result-card');
-      const outEl = document.getElementById('qa-output');
       const form = document.getElementById('qa-form');
       const apiInput = document.getElementById('qa-api-base');
       const ticketInput = document.getElementById('qa-ticket');
       const connectBtn = document.getElementById('qa-connect');
-      const catalogBtn = document.getElementById('qa-refresh-catalog');
+      const showReceiptBtn = document.getElementById('qa-show-receipt');
       const revokeBtn = document.getElementById('qa-revoke');
+      const dialog = document.getElementById('qa-receipt-dialog');
+      const closeDialogBtn = document.getElementById('qa-close-dialog');
+      const refreshCatalogBtn = document.getElementById('qa-refresh-catalog');
+      const outEl = document.getElementById('qa-output');
 
       function setStatus(text, kind = '') {
         statusEl.textContent = text;
         statusEl.className = 'badge' + (kind ? ' ' + kind : '');
       }
 
-      function showOutput(obj) {
-        outCard.hidden = false;
-        outEl.textContent = JSON.stringify(obj, null, 2);
-      }
-
       function clearSession() {
         state.token = '';
+        state.receipt = null;
+        delete window.__KOLAFLOW_QA_STATE__;
         delete window.__KOLAFLOW_QA_TOKEN__;
-        catalogBtn.disabled = true;
-        revokeBtn.disabled = true;
+        appFrame.srcdoc = '';
+        workspace.hidden = true;
+        gate.hidden = false;
       }
 
       async function qaFetch(pathname, init = {}) {
@@ -192,6 +264,18 @@
         return { status: resp.status, ok: resp.ok, data };
       }
 
+      async function mountTideApp() {
+        const htmlResp = await fetch('../index.html', { cache: 'no-store' });
+        if (!htmlResp.ok) throw new Error(`加载 ../index.html 失败（HTTP ${htmlResp.status}）`);
+        const rawHtml = await htmlResp.text();
+        // 仅从父窗口内存读取 apiBase 与 token，不把 token 写入 HTML/URL/Storage。
+        const bootstrap = `<base href="../">` +
+          `<script>(function(){var s=window.parent&&window.parent.__KOLAFLOW_QA_STATE__;` +
+          `if(s){window.__KOLAFLOW_API_BASE__=s.apiBase;window.__KOLAFLOW_QA_TOKEN__=s.token;}})();</script>`;
+        const injected = rawHtml.replace(/<head[^>]*>/i, (m) => m + '\n  ' + bootstrap);
+        appFrame.srcdoc = injected;
+      }
+
       async function connect(rawBase, rawTicket) {
         const apiBase = String(rawBase || '').trim().replace(/\/+$/, '');
         const ticket = String(rawTicket || '').trim();
@@ -202,7 +286,7 @@
 
         connectBtn.disabled = true;
         setStatus('兑换中…');
-        msgEl.textContent = '正在向 Staging Worker 兑换短期 Bearer 会话…';
+        msgEl.textContent = '正在向 Staging Worker 兑换短期会话…';
 
         try {
           const exResp = await fetch(apiBase + '/qa/exchange', {
@@ -220,6 +304,7 @@
 
           state.apiBase = apiBase;
           state.token = exData.token;
+          window.__KOLAFLOW_QA_STATE__ = { apiBase, token: exData.token };
           window.__KOLAFLOW_API_BASE__ = apiBase;
           window.__KOLAFLOW_QA_TOKEN__ = exData.token;
 
@@ -231,18 +316,20 @@
             throw new Error(`bootstrap/me 验证失败（${boot.status}/${me.status}）`);
           }
 
-          catalogBtn.disabled = false;
-          revokeBtn.disabled = false;
-          setStatus('已连接 Staging', 'ok');
-          msgEl.textContent = 'QA 会话已建立（仅存内存），可继续验证真实预发接口。';
-          const receipt = {
+          state.receipt = {
             environment: boot.data?.environment,
             authMode: boot.data?.authMode,
             snapshot: boot.data?.snapshot,
             principal: me.data,
           };
-          showOutput(receipt);
-          return { ok: true, receipt };
+          barMeta.textContent = `${me.data?.uid || 'qa'} (${me.data?.role || 'user'}) · 快照 ${String(boot.data?.snapshot || '').slice(0, 12)}…`;
+          outEl.textContent = JSON.stringify(state.receipt, null, 2);
+
+          await mountTideApp();
+          gate.hidden = true;
+          workspace.hidden = false;
+          setStatus('已连接 Staging', 'ok');
+          return { ok: true, receipt: state.receipt };
         } catch (err) {
           clearSession();
           setStatus('连接失败', 'err');
@@ -258,27 +345,34 @@
         void connect(apiInput.value, ticketInput.value);
       });
 
-      catalogBtn.addEventListener('click', async () => {
-        msgEl.textContent = '正在读取真实 Staging 目录索引…';
+      showReceiptBtn.addEventListener('click', () => {
+        outEl.textContent = JSON.stringify(state.receipt, null, 2);
+        dialog.showModal();
+      });
+
+      closeDialogBtn.addEventListener('click', () => dialog.close());
+
+      refreshCatalogBtn.addEventListener('click', async () => {
+        outEl.textContent = '正在读取 /catalog/index …';
         try {
           const res = await qaFetch('/catalog/index');
-          showOutput({ endpoint: '/catalog/index', status: res.status, data: res.data });
-          msgEl.textContent = res.ok ? '已读取 Staging 目录索引。' : `读取失败（HTTP ${res.status}）。`;
+          outEl.textContent = JSON.stringify({ endpoint: '/catalog/index', status: res.status, data: res.data }, null, 2);
         } catch (err) {
-          msgEl.textContent = String(err?.message || err);
+          outEl.textContent = String(err?.message || err);
         }
       });
 
       revokeBtn.addEventListener('click', async () => {
         revokeBtn.disabled = true;
         try {
-          const res = await qaFetch('/qa/revoke', { method: 'POST' });
+          await qaFetch('/qa/revoke', { method: 'POST' });
+        } catch {
+          // Always clear local state even if network fails.
+        } finally {
+          revokeBtn.disabled = false;
           clearSession();
-          setStatus('已撤销', '');
-          msgEl.textContent = res.ok ? '当前 QA 会话已在服务端撤销并清空内存。' : `撤销返回 HTTP ${res.status}，本地已清空。`;
-        } catch (err) {
-          clearSession();
-          msgEl.textContent = String(err?.message || err);
+          setStatus('未连接', '');
+          msgEl.textContent = 'QA 会话已撤销并清空内存。';
         }
       });
 

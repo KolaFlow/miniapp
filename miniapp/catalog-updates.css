@@ -276,3 +276,59 @@
   align-self: center;
   margin-top: 4px;
 }
+
+.cu-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  line-height: 1;
+  padding: 2px 7px 2px 3px;
+  border-radius: 999px;
+  background: rgba(100, 116, 139, 0.12);
+  color: var(--ink-muted, var(--text-muted, #475569));
+  text-decoration: none;
+}
+
+.cu-author-avatar {
+  width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.cu-scopes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.cu-scope-chip {
+  font-size: 10px;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+}
+
+.cu-notes {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--ink-muted, var(--text-muted, #475569));
+}
+
+.cu-notes summary {
+  cursor: pointer;
+  font-size: 11px;
+  color: #2563eb;
+  list-style: none;
+}
+
+.cu-notes ul {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  line-height: 1.5;
+}

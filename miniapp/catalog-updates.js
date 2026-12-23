@@ -4,7 +4,8 @@
 (() => {
   'use strict';
 
-  const BASE = 'https://raw.githubusercontent.com/KolaFlow/catalog/main/catalog/dist/';
+  const CATALOG_ROOT = 'https://raw.githubusercontent.com/KolaFlow/catalog/main/catalog/';
+  const BASE = CATALOG_ROOT + 'dist/';
   const CACHE_MS = 5 * 60 * 1000;
   const PAGE_STEP = 20;
   const READ_KEY = 'kolaflow:updates:lastReadAt';
@@ -30,6 +31,8 @@
     status: null,
     events: [],
     deadUrls: new Set(),
+    authorsBySource: new Map(),
+    notesById: new Map(),
     filter: 'all', // 'all' | 'hide-dead' | 'only-dead'
     limit: PAGE_STEP,
   };
@@ -207,7 +210,24 @@
       ? `<a class="cu-event-name" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(ev.name || ev.id)}</a>`
       : `<span class="cu-event-name">${esc(ev.name || ev.id)}</span>`;
     const ver = ev.version ? `<span class="cu-badge">v${esc(String(ev.version).replace(/^v/i, ''))}</span>` : '';
-    const src = ev.sourceName ? `<span class="cu-badge">${esc(ev.sourceName)}</span>` : '';
+    const author = ev.sourceId ? state.authorsBySource.get(ev.sourceId) : null;
+    const authorHtml = author
+      ? (() => {
+        const avatar = safeUrl(author.avatar);
+        const home = safeUrl(author.homepage);
+        const inner = `${avatar ? `<img class="cu-author-avatar" src="${esc(avatar)}" alt="" loading="lazy">` : ''}<span>${esc(author.displayName || author.github)}</span>`;
+        return home
+          ? `<a class="cu-author" href="${esc(home)}" target="_blank" rel="noopener noreferrer">${inner}</a>`
+          : `<span class="cu-author">${inner}</span>`;
+      })()
+      : (ev.sourceName ? `<span class="cu-badge">${esc(ev.sourceName)}</span>` : '');
+    const note = ev.id ? state.notesById.get(ev.id) : null;
+    const scopesHtml = note?.scopes?.length
+      ? `<div class="cu-scopes">${note.scopes.map((sc) => `<span class="cu-scope-chip">${esc(sc)}</span>`).join('')}</div>`
+      : '';
+    const bulletsHtml = note?.bullets?.length > 1
+      ? `<details class="cu-notes"><summary>逐页说明（${note.bullets.length} 项）</summary><ul>${note.bullets.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></details>`
+      : '';
     const deadBadge = isDeadEvent(ev) ? '<span class="cu-badge is-dead">失联</span>' : '';
     const commitUrl = safeUrl(ev.commitUrl);
     const commitLink = commitUrl
@@ -233,11 +253,13 @@
           ${ver}
           <span class="cu-badge is-${kind}">${kindLabel}</span>
           ${deadBadge}
-          ${src}
+          ${authorHtml}
         </div>
         ${rel ? `<p class="cu-event-meta">${esc(rel)}${ev.commitDate ? ' · 作者提交' : ' · 同步检测'}</p>` : ''}
         ${msg}
         ${ev.changeSummary ? `<p class="cu-event-summary">${esc(ev.changeSummary)}</p>` : ''}
+        ${scopesHtml}
+        ${bulletsHtml}
         ${(diffs || commitLink) ? `<div class="cu-diffs">${diffs}${commitLink}</div>` : ''}
       </article>
     `;
@@ -380,10 +402,12 @@
     state.error = false;
     render();
     try {
-      const [stResp, clResp, deadResp] = await Promise.all([
+      const [stResp, clResp, deadResp, authorsResp, notesResp] = await Promise.all([
         fetch(BASE + 'status.json', { cache: 'no-cache' }),
         fetch(BASE + 'changelog.json', { cache: 'no-cache' }),
         fetch(BASE + 'dead-links.json', { cache: 'no-cache' }).catch(() => null),
+        fetch(CATALOG_ROOT + 'authors.json', { cache: 'no-cache' }).catch(() => null),
+        fetch(BASE + 'module-notes.json', { cache: 'no-cache' }).catch(() => null),
       ]);
       if (stResp.ok) state.status = await stResp.json();
       if (clResp.ok) {
@@ -395,6 +419,18 @@
       if (deadResp && deadResp.ok) {
         const dl = await deadResp.json();
         state.deadUrls = new Set(Array.isArray(dl?.deadUrls) ? dl.deadUrls : []);
+      }
+      if (authorsResp && authorsResp.ok) {
+        const ad = await authorsResp.json();
+        const bySource = new Map();
+        for (const prof of Object.values(ad?.authors || {})) {
+          for (const sid of prof?.sources || []) bySource.set(sid, prof);
+        }
+        state.authorsBySource = bySource;
+      }
+      if (notesResp && notesResp.ok) {
+        const nd = await notesResp.json();
+        state.notesById = new Map(Object.entries(nd?.notes || {}));
       }
       if (!stResp.ok && !clResp.ok) state.error = true;
       else state.loadedAt = Date.now();

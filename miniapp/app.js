@@ -1475,28 +1475,29 @@
       const api = window.__tideExplore;
       const summary = api && typeof api.topicSummary === 'function' ? api.topicSummary(topicId) : null;
       if (summary) {
-        return summary.externalLoaded ? `${summary.total} 个模块` : `自研 ${summary.ownCount} 个`;
+        return `${summary.total} 个模块`;
       }
       return `${fallbackOwn} 个模块`;
     };
     const panelFallback = activeModules.filter((m) => m && (m.category === '面板' || (Array.isArray(m.abilities) && m.abilities.includes('Panel')))).length;
     const netFallback = activeModules.filter((m) => m && ['代理', '其它'].includes(m.category)).length;
     const collections = [
-      { title: '极简无证书套装', desc: '免 MITM 纯规则，开箱即稳', badge: '新手必装', tone: 'is-ok', meta: `${simple.length} 个模块`, topic: '轻量去广告' },
+      { title: '极简无证书套装', desc: '免 MITM 纯规则，开箱即稳', badge: '新手必装', tone: 'is-ok', meta: topicMeta('轻量去广告', simple.length), topic: '轻量去广告' },
       { title: '面板与状态监控', desc: '流量余量、延迟与状态速览', badge: '进阶效率', tone: 'is-blue', meta: topicMeta('实用面板', panelFallback), topic: '实用面板' },
-      { title: '网络与社区精选', desc: '代理、分流与社区网络模块', badge: '社区口碑', tone: 'is-plum', meta: topicMeta('网络工具', netFallback), topic: '网络工具' },
+      { title: '网络与分流工具', desc: '代理、分流与连通性优化', badge: '常用推荐', tone: 'is-plum', meta: topicMeta('网络工具', netFallback), topic: '网络工具' },
+      { title: '去广告与净化', desc: '开屏、信息流与弹窗干扰清理', badge: '热门专题', tone: 'is-ok', meta: topicMeta('去广告', simple.length), topic: '去广告' },
     ];
     homeContentEl.innerHTML = `
       <button class="lookup tide-lookup tide-home-search" data-home-search type="button">
         ${svgIcon('search')}<span>搜索模块、作者或功能</span>
       </button>
-      <button class="topic tide-topic" data-home-topic="轻量去广告" type="button" aria-label="查看轻量去广告专题，共 ${simple.length} 个模块">
+      <button class="topic tide-topic" data-home-topic="轻量去广告" type="button" aria-label="查看轻量去广告专题">
         ${art}
         <span class="tide-topic-copy">
-          <span class="tagline">${svgIcon('sparkles')} 自研专题</span>
+          <span class="tagline">${svgIcon('sparkles')} 专题精选</span>
           <strong>轻量去广告</strong>
           <span class="dek">无需 MITM，也不运行脚本</span>
-          <span class="button">查看 ${simple.length} 个模块 ${svgIcon('arrow-right')}</span>
+          <span class="button">探索专题 ${svgIcon('arrow-right')}</span>
         </span>
       </button>
       <div class="quick tide-quick">
@@ -1525,10 +1526,13 @@
         <h2>最近更新</h2>
         <button class="link tide-link" data-home-view="explore" type="button">全部模块${svgIcon('chevron-right')}</button>
       </div>
-      <div class="tide-home-list">
+      <div class="tide-home-list" id="home-recent-list">
         ${recent.length ? recent.map(tideHomeRow).join('') : '<p class="intro">目录中暂时没有可展示的模块。</p>'}
       </div>
       <span class="sr-only" data-home-fav-count>收藏 ${activeFavoriteCount()} 个模块</span>`;
+    if (window.KolaFlowHomeFeed && typeof window.KolaFlowHomeFeed.mount === 'function') {
+      window.KolaFlowHomeFeed.mount();
+    }
   }
 
   function renderTabs() {

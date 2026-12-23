@@ -439,6 +439,7 @@
     } finally {
       state.loading = false;
       render();
+      renderHomeRecentFromFeed();
     }
   }
 
@@ -450,12 +451,50 @@
     }
   }
 
+  function renderHomeRecentFromFeed() {
+    const list = document.getElementById('home-recent-list');
+    if (!list || !state.events.length) return;
+    const seen = new Set();
+    const picks = [];
+    for (const ev of state.events) {
+      if (!ev || ev.kind === 'removed' || isDeadEvent(ev) || !ev.id || seen.has(ev.id)) continue;
+      seen.add(ev.id);
+      picks.push(ev);
+      if (picks.length >= 6) break;
+    }
+    if (!picks.length) return;
+    list.innerHTML = picks.map((ev) => {
+      const url = safeUrl(ev.commitUrl || ev.sourceUrl || ev.rawUrl);
+      const author = ev.sourceId ? state.authorsBySource.get(ev.sourceId) : null;
+      const authorName = author ? (author.displayName || author.github) : (ev.sourceName || '');
+      const rel = fmtRelative(ev.commitDate || ev.updatedAt || ev.detectedAt);
+      const sub = [ev.changeSummary || (ev.kind === 'added' ? '新增收录' : '模块更新'), authorName, rel].filter(Boolean).join(' · ');
+      const inner = `
+        <span class="tide-home-row-copy">
+          <strong>${esc(ev.name || ev.id)}</strong>
+          <span class="tide-home-row-sub">${esc(sub)}</span>
+        </span>
+      `;
+      return url
+        ? `<a class="tide-home-row" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${inner}</a>`
+        : `<div class="tide-home-row">${inner}</div>`;
+    }).join('');
+  }
+
+  window.KolaFlowHomeFeed = {
+    mount() {
+      if (state.events.length) renderHomeRecentFromFeed();
+      else void loadIfNeeded();
+    },
+  };
+
   function watchSurgeTab() {
     const surge = document.getElementById('surge');
     if (!surge) return;
     movePanelAboveSurgeBody();
     render();
-    if (!surge.hidden) void loadIfNeeded();
+    // 后台轻拉一次目录变动日志，供发现页「最近更新」跨全源展示
+    void loadIfNeeded();
     const obs = new MutationObserver(() => {
       if (!surge.hidden) void loadIfNeeded();
     });

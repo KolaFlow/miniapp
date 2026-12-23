@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>KolaFlow · QA 预发验收控制台</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f3f7f8;
+      --card: #ffffff;
+      --text: #10242c;
+      --muted: #526a74;
+      --border: rgba(16, 36, 44, 0.12);
+      --accent: #0f7b8f;
+      --accent-text: #ffffff;
+      --ok: #1f7a4f;
+      --err: #b42318;
+      --code-bg: #eef3f5;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #091218;
+        --card: #112029;
+        --text: #eef6f8;
+        --muted: #98b1bc;
+        --border: rgba(238, 246, 248, 0.14);
+        --accent: #2ea6ba;
+        --accent-text: #062129;
+        --ok: #5cd69a;
+        --err: #ff8a80;
+        --code-bg: #0c171e;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px 16px 48px;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; display: grid; gap: 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+    }
+    h1 { margin: 0 0 6px; font-size: 20px; }
+    h2 { margin: 0 0 10px; font-size: 16px; }
+    p { margin: 0 0 10px; color: var(--muted); font-size: 14px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 6px; }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--code-bg);
+      color: var(--text);
+      font-size: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary { background: var(--accent); color: var(--accent-text); }
+    button.secondary { background: var(--code-bg); color: var(--text); border: 1px solid var(--border); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--code-bg);
+      color: var(--muted);
+    }
+    .badge.ok { color: var(--ok); }
+    .badge.err { color: var(--err); }
+    pre {
+      margin: 10px 0 0;
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      overflow-x: auto;
+      font-size: 12px;
+      line-height: 1.45;
+      max-height: 360px;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="card">
+      <div class="row">
+        <h1>Tide · Staging QA 验收入口</h1>
+        <span class="badge" id="qa-status">未连接</span>
+      </div>
+      <p>
+        本页用于授权 Agents / 负责人验证独立 Staging Worker 的真实预发数据、身份权限与版本一致性。
+        一次性票据与短期 Bearer 会话<strong>仅保存在当前页面内存</strong>，不会写入 URL、localStorage 或 sessionStorage。
+      </p>
+      <p><a href="../">← 返回公开合成演示（/miniapp/）</a></p>
+    </section>
+
+    <section class="card">
+      <h2>连接独立 Staging Worker</h2>
+      <form id="qa-form" autocomplete="off">
+        <label for="qa-api-base">Staging Worker 地址（https://...）</label>
+        <input id="qa-api-base" type="url" placeholder="https://<staging-worker>.workers.dev" required />
+
+        <label for="qa-ticket">一次性 QA 票据（仅内存兑换，提交后自动清空）</label>
+        <input id="qa-ticket" type="password" placeholder="粘贴短效 QA Ticket" required />
+
+        <div class="actions">
+          <button class="primary" id="qa-connect" type="submit">兑换并验证 Staging</button>
+          <button class="secondary" id="qa-refresh-catalog" type="button" disabled>读取真实目录索引</button>
+          <button class="secondary" id="qa-revoke" type="button" disabled>撤销当前会话</button>
+        </div>
+      </form>
+      <p id="qa-message" role="status" aria-live="polite" style="margin-top:12px;"></p>
+    </section>
+
+    <section class="card" id="qa-result-card" hidden>
+      <h2>预发验证回执（已脱敏，不含票据或 Token）</h2>
+      <pre id="qa-output"></pre>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      let state = {
+        apiBase: '',
+        token: '',
+      };
+
+      const statusEl = document.getElementById('qa-status');
+      const msgEl = document.getElementById('qa-message');
+      const outCard = document.getElementById('qa-result-card');
+      const outEl = document.getElementById('qa-output');
+      const form = document.getElementById('qa-form');
+      const apiInput = document.getElementById('qa-api-base');
+      const ticketInput = document.getElementById('qa-ticket');
+      const connectBtn = document.getElementById('qa-connect');
+      const catalogBtn = document.getElementById('qa-refresh-catalog');
+      const revokeBtn = document.getElementById('qa-revoke');
+
+      function setStatus(text, kind = '') {
+        statusEl.textContent = text;
+        statusEl.className = 'badge' + (kind ? ' ' + kind : '');
+      }
+
+      function showOutput(obj) {
+        outCard.hidden = false;
+        outEl.textContent = JSON.stringify(obj, null, 2);
+      }
+
+      function clearSession() {
+        state.token = '';
+        delete window.__KOLAFLOW_QA_TOKEN__;
+        catalogBtn.disabled = true;
+        revokeBtn.disabled = true;
+      }
+
+      async function qaFetch(pathname, init = {}) {
+        if (!state.apiBase || !state.token) throw new Error('尚未连接 Staging QA 会话');
+        const headers = new Headers(init.headers || undefined);
+        headers.set('Authorization', 'Bearer ' + state.token);
+        const resp = await fetch(state.apiBase + pathname, {
+          ...init,
+          headers,
+          credentials: 'omit',
+          cache: 'no-store',
+        });
+        const data = await resp.json().catch(() => null);
+        return { status: resp.status, ok: resp.ok, data };
+      }
+
+      async function connect(rawBase, rawTicket) {
+        const apiBase = String(rawBase || '').trim().replace(/\/+$/, '');
+        const ticket = String(rawTicket || '').trim();
+        if (!apiBase.startsWith('https://') && !apiBase.startsWith('http://127.0.0.1') && !apiBase.startsWith('http://localhost')) {
+          throw new Error('仅允许 https:// 或本地回环地址');
+        }
+        if (!ticket) throw new Error('请填写一次性 QA 票据');
+
+        connectBtn.disabled = true;
+        setStatus('兑换中…');
+        msgEl.textContent = '正在向 Staging Worker 兑换短期 Bearer 会话…';
+
+        try {
+          const exResp = await fetch(apiBase + '/qa/exchange', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ticket }),
+            credentials: 'omit',
+            cache: 'no-store',
+          });
+          ticketInput.value = '';
+          const exData = await exResp.json().catch(() => null);
+          if (!exResp.ok || !exData?.token) {
+            throw new Error(`兑换失败（HTTP ${exResp.status}：${exData?.error || 'unknown'}）`);
+          }
+
+          state.apiBase = apiBase;
+          state.token = exData.token;
+          window.__KOLAFLOW_API_BASE__ = apiBase;
+          window.__KOLAFLOW_QA_TOKEN__ = exData.token;
+
+          const [boot, me] = await Promise.all([
+            qaFetch('/qa/bootstrap'),
+            qaFetch('/me'),
+          ]);
+          if (!boot.ok || !me.ok) {
+            throw new Error(`bootstrap/me 验证失败（${boot.status}/${me.status}）`);
+          }
+
+          catalogBtn.disabled = false;
+          revokeBtn.disabled = false;
+          setStatus('已连接 Staging', 'ok');
+          msgEl.textContent = 'QA 会话已建立（仅存内存），可继续验证真实预发接口。';
+          const receipt = {
+            environment: boot.data?.environment,
+            authMode: boot.data?.authMode,
+            snapshot: boot.data?.snapshot,
+            principal: me.data,
+          };
+          showOutput(receipt);
+          return { ok: true, receipt };
+        } catch (err) {
+          clearSession();
+          setStatus('连接失败', 'err');
+          msgEl.textContent = String(err?.message || err);
+          return { ok: false, error: String(err?.message || err) };
+        } finally {
+          connectBtn.disabled = false;
+        }
+      }
+
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        void connect(apiInput.value, ticketInput.value);
+      });
+
+      catalogBtn.addEventListener('click', async () => {
+        msgEl.textContent = '正在读取真实 Staging 目录索引…';
+        try {
+          const res = await qaFetch('/catalog/index');
+          showOutput({ endpoint: '/catalog/index', status: res.status, data: res.data });
+          msgEl.textContent = res.ok ? '已读取 Staging 目录索引。' : `读取失败（HTTP ${res.status}）。`;
+        } catch (err) {
+          msgEl.textContent = String(err?.message || err);
+        }
+      });
+
+      revokeBtn.addEventListener('click', async () => {
+        revokeBtn.disabled = true;
+        try {
+          const res = await qaFetch('/qa/revoke', { method: 'POST' });
+          clearSession();
+          setStatus('已撤销', '');
+          msgEl.textContent = res.ok ? '当前 QA 会话已在服务端撤销并清空内存。' : `撤销返回 HTTP ${res.status}，本地已清空。`;
+        } catch (err) {
+          clearSession();
+          msgEl.textContent = String(err?.message || err);
+        }
+      });
+
+      // 供 Playwright Agents 编程式接入（不经过 URL 或持久化存储）。
+      window.__KOLAFLOW_QA_CONNECT__ = connect;
+    })();
+  </script>
+</body>
+</html>

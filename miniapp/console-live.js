@@ -137,6 +137,7 @@
     { id: 'overview', label: '概览' },
     { id: 'modules', label: '模块' },
     { id: 'logs', label: '日志' },
+    { id: 'feedback', label: '我的工单' },
   ];
 
   function overviewHTML(me) {
@@ -170,7 +171,31 @@
   function panelHTML() {
     if (currentTab === 'modules') return modulesHTML();
     if (currentTab === 'logs') return logsHTML();
+    if (currentTab === 'feedback') return '<div class="cl-card card"><h2>我的工单</h2><div id="cl-feedback" role="status"><p class="cl-empty">正在读取工单…</p></div></div>';
     return overviewHTML(window.__kolaflowMe);
+  }
+
+  async function loadFeedback(root) {
+    const target = root.querySelector('#cl-feedback');
+    if (!target) return;
+    const identity = boundIdentity?.uid;
+    const stillCurrent = () => !stopped && currentTab === 'feedback' &&
+      boundIdentity?.uid === identity && syncIdentity() && root.contains(target);
+    try {
+      const response = await fetch('/me/feedback', { credentials: 'same-origin', cache: 'no-store' });
+      if (!stillCurrent()) return;
+      if (!response.ok) throw new Error('unavailable');
+      const data = await response.json();
+      if (!stillCurrent()) return;
+      const labels = { open: '待处理', assigned: '已分派', in_progress: '处理中', closed: '已关闭' };
+      const tickets = Array.isArray(data.tickets) ? data.tickets : [];
+      target.innerHTML = tickets.length ? tickets.map(t => `<div class="cl-item">
+        <span>${esc(t.id)} · ${esc(labels[t.status] || '未知状态')}</span>
+        <small>${esc(t.updatedAt ? new Date(t.updatedAt).toLocaleString() : '')}</small></div>`).join('')
+        : '<p class="cl-empty">暂无本人新工单。在授权反馈群发送 /report 后可在此查看状态。</p>';
+    } catch {
+      if (stillCurrent()) target.innerHTML = '<p class="cl-empty">工单读取失败，请切换分区后重试。</p>';
+    }
   }
 
   function exitConsole() {
@@ -194,6 +219,7 @@
       </div>
       <div class="cl-seg nav nav-pills" role="tablist" aria-label="控制台分区">${chips}</div>
       ${panelHTML()}`;
+    if (currentTab === 'feedback') void loadFeedback(root);
     root.querySelector('#cl-back').addEventListener('click', () => {
       if (supports('6.1')) { try { tg.BackButton.hide(); } catch (_) {} }
       exitConsole();

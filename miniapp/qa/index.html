@@ -380,6 +380,11 @@
           if (!resp.ok || !data?.token) {
             throw new Error(`Telegram 登录被拒绝（HTTP ${resp.status}：${data?.reason || data?.error || 'unknown'}）`);
           }
+          if (data.handoffUrl && data.handoffUrl.startsWith(apiBase + '/qa/handoff?code=')) {
+            msgEl.textContent = '验证通过，正在进入完整预发小程序…';
+            window.location.assign(data.handoffUrl);
+            return;
+          }
           await enterWithToken(apiBase, data.token);
         } catch (err) {
           clearSession();

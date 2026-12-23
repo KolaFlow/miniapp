@@ -1,0 +1,39 @@
+name: QA1 Browser Regression
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, ready_for_review, reopened, synchronize]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  playwright-qa1:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Install Playwright
+        run: npm ci && npx playwright install --with-deps chromium
+
+      - name: Run QA1 browser regression
+        run: npm run test:e2e
+
+      - name: Upload QA1 screenshots and failure traces
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: qa1-browser-evidence
+          retention-days: 7
+          path: |
+            test-results/qa1-screenshots/
+            test-results/qa1-artifacts/
+            playwright-report/

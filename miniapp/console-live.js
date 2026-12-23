@@ -11,6 +11,13 @@
   const q = new URLSearchParams(location.search);
   if (q.get('view') !== 'console') return;
 
+  const apiBase = (() => {
+    if (typeof window !== 'undefined' && typeof window.__KOLAFLOW_API_BASE__ === 'string' && window.__KOLAFLOW_API_BASE__.trim()) {
+      return window.__KOLAFLOW_API_BASE__.trim().replace(/\/+$/, '');
+    }
+    return (typeof location !== 'undefined' && typeof location.origin === 'string') ? location.origin : '';
+  })();
+
   const tg = (typeof window !== 'undefined' && window.Telegram && window.Telegram.WebApp)
     ? window.Telegram.WebApp
     : null;
@@ -182,7 +189,7 @@
     const stillCurrent = () => !stopped && currentTab === 'feedback' &&
       boundIdentity?.uid === identity && syncIdentity() && root.contains(target);
     try {
-      const response = await fetch('/me/feedback', { credentials: 'same-origin', cache: 'no-store' });
+      const response = await fetch(`${apiBase}/me/feedback`, { credentials: 'same-origin', cache: 'no-store' });
       if (!stillCurrent()) return;
       if (!response.ok) throw new Error('unavailable');
       const data = await response.json();

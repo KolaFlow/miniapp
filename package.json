@@ -11,10 +11,15 @@
     "demo": "node demo/server.mjs",
     "test:go": "go test ./...",
     "test:node": "node --test tests/*.test.mjs",
+    "test:e2e": "playwright test",
+    "test:e2e:pages": "QA1_BASE_URL=https://kolaflow.github.io/miniapp playwright test",
     "test": "npm run test:go && npm run test:node",
     "verify": "npm run build:check && npm run test"
   },
   "engines": {
     "node": ">=26 <27"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
   }
 }

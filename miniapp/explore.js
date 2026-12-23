@@ -861,6 +861,7 @@
   }
 
   function resolveAuthorAvatar(author, modules) {
+    if (typeof window !== 'undefined' && window.__KOLAFLOW_REMOTE_FALLBACK__ === false) return '';
     const name = String(author?.name || '').trim();
     if (!name || /未注明|综合优化/.test(name)) return '';
     for (const m of modules) {

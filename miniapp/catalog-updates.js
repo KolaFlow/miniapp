@@ -526,9 +526,21 @@
     }
   }
 
+  function remoteAllowed() {
+    return typeof window === 'undefined' || window.__KOLAFLOW_REMOTE_FALLBACK__ !== false;
+  }
+
   async function loadIfNeeded(force = false) {
     const host = document.getElementById('catalog-updates-panel');
     if (!host || state.loading) return;
+    if (!remoteAllowed()) {
+      state.loading = false;
+      state.error = false;
+      state.loadedAt = Date.now();
+      render();
+      renderHomeRecentFromFeed();
+      return;
+    }
     if (!force && state.loadedAt && Date.now() - state.loadedAt < CACHE_MS) {
       render();
       return;
@@ -589,6 +601,12 @@
 
   async function loadRulesetsIfNeeded() {
     if (state.rulesetsLoading) return;
+    if (!remoteAllowed()) {
+      state.rulesetsLoadedAt = Date.now();
+      render();
+      renderHomeHeroFromStatus();
+      return;
+    }
     if (state.rulesetsLoadedAt && Date.now() - state.rulesetsLoadedAt < CACHE_MS) return;
     state.rulesetsLoading = true;
     try {

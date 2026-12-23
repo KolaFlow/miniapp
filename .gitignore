@@ -2,3 +2,5 @@
 node_modules/
 *.log
 coverage/
+test-results/
+playwright-report/

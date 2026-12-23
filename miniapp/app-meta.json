@@ -1,7 +1,16 @@
 {
   "schemaVersion": 1,
-  "version": "4.2.1",
+  "version": "4.2.5",
   "changelog": [
+    {
+      "version": "4.2.5",
+      "date": "2026-12-23",
+      "items": [
+        "同步演示元数据版本至 4.2.5，补齐 QA1 无密钥 Playwright 浏览器回归",
+        "离线演示模式禁用远程目录与 GitHub 头像请求，确保零外网依赖",
+        "支持通过 window.__KOLAFLOW_API_BASE__ 适配子路径与预发联调地址"
+      ]
+    },
     {
       "version": "4.2.1",
       "date": "2026-12-23",

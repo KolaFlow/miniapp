@@ -50,7 +50,7 @@ type Module struct {
 
 // appVersion 是 Mini App 的展示版本，由维护者手动递增。
 // 与 BuildID（数据内容哈希）分工：BuildID 管缓存刷新，appVersion 管给用户看的版本更迭。
-const appVersion = "4.2.1"
+const appVersion = "4.2.5"
 
 // changelogEntry 是一条版本变更记录。
 type changelogEntry struct {
@@ -164,6 +164,11 @@ func ParseReleaseMeta(data []byte) (*ReleaseMeta, error) {
 // appChangelog 按版本倒序（新在前），供「我的 → 版本更新日志」展示。
 // 公开仓库仅保留合成示例条目。
 var appChangelog = []changelogEntry{
+	{"4.2.5", "2026-12-23", []string{
+		"同步演示元数据版本至 4.2.5，补齐 QA1 无密钥 Playwright 浏览器回归",
+		"离线演示模式禁用远程目录与 GitHub 头像请求，确保零外网依赖",
+		"支持通过 window.__KOLAFLOW_API_BASE__ 适配子路径与预发联调地址",
+	}},
 	{"4.2.1", "2026-12-23", []string{
 		"修复 Telegram 配置复制兼容性",
 		"新增页面顶部与底部浮动快捷按钮",

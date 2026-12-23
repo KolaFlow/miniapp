@@ -6,7 +6,23 @@
     ? window.Telegram.WebApp
     : null;
 
-  const apiBase = typeof location !== 'undefined' ? location.origin : '';
+  const apiBase = (() => {
+    if (typeof window !== 'undefined' && typeof window.__KOLAFLOW_API_BASE__ === 'string' && window.__KOLAFLOW_API_BASE__.trim()) {
+      return window.__KOLAFLOW_API_BASE__.trim().replace(/\/+$/, '');
+    }
+    return (typeof location !== 'undefined' && typeof location.origin === 'string') ? location.origin : '';
+  })();
+
+  // QA2 预发联调：仅从内存读取短期 QA Bearer token（不写入 localStorage / sessionStorage / URL）。
+  function apiFetchOptions(base = {}) {
+    const qaToken = (typeof window !== 'undefined' && typeof window.__KOLAFLOW_QA_TOKEN__ === 'string')
+      ? window.__KOLAFLOW_QA_TOKEN__.trim()
+      : '';
+    if (!qaToken) return { credentials: 'same-origin', ...base };
+    const headers = new Headers(base.headers || undefined);
+    headers.set('Authorization', `Bearer ${qaToken}`);
+    return { ...base, credentials: 'omit', headers };
+  }
 
   // 官方 SDK 在普通浏览器也会挂载 WebApp 对象；initData 非空才是真实 Telegram 环境。
   const inTelegram = !!(tg && tg.initData);
@@ -1812,7 +1828,8 @@
     const initial = Array.from(author)[0]?.toUpperCase() || '·';
     const owner = String(x.avatarOwner || '').trim();
     const tone = extTone(x);
-    const image = owner
+    const allowRemote = typeof window === 'undefined' || window.__KOLAFLOW_REMOTE_FALLBACK__ !== false;
+    const image = (owner && allowRemote)
       ? `<img src="https://github.com/${encodeURIComponent(owner)}.png?size=80" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-ext-avatar-image>`
       : '';
     return `<span class="ext-avatar avatar" data-tone="${tone}" aria-hidden="true"><span class="ext-avatar-fallback">${esc(initial)}</span>${image}</span>`;
@@ -2580,10 +2597,9 @@
       return;
     }
     try {
-      const resp = await fetch(`${apiBase}/ext-config?id=${encodeURIComponent(x.id)}`, {
-        credentials: 'same-origin',
+      const resp = await fetch(`${apiBase}/ext-config?id=${encodeURIComponent(x.id)}`, apiFetchOptions({
         cache: 'no-store',
-      });
+      }));
       if (!identityStillValid(snapshot)) return;
       if (isAuthExpiredStatus(resp.status)) {
         extDetailConfigState = 'blocked';
@@ -4204,7 +4220,7 @@
     const meta = resolveModule(module);
     const apiName = meta ? meta.name : module;
     const query = purpose === 'view' ? '?purpose=view' : '';
-    const resp = await fetch(`${apiBase}/detail/${encodeURIComponent(apiName)}${query}`, { credentials: 'same-origin' });
+    const resp = await fetch(`${apiBase}/detail/${encodeURIComponent(apiName)}${query}`, apiFetchOptions());
     if (!identityStillValid(snapshot)) throw new Error('session-changed');
     if (isAuthExpiredStatus(resp.status)) throw new Error('session-expired');
     if (!resp.ok) throw new Error('detail ' + resp.status);
@@ -6543,7 +6559,7 @@
     applyIdentityState('checking');
     try {
       const path = refresh ? '/me?refresh=1' : '/me';
-      const r = await fetch(apiBase + path, { credentials: 'same-origin' });
+      const r = await fetch(apiBase + path, apiFetchOptions());
       if (request !== identityRequest) return;
       if (isAuthExpiredStatus(r.status)) return 'expired';
       if (!r.ok) throw new Error('identity unavailable');

@@ -167,16 +167,30 @@
     </section>
 
     <section class="card">
-      <h2>连接独立 Staging Worker</h2>
-      <form id="qa-form" autocomplete="off">
-        <label for="qa-api-base">Staging Worker 地址</label>
-        <input id="qa-api-base" type="url" placeholder="https://<staging-worker>.workers.dev" required />
+      <h2>方式一：Login with Telegram（仅 Staging 管理员白名单）</h2>
+      <p>
+        需先在 <code>@BotFather</code> 对 Staging Bot 执行 <code>/setdomain</code> 绑定 <code>kolaflow.github.io</code>。
+      </p>
+      <label for="qa-api-base">Staging Worker 地址</label>
+      <input id="qa-api-base" type="url" placeholder="https://<staging-worker>.workers.dev" required />
 
+      <label for="qa-tg-bot">Staging Bot 用户名（不带 @）</label>
+      <input id="qa-tg-bot" type="text" placeholder="例如：KolaFlow_Staging_Bot" />
+
+      <div class="actions">
+        <button class="primary" id="qa-load-tg" type="button">显示 Telegram 登录按钮</button>
+      </div>
+      <div id="qa-tg-widget" style="margin-top:12px;"></div>
+    </section>
+
+    <section class="card">
+      <h2>方式二：一次性 QA 票据（Agents / 切换测试角色）</h2>
+      <form id="qa-form" autocomplete="off">
         <label for="qa-ticket">一次性 QA 票据（5 分钟有效，用后即废）</label>
         <input id="qa-ticket" type="password" placeholder="粘贴 QA Ticket" required />
 
         <div class="actions">
-          <button class="primary" id="qa-connect" type="submit">兑换并进入完整 Tide</button>
+          <button class="secondary" id="qa-connect" type="submit">兑换票据并进入完整 Tide</button>
         </div>
       </form>
       <p id="qa-message" role="status" aria-live="polite" style="margin-top:12px;"></p>
@@ -233,6 +247,9 @@
       const dialog = document.getElementById('qa-receipt-dialog');
       const closeDialogBtn = document.getElementById('qa-close-dialog');
       const refreshCatalogBtn = document.getElementById('qa-refresh-catalog');
+      const loadTgBtn = document.getElementById('qa-load-tg');
+      const tgBotInput = document.getElementById('qa-tg-bot');
+      const tgWidgetHost = document.getElementById('qa-tg-widget');
       const outEl = document.getElementById('qa-output');
 
       function setStatus(text, kind = '') {
@@ -276,6 +293,37 @@
         appFrame.srcdoc = injected;
       }
 
+      async function enterWithToken(apiBase, token) {
+        state.apiBase = apiBase;
+        state.token = token;
+        window.__KOLAFLOW_QA_STATE__ = { apiBase, token };
+        window.__KOLAFLOW_API_BASE__ = apiBase;
+        window.__KOLAFLOW_QA_TOKEN__ = token;
+
+        const [boot, me] = await Promise.all([
+          qaFetch('/qa/bootstrap'),
+          qaFetch('/me'),
+        ]);
+        if (!boot.ok || !me.ok) {
+          throw new Error(`bootstrap/me 验证失败（${boot.status}/${me.status}）`);
+        }
+
+        state.receipt = {
+          environment: boot.data?.environment,
+          authMode: boot.data?.authMode,
+          snapshot: boot.data?.snapshot,
+          principal: me.data,
+        };
+        barMeta.textContent = `${me.data?.uid || 'qa'} (${me.data?.role || 'user'}) · 快照 ${String(boot.data?.snapshot || '').slice(0, 12)}…`;
+        outEl.textContent = JSON.stringify(state.receipt, null, 2);
+
+        await mountTideApp();
+        gate.hidden = true;
+        workspace.hidden = false;
+        setStatus('已连接 Staging', 'ok');
+        return { ok: true, receipt: state.receipt };
+      }
+
       async function connect(rawBase, rawTicket) {
         const apiBase = String(rawBase || '').trim().replace(/\/+$/, '');
         const ticket = String(rawTicket || '').trim();
@@ -301,35 +349,7 @@
           if (!exResp.ok || !exData?.token) {
             throw new Error(`兑换失败（HTTP ${exResp.status}：${exData?.error || 'unknown'}）`);
           }
-
-          state.apiBase = apiBase;
-          state.token = exData.token;
-          window.__KOLAFLOW_QA_STATE__ = { apiBase, token: exData.token };
-          window.__KOLAFLOW_API_BASE__ = apiBase;
-          window.__KOLAFLOW_QA_TOKEN__ = exData.token;
-
-          const [boot, me] = await Promise.all([
-            qaFetch('/qa/bootstrap'),
-            qaFetch('/me'),
-          ]);
-          if (!boot.ok || !me.ok) {
-            throw new Error(`bootstrap/me 验证失败（${boot.status}/${me.status}）`);
-          }
-
-          state.receipt = {
-            environment: boot.data?.environment,
-            authMode: boot.data?.authMode,
-            snapshot: boot.data?.snapshot,
-            principal: me.data,
-          };
-          barMeta.textContent = `${me.data?.uid || 'qa'} (${me.data?.role || 'user'}) · 快照 ${String(boot.data?.snapshot || '').slice(0, 12)}…`;
-          outEl.textContent = JSON.stringify(state.receipt, null, 2);
-
-          await mountTideApp();
-          gate.hidden = true;
-          workspace.hidden = false;
-          setStatus('已连接 Staging', 'ok');
-          return { ok: true, receipt: state.receipt };
+          return await enterWithToken(apiBase, exData.token);
         } catch (err) {
           clearSession();
           setStatus('连接失败', 'err');
@@ -339,6 +359,52 @@
           connectBtn.disabled = false;
         }
       }
+
+      window.__KOLAFLOW_QA_TG_AUTH__ = async (user) => {
+        const apiBase = String(apiInput.value || '').trim().replace(/\/+$/, '');
+        if (!apiBase.startsWith('https://') && !apiBase.startsWith('http://127.0.0.1') && !apiBase.startsWith('http://localhost')) {
+          msgEl.textContent = '请先填写合法的 Staging Worker 地址（https://...）。';
+          return;
+        }
+        setStatus('验证 Telegram…');
+        msgEl.textContent = '正在校验 Telegram 登录签名与管理员白名单…';
+        try {
+          const resp = await fetch(apiBase + '/qa/tg-login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(user),
+            credentials: 'omit',
+            cache: 'no-store',
+          });
+          const data = await resp.json().catch(() => null);
+          if (!resp.ok || !data?.token) {
+            throw new Error(`Telegram 登录被拒绝（HTTP ${resp.status}：${data?.reason || data?.error || 'unknown'}）`);
+          }
+          await enterWithToken(apiBase, data.token);
+        } catch (err) {
+          clearSession();
+          setStatus('登录失败', 'err');
+          msgEl.textContent = String(err?.message || err);
+        }
+      };
+
+      loadTgBtn.addEventListener('click', () => {
+        const bot = String(tgBotInput.value || '').trim().replace(/^@/, '');
+        if (!/^[A-Za-z][A-Za-z0-9_]{1,28}[Bb][Oo][Tt]$/.test(bot)) {
+          msgEl.textContent = '请输入合法的 Staging Bot 用户名（例如 KolaFlow_Staging_Bot）。';
+          return;
+        }
+        tgWidgetHost.innerHTML = '';
+        const s = document.createElement('script');
+        s.async = true;
+        s.src = 'https://telegram.org/js/telegram-widget.js?22';
+        s.setAttribute('data-telegram-login', bot);
+        s.setAttribute('data-size', 'large');
+        s.setAttribute('data-onauth', '__KOLAFLOW_QA_TG_AUTH__(user)');
+        s.setAttribute('data-request-access', 'write');
+        tgWidgetHost.appendChild(s);
+        msgEl.textContent = `已加载 @${bot} 登录按钮，请点击完成授权。`;
+      });
 
       form.addEventListener('submit', (e) => {
         e.preventDefault();

@@ -6002,6 +6002,48 @@
     }
   });
 
+  // 页面滚动快捷按钮。弹窗和输入期间由样式隐藏。
+  function scrollJumpState(position, height, viewport) {
+    const max = Math.max(0, height - viewport);
+    const progress = max <= 0 ? 0 : position >= max - 4 ? 1 : Math.min(1, Math.max(0, position / max));
+    return { up: position > 240, down: max > 240 && position < max - 4, progress };
+  }
+
+  function initScrollJumps() {
+    const jumps = document.getElementById('scroll-jumps');
+    if (!jumps) return;
+    const up = jumps.querySelector('.scroll-jump-up');
+    const down = jumps.querySelector('.scroll-jump-down');
+    if (!up || !down) return;
+    let frame = 0;
+    function measure() {
+      frame = 0;
+      const root = document.scrollingElement || document.documentElement;
+      const state = scrollJumpState(root.scrollTop, root.scrollHeight, root.clientHeight);
+      up.hidden = !state.up;
+      down.hidden = !state.down;
+      jumps.hidden = !state.up && !state.down;
+      up.style.setProperty('--jump-progress', String(state.progress * 100));
+    }
+    function schedule() {
+      if (!frame) frame = requestAnimationFrame(measure);
+    }
+    function jump(bottom) {
+      const root = document.scrollingElement || document.documentElement;
+      window.scrollTo({ top: bottom ? root.scrollHeight : 0, behavior: reduceMotion?.matches ? 'auto' : 'smooth' });
+    }
+    up.addEventListener('click', () => jump(false));
+    down.addEventListener('click', () => jump(true));
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(schedule);
+      observer.observe(document.body);
+    }
+    measure();
+  }
+  initScrollJumps();
+
   // 底部 dock 导航：发现 / 模块 / 更新 / 我的
   const dock = document.getElementById('dock');
   if (dock) dock.addEventListener('click', (e) => {

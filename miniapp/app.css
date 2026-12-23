@@ -2083,3 +2083,52 @@ button.other-version-row:active { transform: scale(.99); }
   .other-version-relation { display: none; }
   .other-version-relation.is-self { display: inline-flex; }
 }
+
+@layer components {
+  .scroll-jumps {
+    position: fixed;
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(25%, calc(90px + env(safe-area-inset-bottom)));
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .scroll-jumps[hidden], .scroll-jump[hidden],
+  body.typing .scroll-jumps, body:has(dialog[open]) .scroll-jumps {
+    display: none;
+  }
+  .scroll-jump {
+    position: relative;
+    display: grid;
+    place-items: center;
+    inline-size: 48px;
+    block-size: 48px;
+    border: 2px solid var(--line);
+    border-radius: 50%;
+    background: var(--bg-elev);
+    color: var(--text);
+    box-shadow: 0 3px 12px rgb(0 0 0 / 15%);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .scroll-jump:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .scroll-jump-icon { inline-size: 22px; block-size: 22px; }
+  .scroll-jump-icon, .scroll-jump-ring {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+  .scroll-jump-ring {
+    position: absolute;
+    inset: -2px;
+    inline-size: 48px;
+    block-size: 48px;
+    transform: rotate(-90deg);
+    stroke: var(--accent);
+    stroke-width: 2.5;
+    stroke-dasharray: var(--jump-progress, 0) 100;
+  }
+}

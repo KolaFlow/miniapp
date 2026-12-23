@@ -336,6 +336,22 @@
 </svg>
   </template>
 
+  <nav class="scroll-jumps" id="scroll-jumps" aria-label="页面滚动" hidden>
+    <button class="scroll-jump scroll-jump-up" type="button" aria-label="回到顶部" title="回到顶部" hidden>
+      <svg class="scroll-jump-ring" viewBox="0 0 48 48" aria-hidden="true">
+        <circle cx="24" cy="24" r="22" pathLength="100"></circle>
+      </svg>
+      <svg class="scroll-jump-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M6 4h12M12 20V8m-6 6 6-6 6 6"></path>
+      </svg>
+    </button>
+    <button class="scroll-jump scroll-jump-down" type="button" aria-label="跳到底部" title="跳到底部" hidden>
+      <svg class="scroll-jump-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M6 20h12M12 4v12m-6-6 6 6 6-6"></path>
+      </svg>
+    </button>
+  </nav>
+
   <div class="toast" id="toast" role="status" popover="manual"></div>
 
   <script src="modules-data.js" defer></script>

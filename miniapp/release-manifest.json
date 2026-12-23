@@ -9,7 +9,7 @@
     },
     {
       "path": "miniapp/index.html",
-      "sha256": "e05bb12c0b37537bb36d8c46128f7ff452f91a57ebc9af897018f149155240a1",
+      "sha256": "53a79355f032d50708d145ff1ded739016d40bb61cd8da00cc5f56b1d15ccc9a",
       "bytes": 23142
     },
     {
@@ -116,8 +116,8 @@
     },
     {
       "path": "miniapp/console-live.js",
-      "sha256": "408a8e3c67d837ee70526c574a47a81e819ccaf05f6b59385ae770f350238c20",
-      "bytes": 10723
+      "sha256": "246a6efad6707ceb3b411fdf0168879adad78f86076909f962ce9c2bc5a270c7",
+      "bytes": 12331
     },
     {
       "path": "miniapp/detail.css",

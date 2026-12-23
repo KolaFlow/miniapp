@@ -126,7 +126,7 @@
     const visible = events.slice(0, limit);
     const groups = new Map();
     for (const ev of visible) {
-      const key = fmtDayKey(ev.detectedAt || ev.updatedAt);
+      const key = fmtDayKey(ev.commitDate || ev.updatedAt || ev.detectedAt);
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(ev);
     }
@@ -142,12 +142,18 @@
           : `<span class="cu-event-name">${esc(ev.name || ev.id)}</span>`;
         const ver = ev.version ? `<span class="cu-badge">v${esc(String(ev.version).replace(/^v/i, ''))}</span>` : '';
         const src = ev.sourceName ? `<span class="cu-badge">${esc(ev.sourceName)}</span>` : '';
+        const commitUrl = safeUrl(ev.commitUrl);
+        const commitLink = commitUrl
+          ? `<a class="cu-diff-chip" href="${esc(commitUrl)}" target="_blank" rel="noopener noreferrer">查看提交</a>`
+          : '';
         const diffs = ev.sectionDiff && typeof ev.sectionDiff === 'object'
           ? Object.entries(ev.sectionDiff).map(([sec, d]) => {
             const label = SECTION_LABELS[sec] || sec;
             return `<span class="cu-diff-chip">${esc(label)} +${Number(d?.added || 0)} -${Number(d?.removed || 0)}</span>`;
           }).join('')
           : '';
+        const eventTime = ev.commitDate || ev.updatedAt || ev.detectedAt;
+        const msg = ev.commitMessage ? `<p class="cu-event-summary">${esc(ev.commitMessage)}</p>` : '';
         return `
           <article class="cu-event">
             <div class="cu-event-top">
@@ -155,10 +161,11 @@
               ${ver}
               <span class="cu-badge is-${kind}">${kindLabel}</span>
               ${src}
-              <span class="cu-event-time">${esc(fmtRelative(ev.detectedAt || ev.updatedAt))}</span>
+              <span class="cu-event-time">${esc(fmtRelative(eventTime))}</span>
             </div>
+            ${msg}
             ${ev.changeSummary ? `<p class="cu-event-summary">${esc(ev.changeSummary)}</p>` : ''}
-            ${diffs ? `<div class="cu-diffs">${diffs}</div>` : ''}
+            ${(diffs || commitLink) ? `<div class="cu-diffs">${diffs}${commitLink}</div>` : ''}
           </article>
         `;
       }).join('');

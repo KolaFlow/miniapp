@@ -6,6 +6,7 @@
 
   const CATALOG_ROOT = 'https://raw.githubusercontent.com/KolaFlow/catalog/main/catalog/';
   const BASE = CATALOG_ROOT + 'dist/';
+  const RULESETS_URL = 'https://raw.githubusercontent.com/KolaFlow/catalog/main/rulesets/dist/ruleset-index.json';
   const CACHE_MS = 5 * 60 * 1000;
   const PAGE_STEP = 20;
   const READ_KEY = 'kolaflow:updates:lastReadAt';
@@ -33,6 +34,11 @@
     deadUrls: new Set(),
     authorsBySource: new Map(),
     notesById: new Map(),
+    rulesets: [],
+    rulesetCategory: 'all',
+    rulesetPolicy: '',
+    rulesetsLoadedAt: 0,
+    rulesetsLoading: false,
     filter: 'all', // 'all' | 'hide-dead' | 'only-dead'
     limit: PAGE_STEP,
   };
@@ -332,6 +338,98 @@
     return `${head}${renderEventList(mine, state.limit, { emptyHtml: empty, lastReadAt })}`;
   }
 
+  function defaultPolicyFor(cat) {
+    if (cat === 'adblock') return 'REJECT';
+    if (cat === 'direct') return 'DIRECT';
+    return 'PROXY';
+  }
+
+  function buildRulesetLine(rs) {
+    const custom = state.rulesetPolicy.trim();
+    const policy = custom || defaultPolicyFor(rs.category);
+    const fmt = rs.format === 'DOMAIN-SET' ? 'DOMAIN-SET' : 'RULE-SET';
+    const extra = rs.category === 'ip' ? ',no-resolve' : '';
+    return `${fmt},${rs.url},${policy}${extra}`;
+  }
+
+  function copyText(text, btn, okLabel) {
+    const done = () => {
+      if (!btn) return;
+      const prev = btn.textContent;
+      btn.textContent = okLabel;
+      setTimeout(() => { btn.textContent = prev; }, 1200);
+    };
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(text).then(done).catch(() => {});
+      return;
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      done();
+    } catch (_) { /* ignore */ }
+  }
+
+  function renderRulesetsTab() {
+    if (state.rulesetsLoading && !state.rulesets.length) {
+      return '<p class="cu-empty">正在读取规则集索引…</p>';
+    }
+    if (!state.rulesets.length) {
+      return '<p class="cu-empty">暂未获取到规则集索引，稍后重试。</p>';
+    }
+    const cats = [
+      ['all', '全部'],
+      ['adblock', '广告拦截'],
+      ['proxy', '代理'],
+      ['direct', '直连'],
+      ['ip', 'IP/CIDR'],
+    ];
+    const items = state.rulesetCategory === 'all'
+      ? state.rulesets
+      : state.rulesets.filter((r) => r.category === state.rulesetCategory);
+
+    const chips = cats.map(([key, label]) =>
+      `<button class="cu-filter-chip" type="button" data-cu-rs-cat="${key}" aria-pressed="${state.rulesetCategory === key}">${label}</button>`
+    ).join('');
+
+    const cards = items.map((rs, idx) => {
+      const line = buildRulesetLine(rs);
+      const countText = rs.lines ? `${Number(rs.lines).toLocaleString()} 条` : '未知条数';
+      const meta = [rs.sourceName, countText, rs.license].filter(Boolean).join(' · ');
+      return `
+        <article class="cu-event">
+          <div class="cu-event-top">
+            <span class="cu-event-name">${esc(rs.name || rs.id)}</span>
+            <span class="cu-badge">${esc(rs.format || 'RULE-SET')}</span>
+          </div>
+          <p class="cu-event-meta">${esc(meta)}</p>
+          <p class="cu-rs-preview">${esc(line)}</p>
+          <div class="cu-rs-actions">
+            <button class="cu-rs-btn is-primary" type="button" data-cu-copy-line="${idx}">复制语句</button>
+            <button class="cu-rs-btn" type="button" data-cu-copy-url="${idx}">复制地址</button>
+          </div>
+        </article>
+      `;
+    }).join('');
+
+    return `
+      <div class="cu-rs-toolbar">
+        <div class="cu-rs-chips" role="group" aria-label="按分类筛选规则集">${chips}</div>
+        <label class="cu-rs-policy">
+          <span>策略组</span>
+          <input type="text" data-cu-rs-policy value="${esc(state.rulesetPolicy)}" placeholder="默认按分类：REJECT / PROXY / DIRECT" />
+        </label>
+      </div>
+      <div class="cu-timeline">${cards}</div>
+    `;
+  }
+
   function render() {
     const host = document.getElementById('catalog-updates-panel');
     if (!host) return;
@@ -345,6 +443,7 @@
     const seg = `
       <div class="cu-segmented" role="tablist" aria-label="更新分类">
         <button class="cu-seg-btn" type="button" role="tab" data-cu-tab="modules" aria-selected="${state.tab === 'modules'}">模块</button>
+        <button class="cu-seg-btn" type="button" role="tab" data-cu-tab="rulesets" aria-selected="${state.tab === 'rulesets'}">规则集</button>
         <button class="cu-seg-btn" type="button" role="tab" data-cu-tab="following" aria-selected="${state.tab === 'following'}">关注${badge}</button>
         <button class="cu-seg-btn" type="button" role="tab" data-cu-tab="surge" aria-selected="${state.tab === 'surge'}">Surge</button>
       </div>
@@ -353,6 +452,8 @@
     let body = '';
     if (state.tab === 'surge') {
       body = '';
+    } else if (state.tab === 'rulesets') {
+      body = renderRulesetsTab();
     } else if (state.loading && !state.status && !state.events.length) {
       body = '<p class="cu-empty">正在读取目录同步状态…</p>';
     } else if (state.error && !state.status && !state.events.length) {
@@ -369,7 +470,42 @@
       btn.addEventListener('click', () => {
         state.tab = btn.getAttribute('data-cu-tab') || 'modules';
         state.limit = PAGE_STEP;
+        if (state.tab === 'rulesets') void loadRulesetsIfNeeded();
         render();
+      });
+    }
+    for (const chip of host.querySelectorAll('[data-cu-rs-cat]')) {
+      chip.addEventListener('click', () => {
+        state.rulesetCategory = chip.getAttribute('data-cu-rs-cat') || 'all';
+        render();
+      });
+    }
+    const policyInput = host.querySelector('[data-cu-rs-policy]');
+    if (policyInput) {
+      policyInput.addEventListener('input', () => {
+        state.rulesetPolicy = policyInput.value;
+        const previews = host.querySelectorAll('.cu-rs-preview');
+        const items = state.rulesetCategory === 'all'
+          ? state.rulesets
+          : state.rulesets.filter((r) => r.category === state.rulesetCategory);
+        items.forEach((rs, idx) => {
+          if (previews[idx]) previews[idx].textContent = buildRulesetLine(rs);
+        });
+      });
+    }
+    const visibleRulesets = state.rulesetCategory === 'all'
+      ? state.rulesets
+      : state.rulesets.filter((r) => r.category === state.rulesetCategory);
+    for (const b of host.querySelectorAll('[data-cu-copy-line]')) {
+      b.addEventListener('click', () => {
+        const rs = visibleRulesets[Number(b.getAttribute('data-cu-copy-line'))];
+        if (rs) copyText(buildRulesetLine(rs), b, '已复制');
+      });
+    }
+    for (const b of host.querySelectorAll('[data-cu-copy-url]')) {
+      b.addEventListener('click', () => {
+        const rs = visibleRulesets[Number(b.getAttribute('data-cu-copy-url'))];
+        if (rs) copyText(rs.url, b, '已复制');
       });
     }
     for (const chip of host.querySelectorAll('[data-cu-filter]')) {
@@ -451,6 +587,24 @@
     }
   }
 
+  async function loadRulesetsIfNeeded() {
+    if (state.rulesetsLoading) return;
+    if (state.rulesetsLoadedAt && Date.now() - state.rulesetsLoadedAt < CACHE_MS) return;
+    state.rulesetsLoading = true;
+    try {
+      const resp = await fetch(RULESETS_URL, { cache: 'no-cache' });
+      if (resp.ok) {
+        const doc = await resp.json();
+        state.rulesets = Array.isArray(doc?.rulesets) ? doc.rulesets : [];
+        state.rulesetsLoadedAt = Date.now();
+      }
+    } catch (_) { /* silent fallback */ }
+    finally {
+      state.rulesetsLoading = false;
+      render();
+    }
+  }
+
   function renderHomeRecentFromFeed() {
     const list = document.getElementById('home-recent-list');
     if (!list || !state.events.length) return;
@@ -464,21 +618,27 @@
     }
     if (!picks.length) return;
     list.innerHTML = picks.map((ev) => {
-      const url = safeUrl(ev.commitUrl || ev.sourceUrl || ev.rawUrl);
       const author = ev.sourceId ? state.authorsBySource.get(ev.sourceId) : null;
       const authorName = author ? (author.displayName || author.github) : (ev.sourceName || '');
       const rel = fmtRelative(ev.commitDate || ev.updatedAt || ev.detectedAt);
       const sub = [ev.changeSummary || (ev.kind === 'added' ? '新增收录' : '模块更新'), authorName, rel].filter(Boolean).join(' · ');
-      const inner = `
-        <span class="tide-home-row-copy">
-          <strong>${esc(ev.name || ev.id)}</strong>
-          <span class="tide-home-row-sub">${esc(sub)}</span>
-        </span>
-      `;
-      return url
-        ? `<a class="tide-home-row" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${inner}</a>`
-        : `<div class="tide-home-row">${inner}</div>`;
+      return `
+        <button class="tide-home-row" type="button" data-home-open-feed="${esc(ev.id)}">
+          <span class="tide-home-row-copy">
+            <strong>${esc(ev.name || ev.id)}</strong>
+            <span class="tide-home-row-sub">${esc(sub)}</span>
+          </span>
+        </button>`;
     }).join('');
+    for (const btn of list.querySelectorAll('[data-home-open-feed]')) {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-home-open-feed') || '';
+        if (typeof window.KolaFlowOpenModule === 'function' && window.KolaFlowOpenModule(id)) return;
+        const ev = picks.find((x) => x.id === id);
+        const fallback = safeUrl(ev?.sourceUrl || ev?.rawUrl);
+        if (fallback) window.open(fallback, '_blank', 'noopener,noreferrer');
+      });
+    }
   }
 
   window.KolaFlowHomeFeed = {

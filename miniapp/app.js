@@ -1449,6 +1449,8 @@
     </article>`;
   }
 
+  window.KolaFlowOpenModule = openShelfModule;
+
   function renderHome() {
     if (!homeContentEl) return;
     const byUpdated = (a, b) => {

@@ -422,14 +422,11 @@
   }
 
   function extPic(x) {
-    const author = String(x?.author || '').trim() || '社区作者';
-    const initial = Array.from(author)[0]?.toUpperCase() || '·';
-    const owner = String(x?.avatarOwner || '').trim();
-    const tone = hashTone(author + '|' + extCategory(x));
-    const img = owner
-      ? `<img src="https://github.com/${encodeURIComponent(owner)}.png?size=80" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-explore-ext-avatar>`
-      : '';
-    return `<span class="pic extpic tide-pic tide-extpic" data-tone="${tone}" aria-hidden="true"><span class="tide-extpic-initial">${esc(initial)}</span>${img}</span>`;
+    const name = String(x?.name || '模块').trim();
+    const cleaned = name.replace(/^[^\p{L}\p{N}]+/u, '');
+    const initial = (Array.from(cleaned || name)[0] || 'M').toUpperCase();
+    const tone = hashTone((String(x?.author || '') + '|' + extCategory(x)));
+    return `<span class="pic extpic tide-pic tide-extpic" data-tone="${tone}" aria-hidden="true"><span class="tide-extpic-initial">${esc(initial)}</span></span>`;
   }
 
   function favButton(kind, id, name) {
@@ -836,6 +833,48 @@
     </section>`;
   }
 
+  const BROWSE_CATS = [
+    { id: 'adblock', label: '广告拦截', match: (x) => /广告|去广|adblock|ad\b/i.test(`${x.category || ''} ${x.rawCategory || ''} ${x.name || ''}`) },
+    { id: 'purify', label: '应用净化', match: (x) => /净化|精简|purify|clean/i.test(`${x.category || ''} ${x.rawCategory || ''} ${x.name || ''}`) },
+    { id: 'unlock', label: '应用解锁', match: (x) => /解锁|会员|vip|unlock/i.test(`${x.category || ''} ${x.rawCategory || ''} ${x.name || ''}`) },
+    { id: 'streaming', label: '流媒体', match: (x) => /流媒体|youtube|netflix|spotify|bilibili|emby|disney|tiktok|音乐|视频/i.test(`${x.category || ''} ${x.rawCategory || ''} ${x.name || ''}`) },
+    { id: 'script', label: '脚本增强', match: (x) => /脚本|签到|增强|script|enhance|task/i.test(`${x.category || ''} ${x.rawCategory || ''} ${x.name || ''}`) },
+    { id: 'apple', label: 'Apple 服务', match: (x) => /apple|siri|icloud|testflight|weatherkit|mapkit|iringo|定位|天气/i.test(`${x.category || ''} ${x.rawCategory || ''} ${x.name || ''}`) },
+    { id: 'subtitle', label: '字幕翻译', match: (x) => /字幕|翻译|dualsubs|translate|subtitle/i.test(`${x.category || ''} ${x.rawCategory || ''} ${x.name || ''}`) },
+    { id: 'routing', label: '规则分流', match: (x) => /分流|规则|重定向|redirect|rewrite/i.test(`${x.category || ''} ${x.rawCategory || ''} ${x.name || ''}`) },
+    { id: 'network', label: '网络工具', match: (x) => /网络|代理|节点|面板|流量|dns|proxy|panel|mtproto/i.test(`${x.category || ''} ${x.rawCategory || ''} ${x.name || ''}`) },
+  ];
+
+  function renderCategoryGrid(all) {
+    const pool = [...(all.own || []), ...(all.external || [])];
+    if (!pool.length) return '';
+    return `<section class="tide-cat-grid" aria-label="快捷分类">
+      ${BROWSE_CATS.map((cat) => {
+        const count = pool.filter((x) => cat.match(x)).length;
+        const active = state.q.trim() === cat.label;
+        return `<button class="tide-cat-pill${active ? ' is-active' : ''}" type="button" data-explore-suggest="${esc(cat.label)}">
+          <span class="tide-cat-label">${esc(cat.label)}</span>
+          <span class="tide-cat-count">${count}</span>
+        </button>`;
+      }).join('')}
+    </section>`;
+  }
+
+  function resolveAuthorAvatar(author, modules) {
+    const name = String(author?.name || '').trim();
+    if (!name || /未注明|综合优化/.test(name)) return '';
+    for (const m of modules) {
+      const owner = String(m?.avatarOwner || '').trim();
+      if (owner && /^[A-Za-z0-9-]+$/.test(owner)) {
+        return `https://github.com/${encodeURIComponent(owner)}.png?size=80`;
+      }
+    }
+    if (/^[A-Za-z0-9-]+$/.test(name) && name.length <= 39) {
+      return `https://github.com/${encodeURIComponent(name)}.png?size=80`;
+    }
+    return '';
+  }
+
   function authorCard(author) {
     if (!author || typeof author !== 'object') return '';
     const name = String(author.name || '').trim();
@@ -853,9 +892,13 @@
     let hash = 0;
     for (let i = 0; i < name.length; i += 1) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
     const tone = hash % 5;
+    const avatarUrl = resolveAuthorAvatar(author, modules);
+    const imgHtml = avatarUrl
+      ? `<img class="tide-author-avatar-img" src="${esc(avatarUrl)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">`
+      : '';
     return `<article class="tide-author-card">
       <button class="tide-author-hit" type="button" data-explore-author="${esc(name)}" aria-label="查看作者 ${esc(name)}">
-        <span class="tide-author-avatar tone-${tone}" aria-hidden="true">${esc(initial)}</span>
+        <span class="tide-author-avatar tone-${tone}" aria-hidden="true"><span class="tide-author-initial">${esc(initial)}</span>${imgHtml}</span>
         <span class="tide-author-body">
           <span class="tide-author-name">${esc(name)}</span>
           <span class="meta">${esc(summary)}</span>
@@ -1000,6 +1043,7 @@
       ? `<button class="primary tide-more" type="button" data-explore-more>展开全部（共 ${groups.length} 组，A–Z 索引）</button>`
       : '';
     return `${statusNote()}
+      ${renderCategoryGrid(all)}
       ${visible.length ? `<section class="tide-section" aria-label="全部模块">
         ${sectionHead('全部模块', `<span class="meta">${esc(summaryText)}</span>`)}
         ${bodyHtml}

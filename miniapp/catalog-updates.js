@@ -602,33 +602,80 @@
     finally {
       state.rulesetsLoading = false;
       render();
+      renderHomeHeroFromStatus();
     }
   }
 
+  function renderHomeHeroFromStatus() {
+    const titleEl = document.getElementById('home-hero-title');
+    const subEl = document.getElementById('home-hero-sub');
+    if (!titleEl || !subEl) return;
+    const cat = state.status?.catalog || state.status?.sync || null;
+    const rs = state.status?.ruleset || null;
+    const totalMod = Number(cat?.totalModules || 0);
+    const totalSrc = Number(cat?.totalSources || 0);
+    const totalRs = Number(rs?.totalRulesets || (Array.isArray(state.rulesets) ? state.rulesets.length : 0));
+    if (totalMod > 0) {
+      titleEl.textContent = totalRs > 0
+        ? `${totalMod} 模块 · ${totalRs} 规则集`
+        : `${totalMod} 个已收录模块`;
+    }
+    const rel = fmtRelative(cat?.lastSuccessAt || cat?.generatedAt || rs?.lastSuccessAt);
+    const parts = [];
+    if (totalSrc > 0) parts.push(`${totalSrc} 个来源`);
+    if (rel) parts.push(`最近同步 ${rel}`);
+    if (parts.length) subEl.textContent = parts.join(' · ');
+  }
+
   function renderHomeRecentFromFeed() {
+    renderHomeHeroFromStatus();
     const list = document.getElementById('home-recent-list');
     if (!list || !state.events.length) return;
-    const seen = new Set();
+    const seenIds = new Set();
+    const seenSources = new Set();
     const picks = [];
-    for (const ev of state.events) {
-      if (!ev || ev.kind === 'removed' || isDeadEvent(ev) || !ev.id || seen.has(ev.id)) continue;
-      seen.add(ev.id);
-      picks.push(ev);
-      if (picks.length >= 6) break;
-    }
+    const pickPass = (strict) => {
+      for (const ev of state.events) {
+        if (!ev || ev.kind === 'removed' || isDeadEvent(ev) || !ev.id || seenIds.has(ev.id)) continue;
+        const summary = String(ev.changeSummary || '').trim();
+        if (strict && summary === '仅说明信息变化') continue;
+        const sk = ev.sourceId || ev.sourceName || ev.id;
+        if (strict && seenSources.has(sk)) continue;
+        seenIds.add(ev.id);
+        seenSources.add(sk);
+        picks.push(ev);
+        if (picks.length >= 6) return;
+      }
+    };
+    pickPass(true);
+    if (picks.length < 6) pickPass(false);
     if (!picks.length) return;
+    const tones = ['teal', 'blue', 'sage', 'amber', 'plum'];
+    const toneFor = (s) => {
+      let h = 0;
+      const str = String(s || '');
+      for (let i = 0; i < str.length; i += 1) h = ((h << 5) - h + str.charCodeAt(i)) | 0;
+      return tones[Math.abs(h) % tones.length];
+    };
+    const initialFor = (name) => {
+      const ch = String(name || 'M').trim().replace(/^[^\p{L}\p{N}]+/u, '').charAt(0);
+      return (ch || 'M').toUpperCase();
+    };
     list.innerHTML = picks.map((ev) => {
       const author = ev.sourceId ? state.authorsBySource.get(ev.sourceId) : null;
       const authorName = author ? (author.displayName || author.github) : (ev.sourceName || '');
       const rel = fmtRelative(ev.commitDate || ev.updatedAt || ev.detectedAt);
-      const sub = [ev.changeSummary || (ev.kind === 'added' ? '新增收录' : '模块更新'), authorName, rel].filter(Boolean).join(' · ');
-      return `
-        <button class="tide-home-row" type="button" data-home-open-feed="${esc(ev.id)}">
-          <span class="tide-home-row-copy">
-            <strong>${esc(ev.name || ev.id)}</strong>
-            <span class="tide-home-row-sub">${esc(sub)}</span>
+      const badge = ev.kind === 'added' ? '新增' : (ev.changeSummary && ev.changeSummary !== '仅说明信息变化' ? ev.changeSummary : '更新');
+      const tone = toneFor(ev.sourceId || ev.name);
+      return `<article class="tide-row">
+        <button class="hit tide-hit" type="button" data-home-open-feed="${esc(ev.id)}" aria-label="查看 ${esc(ev.name || ev.id)} 详情">
+          <span class="pic tide-pic" data-tone="${tone}"><span class="tide-monogram" aria-hidden="true">${esc(initialFor(ev.name || ev.id))}</span></span>
+          <span class="content tide-copy">
+            <span class="title tide-title"><span class="name">${esc(ev.name || ev.id)}</span></span>
+            <span class="meta tide-pills"><span class="tide-pill">${esc(badge)}</span>${authorName ? `<span class="tide-meta-note">${esc(authorName)}</span>` : ''}${rel ? `<span class="tide-meta-note">${esc(rel)}</span>` : ''}</span>
           </span>
-        </button>`;
+        </button>
+      </article>`;
     }).join('');
     for (const btn of list.querySelectorAll('[data-home-open-feed]')) {
       btn.addEventListener('click', () => {
@@ -643,6 +690,7 @@
 
   window.KolaFlowHomeFeed = {
     mount() {
+      renderHomeHeroFromStatus();
       if (state.events.length) renderHomeRecentFromFeed();
       else void loadIfNeeded();
     },

@@ -13,7 +13,7 @@
     history: '最近查看', updates: '有更新的关注模块',
   };
   const KIND_TAB_LABELS = [
-    ['all', '全部'], ['apps', '应用'], ['modules', '模块'], ['authors', '作者'], ['topics', '专题'],
+    ['all', '全部'], ['apps', '应用'], ['modules', '模块'], ['authors', '作者'],
   ];
 
   const exploreEl = document.getElementById('explore');
@@ -28,6 +28,9 @@
     app: '',
     author: '',
     limit: PAGE_SIZE,
+    showAll: false,
+    searchFocused: false,
+    expandedGroups: new Set(),
     stack: [],
   };
   let composing = false;
@@ -532,6 +535,112 @@
     return entry.type === 'own' ? ownRow(entry.item) : extRow(entry.item, index);
   }
 
+  const PINYIN_BOUNDS = [
+    ['A', '阿'], ['B', '八'], ['C', '嚓'], ['D', '哒'], ['E', '妸'], ['F', '发'],
+    ['G', '旮'], ['H', '哈'], ['J', '讥'], ['K', '咔'], ['L', '垃'], ['M', '妈'],
+    ['N', '拿'], ['O', '噢'], ['P', '趴'], ['Q', '七'], ['R', '然'], ['S', '仨'],
+    ['T', '他'], ['W', '挖'], ['X', '夕'], ['Y', '压'], ['Z', '匝'],
+  ];
+
+  function initialLetter(name) {
+    const raw = String(name || '').trim().replace(/^[^\p{L}\p{N}]+/u, '');
+    if (!raw) return '#';
+    const ch = raw.charAt(0);
+    if (/^[A-Za-z]$/.test(ch)) return ch.toUpperCase();
+    if (/^[0-9]$/.test(ch)) return '#';
+    if (/[\u4e00-\u9fff]/.test(ch)) {
+      let best = '#';
+      for (const [letter, bound] of PINYIN_BOUNDS) {
+        if (ch.localeCompare(bound, 'zh-Hans-CN') >= 0) best = letter;
+        else break;
+      }
+      return best;
+    }
+    return '#';
+  }
+
+  function foldKey(name) {
+    let s = String(name || '').toLowerCase();
+    s = s.replace(/\bv?\d+(?:\.\d+){0,3}\b/g, '');
+    s = s.replace(/@(?:prod|dev|beta|\$\{[^}]+\})/g, '');
+    s = s.replace(/(?:去广告|去廣告|去开屏|去開屏|广告拦截|廣告攔截|应用净化|界面净化|净化|解锁|解鎖|增强|增強|脚本|模块|rmad|adblock|removeads|remove\s*ads|unlock|enhance|pro|lite|plus)/g, '');
+    s = s.replace(/[\s\-_·.,:;!?()\[\]{}【】（）「」『』|/\\]+/g, '');
+    return s.length >= 2 ? s : '';
+  }
+
+  function moduleWeight(entry) {
+    const item = entry.item || {};
+    let score = 0;
+    if (entry.type === 'own') score += 20;
+    const upd = String(item.updated || item.updatedAt || '');
+    if (upd) {
+      const t = Date.parse(upd);
+      if (Number.isFinite(t)) {
+        const days = Math.max(0, (Date.now() - t) / 86400000);
+        score += Math.max(0, Math.round(30 - Math.min(30, days / 3)));
+      } else {
+        score += 5;
+      }
+    }
+    if (item.version) score += 10;
+    if (item.mitm === '不需要') score += 8;
+    if (item.author) score += 2;
+    if (item.description) score += 2;
+    return score;
+  }
+
+  function foldModuleGroups(entries) {
+    const buckets = new Map();
+    const groups = [];
+    for (const entry of entries) {
+      const name = String(entry?.item?.name || '').trim();
+      const k = foldKey(name);
+      if (!k) {
+        groups.push({ key: `solo:${entry.order}`, letter: initialLetter(name), name, primary: entry, rest: [] });
+        continue;
+      }
+      if (!buckets.has(k)) {
+        const g = { key: k, letter: initialLetter(name), name, items: [entry] };
+        buckets.set(k, g);
+        groups.push(g);
+      } else {
+        buckets.get(k).items.push(entry);
+      }
+    }
+    for (const g of groups) {
+      if (!g.items) continue;
+      g.items.sort((a, b) => {
+        const diff = moduleWeight(b) - moduleWeight(a);
+        if (diff !== 0) return diff;
+        if (a.type !== b.type) return a.type === 'own' ? -1 : 1;
+        return a.order - b.order;
+      });
+      g.primary = g.items[0];
+      g.rest = g.items.slice(1);
+      g.name = String(g.primary?.item?.name || g.name || '');
+      g.letter = initialLetter(g.name);
+      delete g.items;
+    }
+    groups.sort((a, b) => {
+      if (a.letter !== b.letter) {
+        if (a.letter === '#') return 1;
+        if (b.letter === '#') return -1;
+        return a.letter.localeCompare(b.letter);
+      }
+      return a.name.localeCompare(b.name, 'zh-Hans-CN');
+    });
+    return groups;
+  }
+
+  function renderFoldedGroup(g, index) {
+    const primaryHtml = renderUnifiedRow(g.primary, index);
+    if (!g.rest || !g.rest.length) return primaryHtml;
+    const expanded = state.expandedGroups.has(g.key);
+    const toggle = `<button class="tide-fold-toggle" type="button" data-explore-toggle-group="${esc(g.key)}" aria-expanded="${expanded}">${expanded ? '收起其他版本 ▴' : `还有 ${g.rest.length} 个版本 ▾`}</button>`;
+    const children = expanded ? `<div class="tide-fold-children">${g.rest.map((e) => renderUnifiedRow(e, index)).join('')}</div>` : '';
+    return `<div class="tide-fold-group">${primaryHtml}${toggle}${children}</div>`;
+  }
+
   function ownersLabel(index, id) {
     if (!id || !index || typeof index.owners !== 'function') return '';
     let owners = [];
@@ -856,18 +965,46 @@
       }
       return statusNote() + renderModulesSection(all.own, all.external, index, state.limit, '模块');
     }
-    // 全部视图：统一模块列表（方案 B 同名自研前置），淡化来源区分。
+    // 全部视图：点击搜索框后展示独立搜索建议面板；浏览时按首字母 A-Z 排序 + 同名折叠（无专题/推荐平铺噪音）。
+    if (state.searchFocused && !state.q.trim()) {
+      return `<div class="tide-search-panel">
+        <div class="tide-search-panel-head"><button class="link tide-link" type="button" data-explore-close-search>完成</button></div>
+        ${renderSuggestions(all, index, state.limit)}
+      </div>`;
+    }
     const merged = mergeUnifiedModules(all.own, all.external, index);
-    const visible = merged.slice(0, state.limit);
-    const remaining = merged.length - visible.length;
+    const groups = foldModuleGroups(merged);
+    const showAll = state.showAll;
+    const visible = showAll ? groups : groups.slice(0, state.limit);
+    const remaining = showAll ? 0 : groups.length - visible.length;
+    const summaryText = `共 ${merged.length} 条 · 折叠为 ${groups.length} 组`;
+    let bodyHtml = '';
+    if (showAll && groups.length) {
+      const letters = [];
+      const letterSeen = new Set();
+      const chunks = [];
+      for (const g of groups) {
+        if (!letterSeen.has(g.letter)) {
+          letterSeen.add(g.letter);
+          letters.push(g.letter);
+          chunks.push(`<div class="tide-az-head" id="tide-az-${esc(g.letter === '#' ? 'num' : g.letter)}">${esc(g.letter)}</div>`);
+        }
+        chunks.push(renderFoldedGroup(g, index));
+      }
+      const azBar = `<nav class="tide-az-bar" aria-label="首字母快速定位">${letters.map((l) => `<button class="tide-az-btn" type="button" data-explore-az="${esc(l === '#' ? 'num' : l)}">${esc(l)}</button>`).join('')}</nav>`;
+      bodyHtml = `${azBar}<div class="tide-items">${chunks.join('')}</div>`;
+    } else {
+      bodyHtml = `<div class="tide-items">${visible.map((g) => renderFoldedGroup(g, index)).join('')}</div>`;
+    }
+    const expandBtn = remaining > 0
+      ? `<button class="primary tide-more" type="button" data-explore-more>展开全部（共 ${groups.length} 组，A–Z 索引）</button>`
+      : '';
     return `${statusNote()}
       ${visible.length ? `<section class="tide-section" aria-label="全部模块">
-        ${sectionHead('全部模块', `<span class="meta">${sourceSummary({ own: all.own, external: st.loaded ? all.external : [] })}</span>`)}
-        <div class="tide-items">${visible.map((entry) => renderUnifiedRow(entry, index)).join('')}</div>
+        ${sectionHead('全部模块', `<span class="meta">${esc(summaryText)}</span>`)}
+        ${bodyHtml}
       </section>` : ''}
-      ${moreButton(remaining)}
-      ${renderTopicsList(TOPICS, all)}
-      ${renderSuggestions(all, index, state.limit)}
+      ${expandBtn}
       ${!visible.length && !(!st.loaded && st.pending) ? emptyMarkup('目录中暂时没有可展示的模块') : ''}`;
   }
 
@@ -1410,6 +1547,12 @@
     if (listenersBound) return;
     listenersBound = true;
     if (searchEl) {
+      searchEl.addEventListener('focus', () => {
+        if (!state.searchFocused && !state.q.trim() && state.kind === 'all') {
+          state.searchFocused = true;
+          render();
+        }
+      });
       searchEl.addEventListener('compositionstart', () => {
         composing = true;
         cancelPendingSearch();
@@ -1452,10 +1595,40 @@
           e.preventDefault?.();
           const y = currentScroll();
           saveCurrentEntry();
-          state.limit = clampLimit(state.limit + PAGE_SIZE);
+          if (state.kind === 'all' && !state.q.trim()) {
+            state.showAll = true;
+          } else {
+            state.limit = clampLimit(state.limit + PAGE_SIZE);
+          }
           render();
           restoreScrollTo(y);
           syncURL(true);
+          return;
+        }
+        const azBtn = e.target?.closest?.('[data-explore-az]');
+        if (azBtn) {
+          e.preventDefault?.();
+          const key = azBtn.getAttribute('data-explore-az');
+          const target = document.getElementById(`tide-az-${key}`);
+          if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+        const foldBtn = e.target?.closest?.('[data-explore-toggle-group]');
+        if (foldBtn) {
+          e.preventDefault?.();
+          const key = foldBtn.getAttribute('data-explore-toggle-group') || '';
+          if (state.expandedGroups.has(key)) state.expandedGroups.delete(key);
+          else state.expandedGroups.add(key);
+          const y = currentScroll();
+          render();
+          restoreScrollTo(y);
+          return;
+        }
+        if (e.target?.closest?.('[data-explore-close-search]')) {
+          e.preventDefault?.();
+          state.searchFocused = false;
+          searchEl?.blur?.();
+          render();
           return;
         }
         const backBtn = e.target?.closest?.('[data-explore-back]');
@@ -1488,6 +1661,7 @@
           state.author = '';
           state.stack = [];
           state.limit = PAGE_SIZE;
+          state.searchFocused = false;
           state.q = term;
           if (searchEl) searchEl.value = term;
           render();

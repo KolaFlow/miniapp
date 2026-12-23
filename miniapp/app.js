@@ -1493,13 +1493,13 @@
       <button class="lookup tide-lookup tide-home-search" data-home-search type="button">
         ${svgIcon('search')}<span>搜索模块、作者或功能</span>
       </button>
-      <button class="topic tide-topic" data-home-topic="轻量去广告" type="button" aria-label="查看轻量去广告专题">
+      <button class="topic tide-topic" data-home-view="surge" type="button" aria-label="查看潮汐实时概览与动态">
         ${art}
         <span class="tide-topic-copy">
-          <span class="tagline">${svgIcon('sparkles')} 专题精选</span>
-          <strong>轻量去广告</strong>
-          <span class="dek">无需 MITM，也不运行脚本</span>
-          <span class="button">探索专题 ${svgIcon('arrow-right')}</span>
+          <span class="tagline">${svgIcon('sparkles')} 潮汐实时概览</span>
+          <strong id="home-hero-title">全库实时同步</strong>
+          <span class="dek" id="home-hero-sub">${activeModules.length} 个基础模块 · 正在加载最新统计</span>
+          <span class="button">查看动态 ${svgIcon('arrow-right')}</span>
         </span>
       </button>
       <div class="quick tide-quick">
@@ -1507,23 +1507,6 @@
           <span class="tile">${svgIcon(item.icon)}</span><span class="tide-quick-copy"><span>${esc(item.label)}</span><small>${esc(item.sub)}</small></span>
         </button>`).join('')}
       </div>
-      <section class="tide-collections" aria-label="精选合集">
-        <div class="line tide-line tide-collections-head">
-          <h2>精选合集</h2>
-          <span class="tide-collections-hint">左右滑动</span>
-        </div>
-        <div class="tide-collection-rail">
-          ${collections.map((c) => `
-            <button class="tide-collection-card" type="button" ${c.topic ? `data-home-topic="${esc(c.topic)}"` : `data-home-scene="${esc(c.scene)}"`}>
-              <span class="tide-collection-top">
-                <span class="tide-pill ${c.tone}">${esc(c.badge)}</span>
-                <span class="tide-collection-count">${esc(c.meta)}</span>
-              </span>
-              <strong>${esc(c.title)}</strong>
-              <span class="tide-collection-desc">${esc(c.desc)}</span>
-            </button>`).join('')}
-        </div>
-      </section>
       <div class="line tide-line">
         <h2>最近更新</h2>
         <button class="link tide-link" data-home-view="explore" type="button">全部模块${svgIcon('chevron-right')}</button>

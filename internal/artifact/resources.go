@@ -29,6 +29,7 @@ var expectedScriptOrder = []string{
 	"explore.js",
 	"console-live.js",
 	"app.js",
+	"catalog-updates.js",
 }
 
 var expectedStyleOrder = []string{
@@ -39,6 +40,7 @@ var expectedStyleOrder = []string{
 	"tide.css",
 	"detail.css",
 	"shelf.css",
+	"catalog-updates.css",
 }
 
 type resourceRef struct {

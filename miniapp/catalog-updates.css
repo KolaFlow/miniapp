@@ -1,0 +1,202 @@
+/* KolaFlow/catalog 同步状态与模块变动面板（对齐 zhiaon.top/updates 信息密度，复用现有 Tide 令牌） */
+.catalog-updates {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cu-section-title {
+  margin: 4px 2px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-muted, var(--text-muted, #64748b));
+  letter-spacing: 0.02em;
+}
+
+.cu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 420px) {
+  .cu-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cu-card {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-card, rgba(255, 255, 255, 0.72));
+  border: 1px solid var(--border-subtle, rgba(15, 23, 42, 0.08));
+}
+
+.cu-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.cu-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: #22c55e;
+}
+
+.cu-dot.is-warn {
+  background: #f59e0b;
+}
+
+.cu-dot.is-error {
+  background: #ef4444;
+}
+
+.cu-meta {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ink-muted, var(--text-muted, #64748b));
+  margin: 0;
+}
+
+.cu-note {
+  font-size: 11px;
+  color: var(--ink-muted, var(--text-muted, #64748b));
+  opacity: 0.85;
+  margin: 2px 2px 0;
+}
+
+.cu-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cu-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-muted, var(--text-muted, #64748b));
+  padding: 2px 4px;
+}
+
+.cu-event {
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: var(--surface-card, rgba(255, 255, 255, 0.72));
+  border: 1px solid var(--border-subtle, rgba(15, 23, 42, 0.08));
+}
+
+.cu-event-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cu-event-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: inherit;
+  text-decoration: none;
+}
+
+.cu-event-name:hover {
+  text-decoration: underline;
+}
+
+.cu-badge {
+  font-size: 11px;
+  line-height: 1;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(100, 116, 139, 0.14);
+  color: var(--ink-muted, var(--text-muted, #475569));
+}
+
+.cu-badge.is-added {
+  background: rgba(34, 197, 94, 0.16);
+  color: #15803d;
+}
+
+.cu-badge.is-removed {
+  background: rgba(239, 68, 68, 0.16);
+  color: #b91c1c;
+}
+
+.cu-badge.is-updated {
+  background: rgba(59, 130, 246, 0.15);
+  color: #1d4ed8;
+}
+
+.cu-event-time {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--ink-muted, var(--text-muted, #64748b));
+}
+
+.cu-event-summary {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-muted, var(--text-muted, #475569));
+}
+
+.cu-diffs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.cu-diff-chip {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: rgba(148, 163, 184, 0.14);
+  color: var(--ink-muted, var(--text-muted, #475569));
+  font-variant-numeric: tabular-nums;
+}
+
+.cu-more {
+  align-self: center;
+  margin-top: 4px;
+}
+
+.cu-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cu-filter-chip {
+  font-size: 12px;
+  line-height: 1;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle, rgba(15, 23, 42, 0.12));
+  background: transparent;
+  color: var(--ink-muted, var(--text-muted, #475569));
+  cursor: pointer;
+}
+
+.cu-filter-chip[aria-pressed="true"] {
+  background: rgba(59, 130, 246, 0.14);
+  border-color: rgba(59, 130, 246, 0.45);
+  color: #1d4ed8;
+  font-weight: 600;
+}
+
+.cu-badge.is-dead {
+  background: rgba(239, 68, 68, 0.18);
+  color: #b91c1c;
+}

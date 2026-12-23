@@ -37,7 +37,7 @@ function makeEl() {
       }
       return (this._qa[sel] ||= []);
     },
-    focus() {},
+    focus() {}, contains() { return true; },
   };
 }
 
@@ -238,4 +238,21 @@ test('公开数据产物仅包含合成样例，不含真实快照或私仓地�
   assert.equal(meta.installBase, 'https://miniapp.example.invalid');
   assert.equal(meta.links.group, '');
   assert.equal(meta.links.channel, '');
+});
+
+test('本人反馈仅在打开工单分区后读取，展示状态并转义', async () => {
+  const { captured } = runScript('console-live.js', {
+    search: '?view=console', me: { uid: '7', role: 'user' },
+    fetchResponse: () => ({ ok: true, json: async () => ({ tickets: [
+      { id: 'KF-000001', status: 'in_progress', updatedAt: '2026-12-23T00:00:00Z' }
+    ] }) }),
+  });
+  await tick();
+  assert.equal(captured.fetchCalls.length, 0);
+  const root = captured.body.children[0];
+  const tab = root.querySelectorAll('[data-cl-tab]').find(el => el.getAttribute('data-cl-tab') === 'feedback');
+  tab.listeners.click[0]();
+  await tick();
+  assert.deepEqual(captured.fetchCalls, [{ url: '/me/feedback', method: 'GET' }]);
+  assert.match(root.querySelector('#cl-feedback').innerHTML, /KF-000001.*处理中/);
 });

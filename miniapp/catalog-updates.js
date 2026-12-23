@@ -1,6 +1,5 @@
-/* 消费 KolaFlow/catalog/catalog/dist/ 的 status.json 与 changelog.json，
- * 在「更新」页渲染同步/链接健康状态卡与模块变动时间线。
- * 懒加载：仅在 #surge 可见时请求；失败时静默降级，不阻塞原有 Surge 日志。
+/* 「更新」页分段控制器：将 模块变动 / 关注收件箱 / Surge 官方日志 清晰分层，
+ * 避免单屏堆叠。消费 KolaFlow/catalog/catalog/dist/ 的 status.json、changelog.json、dead-links.json。
  */
 (() => {
   'use strict';
@@ -8,6 +7,7 @@
   const BASE = 'https://raw.githubusercontent.com/KolaFlow/catalog/main/catalog/dist/';
   const CACHE_MS = 5 * 60 * 1000;
   const PAGE_STEP = 20;
+  const READ_KEY = 'kolaflow:updates:lastReadAt';
 
   const SECTION_LABELS = {
     Rule: '规则',
@@ -23,13 +23,14 @@
   };
 
   let state = {
+    tab: 'modules', // 'modules' | 'following' | 'surge'
     loadedAt: 0,
     loading: false,
     error: false,
     status: null,
     events: [],
     deadUrls: new Set(),
-    filter: 'all',
+    filter: 'all', // 'all' | 'hide-dead' | 'only-dead'
     limit: PAGE_STEP,
   };
 
@@ -46,6 +47,12 @@
   function safeUrl(value) {
     const s = String(value || '');
     return s.startsWith('https://') ? s : '';
+  }
+
+  function eventTimestamp(ev) {
+    const raw = ev?.commitDate || ev?.updatedAt || ev?.detectedAt || '';
+    const ms = new Date(raw).getTime();
+    return Number.isFinite(ms) ? ms : 0;
   }
 
   function fmtTime(iso) {
@@ -76,9 +83,67 @@
     return `${d.getUTCFullYear()}.${pad(d.getUTCMonth() + 1)}.${pad(d.getUTCDate())}`;
   }
 
+  function getLastReadAt() {
+    try {
+      const v = Number(localStorage.getItem(READ_KEY) || 0);
+      return Number.isFinite(v) ? v : 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  function markAllRead() {
+    try {
+      localStorage.setItem(READ_KEY, String(Date.now()));
+    } catch (_) { /* ignore quota */ }
+    render();
+  }
+
+  function getFollowedIDs() {
+    const ids = new Set();
+    try {
+      if (window.KolaFlowShelf && typeof window.KolaFlowShelf.ids === 'function') {
+        for (const id of window.KolaFlowShelf.ids('following') || []) {
+          if (id) ids.add(String(id));
+        }
+      }
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const key = localStorage.key(i) || '';
+        if (!key.includes('shelf') && !key.includes('follow')) continue;
+        const raw = localStorage.getItem(key);
+        if (!raw || raw[0] !== '{') continue;
+        const parsed = JSON.parse(raw);
+        for (const listKey of ['following', 'follows', 'subscribed']) {
+          if (Array.isArray(parsed?.[listKey])) {
+            for (const it of parsed[listKey]) {
+              const id = typeof it === 'string' ? it : it?.id;
+              if (id) ids.add(String(id));
+            }
+          }
+        }
+      }
+    } catch (_) { /* ignore storage errors */ }
+    return ids;
+  }
+
+  function isDeadEvent(ev) {
+    return Boolean(ev && ev.rawUrl && state.deadUrls.has(ev.rawUrl));
+  }
+
+  function toggleSurgeLogVisibility() {
+    const surge = document.getElementById('surge');
+    if (!surge) return;
+    const showSurge = state.tab === 'surge';
+    const tabs = surge.querySelector('.surge-tabs');
+    const body = document.getElementById('surge-body');
+    if (tabs) tabs.hidden = !showSurge;
+    if (body) body.hidden = !showSurge;
+  }
+
   function renderStatusCards(status) {
     const cat = status?.catalog;
     const link = status?.linkCheck;
+    const rs = status?.ruleset;
     const cards = [];
 
     if (cat) {
@@ -90,9 +155,9 @@
             <span>目录同步</span>
             <span class="${dotClass}" aria-hidden="true"></span>
           </div>
-          <p class="cu-meta">最近成功 · ${esc(fmtTime(cat.lastSuccessAt))}</p>
-          <p class="cu-meta">新增 ${Number(cat.added || 0)} · 更新 ${Number(cat.updated || 0)} · 移除 ${Number(cat.removed || 0)}</p>
-          <p class="cu-meta">共 ${Number(cat.totalModules || 0)} 个模块 · ${Number(cat.totalSources || 0)} 个来源${fb ? ` · 回退 ${fb}` : ''}</p>
+          <p class="cu-meta">${esc(fmtTime(cat.lastSuccessAt))}</p>
+          <p class="cu-meta">+${Number(cat.added || 0)} · ~${Number(cat.updated || 0)} · -${Number(cat.removed || 0)}</p>
+          <p class="cu-meta">${Number(cat.totalModules || 0)} 模块 · ${Number(cat.totalSources || 0)} 源${fb ? ` · 回退 ${fb}` : ''}</p>
         </article>
       `);
     }
@@ -103,32 +168,108 @@
       cards.push(`
         <article class="cu-card">
           <div class="cu-card-head">
-            <span>模块脚本检查</span>
+            <span>脚本链接检查</span>
             <span class="${dotClass}" aria-hidden="true"></span>
           </div>
-          <p class="cu-meta">最近成功 · ${esc(fmtTime(link.lastSuccessAt))}</p>
-          <p class="cu-meta">已探测 ${Number(link.probed || 0)} 条 · 可达 ${Number(link.ok || 0)}</p>
-          <p class="cu-meta">失联 ${dead} 条 · 未定 ${Number(link.unknown || 0)} 条</p>
+          <p class="cu-meta">${esc(fmtTime(link.lastSuccessAt))}</p>
+          <p class="cu-meta">探测 ${Number(link.probed || 0)} · 可达 ${Number(link.ok || 0)}</p>
+          <p class="cu-meta">失联 ${dead} · 未定 ${Number(link.unknown || 0)}</p>
+        </article>
+      `);
+    }
+
+    if (rs) {
+      cards.push(`
+        <article class="cu-card">
+          <div class="cu-card-head">
+            <span>规则集索引</span>
+            <span class="cu-dot" aria-hidden="true"></span>
+          </div>
+          <p class="cu-meta">${esc(fmtTime(rs.lastSuccessAt))}</p>
+          <p class="cu-meta">${Number(rs.totalRulesets || 0)} 条 · ${Number(rs.totalSources || 0)} 源</p>
         </article>
       `);
     }
 
     if (!cards.length) return '';
     return `
-      <p class="cu-section-title">同步与链接检查</p>
+      <div class="cu-section-head"><p class="cu-section-title">同步与链接检查</p></div>
       <div class="cu-grid">${cards.join('')}</div>
       ${link?.note ? `<p class="cu-note">${esc(link.note)}</p>` : ''}
     `;
   }
 
-  function isDeadEvent(ev) {
-    return Boolean(ev && ev.rawUrl && state.deadUrls.has(ev.rawUrl));
+  function renderEventCard(ev, lastReadAt) {
+    const kind = ev.kind === 'added' ? 'added' : ev.kind === 'removed' ? 'removed' : 'updated';
+    const kindLabel = kind === 'added' ? '新增' : kind === 'removed' ? '移除' : '更新';
+    const url = safeUrl(ev.sourceUrl || ev.rawUrl);
+    const nameHtml = url
+      ? `<a class="cu-event-name" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(ev.name || ev.id)}</a>`
+      : `<span class="cu-event-name">${esc(ev.name || ev.id)}</span>`;
+    const ver = ev.version ? `<span class="cu-badge">v${esc(String(ev.version).replace(/^v/i, ''))}</span>` : '';
+    const src = ev.sourceName ? `<span class="cu-badge">${esc(ev.sourceName)}</span>` : '';
+    const deadBadge = isDeadEvent(ev) ? '<span class="cu-badge is-dead">失联</span>' : '';
+    const commitUrl = safeUrl(ev.commitUrl);
+    const commitLink = commitUrl
+      ? `<a class="cu-diff-chip" href="${esc(commitUrl)}" target="_blank" rel="noopener noreferrer">查看提交</a>`
+      : '';
+    const diffs = ev.sectionDiff && typeof ev.sectionDiff === 'object'
+      ? Object.entries(ev.sectionDiff).map(([sec, d]) => {
+        const label = SECTION_LABELS[sec] || sec;
+        return `<span class="cu-diff-chip">${esc(label)} +${Number(d?.added || 0)} -${Number(d?.removed || 0)}</span>`;
+      }).join('')
+      : '';
+    const ts = eventTimestamp(ev);
+    const timeIso = ev.commitDate || ev.updatedAt || ev.detectedAt || '';
+    const rel = fmtRelative(timeIso);
+    const unread = lastReadAt > 0 && ts > lastReadAt ? ' is-unread' : '';
+    const msg = ev.commitMessage && ev.commitMessage !== ev.changeSummary
+      ? `<p class="cu-event-summary">${esc(ev.commitMessage)}</p>`
+      : '';
+    return `
+      <article class="cu-event${unread}">
+        <div class="cu-event-top">
+          ${nameHtml}
+          ${ver}
+          <span class="cu-badge is-${kind}">${kindLabel}</span>
+          ${deadBadge}
+          ${src}
+        </div>
+        ${rel ? `<p class="cu-event-meta">${esc(rel)}${ev.commitDate ? ' · 作者提交' : ' · 同步检测'}</p>` : ''}
+        ${msg}
+        ${ev.changeSummary ? `<p class="cu-event-summary">${esc(ev.changeSummary)}</p>` : ''}
+        ${(diffs || commitLink) ? `<div class="cu-diffs">${diffs}${commitLink}</div>` : ''}
+      </article>
+    `;
   }
 
-  function renderTimeline(events, limit) {
+  function renderEventList(events, limit, options = {}) {
     if (!events.length) {
-      return '<p class="cu-section-title">模块更新</p><p class="cu-meta">暂无近期模块变动记录。</p>';
+      return options.emptyHtml || '<p class="cu-empty">暂无近期模块变动记录。</p>';
     }
+    const visible = events.slice(0, limit);
+    const groups = new Map();
+    for (const ev of visible) {
+      const key = fmtDayKey(ev.commitDate || ev.updatedAt || ev.detectedAt);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(ev);
+    }
+
+    const blocks = [];
+    for (const [day, items] of groups.entries()) {
+      blocks.push(`<div class="cu-day-head"><span>${esc(day)}</span><span>${items.length} 条</span></div>${items.map((ev) => renderEventCard(ev, options.lastReadAt || 0)).join('')}`);
+    }
+
+    const rest = events.length - visible.length;
+    const moreBtn = rest > 0
+      ? `<button class="btn btn-sm btn-outline-secondary cu-more" type="button" data-cu-more>展开其余 ${rest} 条变动</button>`
+      : '';
+
+    return `<div class="cu-timeline">${blocks.join('')}${moreBtn}</div>`;
+  }
+
+  function renderModulesTab() {
+    const events = state.events;
     const deadCount = events.filter(isDeadEvent).length;
     const filtered = state.filter === 'hide-dead'
       ? events.filter((ev) => !isDeadEvent(ev))
@@ -142,84 +283,73 @@
           <button class="cu-filter-chip" type="button" data-cu-filter="only-dead" aria-pressed="${state.filter === 'only-dead'}">仅看失联 (${deadCount})</button>
         </div>`
       : '';
-    if (!filtered.length) {
-      return `<p class="cu-section-title">模块更新 · 共 ${events.length} 条</p>${filterBar}<p class="cu-meta">当前筛选条件下没有记录。</p>`;
-    }
-    const visible = filtered.slice(0, limit);
-    const groups = new Map();
-    for (const ev of visible) {
-      const key = fmtDayKey(ev.commitDate || ev.updatedAt || ev.detectedAt);
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(ev);
-    }
-
-    const blocks = [];
-    for (const [day, items] of groups.entries()) {
-      const rows = items.map((ev) => {
-        const kind = ev.kind === 'added' ? 'added' : ev.kind === 'removed' ? 'removed' : 'updated';
-        const kindLabel = kind === 'added' ? '新增' : kind === 'removed' ? '移除' : '更新';
-        const url = safeUrl(ev.sourceUrl || ev.rawUrl);
-        const nameHtml = url
-          ? `<a class="cu-event-name" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(ev.name || ev.id)}</a>`
-          : `<span class="cu-event-name">${esc(ev.name || ev.id)}</span>`;
-        const ver = ev.version ? `<span class="cu-badge">v${esc(String(ev.version).replace(/^v/i, ''))}</span>` : '';
-        const src = ev.sourceName ? `<span class="cu-badge">${esc(ev.sourceName)}</span>` : '';
-        const deadBadge = isDeadEvent(ev) ? '<span class="cu-badge is-dead">失联</span>' : '';
-        const commitUrl = safeUrl(ev.commitUrl);
-        const commitLink = commitUrl
-          ? `<a class="cu-diff-chip" href="${esc(commitUrl)}" target="_blank" rel="noopener noreferrer">查看提交</a>`
-          : '';
-        const diffs = ev.sectionDiff && typeof ev.sectionDiff === 'object'
-          ? Object.entries(ev.sectionDiff).map(([sec, d]) => {
-            const label = SECTION_LABELS[sec] || sec;
-            return `<span class="cu-diff-chip">${esc(label)} +${Number(d?.added || 0)} -${Number(d?.removed || 0)}</span>`;
-          }).join('')
-          : '';
-        const eventTime = ev.commitDate || ev.updatedAt || ev.detectedAt;
-        const msg = ev.commitMessage ? `<p class="cu-event-summary">${esc(ev.commitMessage)}</p>` : '';
-        return `
-          <article class="cu-event">
-            <div class="cu-event-top">
-              ${nameHtml}
-              ${ver}
-              <span class="cu-badge is-${kind}">${kindLabel}</span>
-              ${deadBadge}
-              ${src}
-              <span class="cu-event-time">${esc(fmtRelative(eventTime))}</span>
-            </div>
-            ${msg}
-            ${ev.changeSummary ? `<p class="cu-event-summary">${esc(ev.changeSummary)}</p>` : ''}
-            ${(diffs || commitLink) ? `<div class="cu-diffs">${diffs}${commitLink}</div>` : ''}
-          </article>
-        `;
-      }).join('');
-      blocks.push(`<div class="cu-day-head"><span>${esc(day)}</span><span>${items.length} 条</span></div>${rows}`);
-    }
-
-    const rest = filtered.length - visible.length;
-    const moreBtn = rest > 0
-      ? `<button class="btn btn-sm btn-outline-secondary cu-more" type="button" data-cu-more>展开其余 ${rest} 条变动</button>`
-      : '';
-
     return `
-      <p class="cu-section-title">模块更新 · 共 ${events.length} 条</p>
+      ${renderStatusCards(state.status)}
+      <div class="cu-section-head">
+        <p class="cu-section-title">模块更新 · 共 ${events.length} 条</p>
+      </div>
       ${filterBar}
-      <div class="cu-timeline">${blocks.join('')}${moreBtn}</div>
+      ${renderEventList(filtered, state.limit, { emptyHtml: '<p class="cu-empty">当前筛选条件下没有记录。</p>' })}
     `;
+  }
+
+  function renderFollowingTab() {
+    const followed = getFollowedIDs();
+    const lastReadAt = getLastReadAt();
+    const mine = state.events.filter((ev) => followed.has(ev.id));
+    const unreadCount = mine.filter((ev) => eventTimestamp(ev) > lastReadAt).length;
+    const head = `
+      <div class="cu-section-head">
+        <p class="cu-section-title">关注更新 · ${mine.length} 条${unreadCount ? `（${unreadCount} 条未读）` : ''}</p>
+        ${unreadCount ? '<button class="cu-link-btn" type="button" data-cu-read-all>全部标为已读</button>' : ''}
+      </div>
+    `;
+    const empty = followed.size === 0
+      ? '<p class="cu-empty">你还没有关注任何模块。在模块详情点「关注更新」后，这里会汇总它的最新变动。</p>'
+      : '<p class="cu-empty">你关注的模块近期暂无变动。</p>';
+    return `${head}${renderEventList(mine, state.limit, { emptyHtml: empty, lastReadAt })}`;
   }
 
   function render() {
     const host = document.getElementById('catalog-updates-panel');
     if (!host) return;
-    if (state.loading && !state.status) {
-      host.innerHTML = '<p class="cu-meta">正在读取目录同步状态…</p>';
-      return;
+    toggleSurgeLogVisibility();
+
+    const followed = getFollowedIDs();
+    const lastReadAt = getLastReadAt();
+    const unreadCount = state.events.filter((ev) => followed.has(ev.id) && eventTimestamp(ev) > lastReadAt).length;
+    const badge = unreadCount > 0 ? `<span class="cu-seg-badge">${unreadCount > 99 ? '99+' : unreadCount}</span>` : '';
+
+    const seg = `
+      <div class="cu-segmented" role="tablist" aria-label="更新分类">
+        <button class="cu-seg-btn" type="button" role="tab" data-cu-tab="modules" aria-selected="${state.tab === 'modules'}">模块</button>
+        <button class="cu-seg-btn" type="button" role="tab" data-cu-tab="following" aria-selected="${state.tab === 'following'}">关注${badge}</button>
+        <button class="cu-seg-btn" type="button" role="tab" data-cu-tab="surge" aria-selected="${state.tab === 'surge'}">Surge</button>
+      </div>
+    `;
+
+    let body = '';
+    if (state.tab === 'surge') {
+      body = '';
+    } else if (state.loading && !state.status && !state.events.length) {
+      body = '<p class="cu-empty">正在读取目录同步状态…</p>';
+    } else if (state.error && !state.status && !state.events.length) {
+      body = '<p class="cu-empty">暂未获取到目录更新数据，稍后重试。</p>';
+    } else if (state.tab === 'following') {
+      body = renderFollowingTab();
+    } else {
+      body = renderModulesTab();
     }
-    if (state.error && !state.status) {
-      host.innerHTML = '';
-      return;
+
+    host.innerHTML = seg + body;
+
+    for (const btn of host.querySelectorAll('[data-cu-tab]')) {
+      btn.addEventListener('click', () => {
+        state.tab = btn.getAttribute('data-cu-tab') || 'modules';
+        state.limit = PAGE_STEP;
+        render();
+      });
     }
-    host.innerHTML = renderStatusCards(state.status) + renderTimeline(state.events, state.limit);
     for (const chip of host.querySelectorAll('[data-cu-filter]')) {
       chip.addEventListener('click', () => {
         state.filter = chip.getAttribute('data-cu-filter') || 'all';
@@ -227,6 +357,8 @@
         render();
       });
     }
+    const readAll = host.querySelector('[data-cu-read-all]');
+    if (readAll) readAll.addEventListener('click', markAllRead);
     const more = host.querySelector('[data-cu-more]');
     if (more) {
       more.addEventListener('click', () => {
@@ -238,9 +370,11 @@
 
   async function loadIfNeeded(force = false) {
     const host = document.getElementById('catalog-updates-panel');
-    if (!host) return;
-    if (state.loading) return;
-    if (!force && state.loadedAt && Date.now() - state.loadedAt < CACHE_MS) return;
+    if (!host || state.loading) return;
+    if (!force && state.loadedAt && Date.now() - state.loadedAt < CACHE_MS) {
+      render();
+      return;
+    }
 
     state.loading = true;
     state.error = false;
@@ -251,22 +385,19 @@
         fetch(BASE + 'changelog.json', { cache: 'no-cache' }),
         fetch(BASE + 'dead-links.json', { cache: 'no-cache' }).catch(() => null),
       ]);
-      if (stResp.ok) {
-        state.status = await stResp.json();
-      }
+      if (stResp.ok) state.status = await stResp.json();
       if (clResp.ok) {
         const cl = await clResp.json();
-        state.events = Array.isArray(cl?.events) ? cl.events : [];
+        const rawEvents = Array.isArray(cl?.events) ? cl.events : [];
+        // 严格按作者提交时间（缺失时回退检测时间）降序排列
+        state.events = [...rawEvents].sort((a, b) => eventTimestamp(b) - eventTimestamp(a));
       }
       if (deadResp && deadResp.ok) {
         const dl = await deadResp.json();
         state.deadUrls = new Set(Array.isArray(dl?.deadUrls) ? dl.deadUrls : []);
       }
-      if (!stResp.ok && !clResp.ok) {
-        state.error = true;
-      } else {
-        state.loadedAt = Date.now();
-      }
+      if (!stResp.ok && !clResp.ok) state.error = true;
+      else state.loadedAt = Date.now();
     } catch (_) {
       state.error = true;
     } finally {
@@ -275,9 +406,19 @@
     }
   }
 
+  function movePanelAboveSurgeBody() {
+    const panel = document.getElementById('catalog-updates-panel');
+    const tabs = document.querySelector('#surge .surge-tabs');
+    if (panel && tabs && panel.nextElementSibling !== tabs) {
+      tabs.parentNode.insertBefore(panel, tabs);
+    }
+  }
+
   function watchSurgeTab() {
     const surge = document.getElementById('surge');
     if (!surge) return;
+    movePanelAboveSurgeBody();
+    render();
     if (!surge.hidden) void loadIfNeeded();
     const obs = new MutationObserver(() => {
       if (!surge.hidden) void loadIfNeeded();

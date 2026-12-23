@@ -2649,11 +2649,11 @@
     void loadExtConfig(extDetailModule);
   }
 
-  function copyExtConfig() {
+  async function copyExtConfig() {
     if (!extDetailConfig || !extDetailModule || !extSourceVerified(extDetailModule)) return;
     const button = document.getElementById('ext-config-copy');
     const label = button?.querySelector('.ext-config-copy-label');
-    if (execCopy(extDetailConfig)) {
+    if (await execCopy(extDetailConfig)) {
       if (label) label.textContent = '已复制';
       toast('已复制完整配置');
       setTimeout(() => { if (label) label.textContent = '复制配置'; }, 1800);
@@ -3504,7 +3504,7 @@
       return out.join('\n').trim();
     }
 
-    function copyActiveConfigSection() {
+    async function copyActiveConfigSection() {
       if (!configDialog.open || sessionExpired || !whitelisted || !verifiedUid) return;
       if (!configDialogActiveSection || !configDialogConfigText ||
           configDialogModuleKey !== detailModule || configDialogEpoch !== ownerEpoch) return;
@@ -3513,7 +3513,7 @@
       if (!chunk) return;
       haptic('light');
       const btn = document.getElementById('config-copy-section');
-      if (execCopy(chunk)) {
+      if (await execCopy(chunk)) {
         if (btn) btn.textContent = `已复制 [${configDialogActiveSection}]`;
         toast(`已复制 [${configDialogActiveSection}] 分段`);
         setTimeout(() => {
@@ -3611,7 +3611,7 @@
     configDialogBody.scrollTop = 0;
   }
 
-  function copyOwnConfig() {
+  async function copyOwnConfig() {
     const button = document.getElementById('config-copy');
     const label = button?.querySelector('.config-copy-label');
     if (!configDialog.open || sessionExpired || !whitelisted || !verifiedUid) return;
@@ -3622,7 +3622,7 @@
     const displayed = configDialogContent?.textContent || '';
     if (displayed !== configText) return;
     haptic('light');
-    if (execCopy(configText)) {
+    if (await execCopy(configText)) {
       if (label) label.textContent = '已复制';
       toast('已复制当前配置');
       setTimeout(() => {
@@ -3737,11 +3737,11 @@
     metaPressTimer = null;
     metaPressStart = null;
   };
-  const copyDetailIdentity = () => {
+  const copyDetailIdentity = async () => {
     const version = (modalSub.textContent.match(/v\d+(?:\.\d+)*/) || [''])[0];
     const text = [modalTitle.textContent, version].filter(Boolean).join(' ');
     if (!text) return;
-    if (execCopy(text)) {
+    if (await execCopy(text)) {
       haptic('notify');
       toast('已复制模块名与版本');
     } else {
@@ -4297,19 +4297,32 @@
     });
   }
 
-  function execCopy(text) {
+  async function execCopy(text) {
+    // 优先使用系统剪贴板，保留点击触发时的用户激活。
+    try {
+      if (typeof navigator.clipboard?.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch { /* 尝试模态框内的兼容复制 */ }
+    const previous = document.activeElement;
+    const dialogs = document.querySelectorAll('dialog[open]');
+    const host = previous?.closest?.('dialog[open]') || dialogs[dialogs.length - 1] || document.body;
     const ta = document.createElement('textarea');
     ta.value = text;
     ta.setAttribute('readonly', '');
     ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
-    document.body.appendChild(ta);
-    ta.focus();
-    ta.select();
-    ta.setSelectionRange(0, text.length);
-    let ok = false;
-    try { ok = document.execCommand('copy'); } catch (_) { /* 落到手动复制 */ }
-    ta.remove();
-    return ok;
+    host.appendChild(ta);
+    try {
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      return Boolean(document.execCommand('copy'));
+    } catch { return false; }
+    finally {
+      ta.remove();
+      if (previous?.isConnected) previous.focus({ preventScroll: true });
+    }
   }
 
   function copyAllowed(kind) {

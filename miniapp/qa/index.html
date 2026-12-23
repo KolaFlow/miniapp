@@ -286,9 +286,9 @@
         if (!htmlResp.ok) throw new Error(`加载 ../index.html 失败（HTTP ${htmlResp.status}）`);
         const rawHtml = await htmlResp.text();
         // 仅从父窗口内存读取 apiBase 与 token，不把 token 写入 HTML/URL/Storage。
-        const bootstrap = `<base href="../">` +
-          `<script>(function(){var s=window.parent&&window.parent.__KOLAFLOW_QA_STATE__;` +
-          `if(s){window.__KOLAFLOW_API_BASE__=s.apiBase;window.__KOLAFLOW_QA_TOKEN__=s.token;}})();</script>`;
+        const bootstrap = '<base href="../">' +
+          '<scr' + 'ipt>(function(){var s=window.parent&&window.parent.__KOLAFLOW_QA_STATE__;' +
+          'if(s){window.__KOLAFLOW_API_BASE__=s.apiBase;window.__KOLAFLOW_QA_TOKEN__=s.token;}})();</scr' + 'ipt>';
         const injected = rawHtml.replace(/<head[^>]*>/i, (m) => m + '\n  ' + bootstrap);
         appFrame.srcdoc = injected;
       }

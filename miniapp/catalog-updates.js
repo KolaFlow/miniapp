@@ -28,6 +28,8 @@
     error: false,
     status: null,
     events: [],
+    deadUrls: new Set(),
+    filter: 'all',
     limit: PAGE_STEP,
   };
 
@@ -119,11 +121,31 @@
     `;
   }
 
+  function isDeadEvent(ev) {
+    return Boolean(ev && ev.rawUrl && state.deadUrls.has(ev.rawUrl));
+  }
+
   function renderTimeline(events, limit) {
     if (!events.length) {
       return '<p class="cu-section-title">模块更新</p><p class="cu-meta">暂无近期模块变动记录。</p>';
     }
-    const visible = events.slice(0, limit);
+    const deadCount = events.filter(isDeadEvent).length;
+    const filtered = state.filter === 'hide-dead'
+      ? events.filter((ev) => !isDeadEvent(ev))
+      : state.filter === 'only-dead'
+        ? events.filter(isDeadEvent)
+        : events;
+    const filterBar = state.deadUrls.size > 0
+      ? `<div class="cu-filters" role="group" aria-label="按链接状态筛选">
+          <button class="cu-filter-chip" type="button" data-cu-filter="all" aria-pressed="${state.filter === 'all'}">全部 (${events.length})</button>
+          <button class="cu-filter-chip" type="button" data-cu-filter="hide-dead" aria-pressed="${state.filter === 'hide-dead'}">隐藏失联 (${events.length - deadCount})</button>
+          <button class="cu-filter-chip" type="button" data-cu-filter="only-dead" aria-pressed="${state.filter === 'only-dead'}">仅看失联 (${deadCount})</button>
+        </div>`
+      : '';
+    if (!filtered.length) {
+      return `<p class="cu-section-title">模块更新 · 共 ${events.length} 条</p>${filterBar}<p class="cu-meta">当前筛选条件下没有记录。</p>`;
+    }
+    const visible = filtered.slice(0, limit);
     const groups = new Map();
     for (const ev of visible) {
       const key = fmtDayKey(ev.commitDate || ev.updatedAt || ev.detectedAt);
@@ -142,6 +164,7 @@
           : `<span class="cu-event-name">${esc(ev.name || ev.id)}</span>`;
         const ver = ev.version ? `<span class="cu-badge">v${esc(String(ev.version).replace(/^v/i, ''))}</span>` : '';
         const src = ev.sourceName ? `<span class="cu-badge">${esc(ev.sourceName)}</span>` : '';
+        const deadBadge = isDeadEvent(ev) ? '<span class="cu-badge is-dead">失联</span>' : '';
         const commitUrl = safeUrl(ev.commitUrl);
         const commitLink = commitUrl
           ? `<a class="cu-diff-chip" href="${esc(commitUrl)}" target="_blank" rel="noopener noreferrer">查看提交</a>`
@@ -160,6 +183,7 @@
               ${nameHtml}
               ${ver}
               <span class="cu-badge is-${kind}">${kindLabel}</span>
+              ${deadBadge}
               ${src}
               <span class="cu-event-time">${esc(fmtRelative(eventTime))}</span>
             </div>
@@ -172,13 +196,14 @@
       blocks.push(`<div class="cu-day-head"><span>${esc(day)}</span><span>${items.length} 条</span></div>${rows}`);
     }
 
-    const rest = events.length - visible.length;
+    const rest = filtered.length - visible.length;
     const moreBtn = rest > 0
       ? `<button class="btn btn-sm btn-outline-secondary cu-more" type="button" data-cu-more>展开其余 ${rest} 条变动</button>`
       : '';
 
     return `
       <p class="cu-section-title">模块更新 · 共 ${events.length} 条</p>
+      ${filterBar}
       <div class="cu-timeline">${blocks.join('')}${moreBtn}</div>
     `;
   }
@@ -195,6 +220,13 @@
       return;
     }
     host.innerHTML = renderStatusCards(state.status) + renderTimeline(state.events, state.limit);
+    for (const chip of host.querySelectorAll('[data-cu-filter]')) {
+      chip.addEventListener('click', () => {
+        state.filter = chip.getAttribute('data-cu-filter') || 'all';
+        state.limit = PAGE_STEP;
+        render();
+      });
+    }
     const more = host.querySelector('[data-cu-more]');
     if (more) {
       more.addEventListener('click', () => {
@@ -214,9 +246,10 @@
     state.error = false;
     render();
     try {
-      const [stResp, clResp] = await Promise.all([
+      const [stResp, clResp, deadResp] = await Promise.all([
         fetch(BASE + 'status.json', { cache: 'no-cache' }),
         fetch(BASE + 'changelog.json', { cache: 'no-cache' }),
+        fetch(BASE + 'dead-links.json', { cache: 'no-cache' }).catch(() => null),
       ]);
       if (stResp.ok) {
         state.status = await stResp.json();
@@ -224,6 +257,10 @@
       if (clResp.ok) {
         const cl = await clResp.json();
         state.events = Array.isArray(cl?.events) ? cl.events : [];
+      }
+      if (deadResp && deadResp.ok) {
+        const dl = await deadResp.json();
+        state.deadUrls = new Set(Array.isArray(dl?.deadUrls) ? dl.deadUrls : []);
       }
       if (!stResp.ok && !clResp.ok) {
         state.error = true;

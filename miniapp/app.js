@@ -2649,11 +2649,11 @@
     void loadExtConfig(extDetailModule);
   }
 
-  function copyExtConfig() {
+  async function copyExtConfig() {
     if (!extDetailConfig || !extDetailModule || !extSourceVerified(extDetailModule)) return;
     const button = document.getElementById('ext-config-copy');
     const label = button?.querySelector('.ext-config-copy-label');
-    if (execCopy(extDetailConfig)) {
+    if (await execCopy(extDetailConfig)) {
       if (label) label.textContent = '已复制';
       toast('已复制完整配置');
       setTimeout(() => { if (label) label.textContent = '复制配置'; }, 1800);
@@ -3504,7 +3504,7 @@
       return out.join('\n').trim();
     }
 
-    function copyActiveConfigSection() {
+    async function copyActiveConfigSection() {
       if (!configDialog.open || sessionExpired || !whitelisted || !verifiedUid) return;
       if (!configDialogActiveSection || !configDialogConfigText ||
           configDialogModuleKey !== detailModule || configDialogEpoch !== ownerEpoch) return;
@@ -3513,7 +3513,7 @@
       if (!chunk) return;
       haptic('light');
       const btn = document.getElementById('config-copy-section');
-      if (execCopy(chunk)) {
+      if (await execCopy(chunk)) {
         if (btn) btn.textContent = `已复制 [${configDialogActiveSection}]`;
         toast(`已复制 [${configDialogActiveSection}] 分段`);
         setTimeout(() => {
@@ -3611,7 +3611,7 @@
     configDialogBody.scrollTop = 0;
   }
 
-  function copyOwnConfig() {
+  async function copyOwnConfig() {
     const button = document.getElementById('config-copy');
     const label = button?.querySelector('.config-copy-label');
     if (!configDialog.open || sessionExpired || !whitelisted || !verifiedUid) return;
@@ -3622,7 +3622,7 @@
     const displayed = configDialogContent?.textContent || '';
     if (displayed !== configText) return;
     haptic('light');
-    if (execCopy(configText)) {
+    if (await execCopy(configText)) {
       if (label) label.textContent = '已复制';
       toast('已复制当前配置');
       setTimeout(() => {
@@ -3737,11 +3737,11 @@
     metaPressTimer = null;
     metaPressStart = null;
   };
-  const copyDetailIdentity = () => {
+  const copyDetailIdentity = async () => {
     const version = (modalSub.textContent.match(/v\d+(?:\.\d+)*/) || [''])[0];
     const text = [modalTitle.textContent, version].filter(Boolean).join(' ');
     if (!text) return;
-    if (execCopy(text)) {
+    if (await execCopy(text)) {
       haptic('notify');
       toast('已复制模块名与版本');
     } else {
@@ -4297,19 +4297,32 @@
     });
   }
 
-  function execCopy(text) {
+  async function execCopy(text) {
+    // 优先使用系统剪贴板，保留点击触发时的用户激活。
+    try {
+      if (typeof navigator.clipboard?.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch { /* 尝试模态框内的兼容复制 */ }
+    const previous = document.activeElement;
+    const dialogs = document.querySelectorAll('dialog[open]');
+    const host = previous?.closest?.('dialog[open]') || dialogs[dialogs.length - 1] || document.body;
     const ta = document.createElement('textarea');
     ta.value = text;
     ta.setAttribute('readonly', '');
     ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
-    document.body.appendChild(ta);
-    ta.focus();
-    ta.select();
-    ta.setSelectionRange(0, text.length);
-    let ok = false;
-    try { ok = document.execCommand('copy'); } catch (_) { /* 落到手动复制 */ }
-    ta.remove();
-    return ok;
+    host.appendChild(ta);
+    try {
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      return Boolean(document.execCommand('copy'));
+    } catch { return false; }
+    finally {
+      ta.remove();
+      if (previous?.isConnected) previous.focus({ preventScroll: true });
+    }
   }
 
   function copyAllowed(kind) {
@@ -5988,6 +6001,48 @@
       else switchView(value);
     }
   });
+
+  // 页面滚动快捷按钮。弹窗和输入期间由样式隐藏。
+  function scrollJumpState(position, height, viewport) {
+    const max = Math.max(0, height - viewport);
+    const progress = max <= 0 ? 0 : position >= max - 4 ? 1 : Math.min(1, Math.max(0, position / max));
+    return { up: position > 240, down: max > 240 && position < max - 4, progress };
+  }
+
+  function initScrollJumps() {
+    const jumps = document.getElementById('scroll-jumps');
+    if (!jumps) return;
+    const up = jumps.querySelector('.scroll-jump-up');
+    const down = jumps.querySelector('.scroll-jump-down');
+    if (!up || !down) return;
+    let frame = 0;
+    function measure() {
+      frame = 0;
+      const root = document.scrollingElement || document.documentElement;
+      const state = scrollJumpState(root.scrollTop, root.scrollHeight, root.clientHeight);
+      up.hidden = !state.up;
+      down.hidden = !state.down;
+      jumps.hidden = !state.up && !state.down;
+      up.style.setProperty('--jump-progress', String(state.progress * 100));
+    }
+    function schedule() {
+      if (!frame) frame = requestAnimationFrame(measure);
+    }
+    function jump(bottom) {
+      const root = document.scrollingElement || document.documentElement;
+      window.scrollTo({ top: bottom ? root.scrollHeight : 0, behavior: reduceMotion?.matches ? 'auto' : 'smooth' });
+    }
+    up.addEventListener('click', () => jump(false));
+    down.addEventListener('click', () => jump(true));
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(schedule);
+      observer.observe(document.body);
+    }
+    measure();
+  }
+  initScrollJumps();
 
   // 底部 dock 导航：发现 / 模块 / 更新 / 我的
   const dock = document.getElementById('dock');

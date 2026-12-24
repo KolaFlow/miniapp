@@ -5476,10 +5476,16 @@
     return `<div class="surge-list">` + list.map(render).join('') + `</div>`;
   }
 
-  // surge-log.json 仍在进入更新日志时才请求，不拖慢首屏。
+  // surge-log.json 仍在进入更新日志时才请求，不拖慢首屏；前台与控制台共用同一加载器。
   let surgeLogLoading = false;
+  const surgeLogCallbacks = [];
+  function flushSurgeLogCallbacks(err) {
+    const pending = surgeLogCallbacks.splice(0, surgeLogCallbacks.length);
+    for (const cb of pending) cb(err || null);
+  }
   function ensureSurgeLog(done) {
-    if (window.SURGE_LOG) return done();
+    if (window.SURGE_LOG) { done(null); return; }
+    if (typeof done === 'function') surgeLogCallbacks.push(done);
     if (surgeLogLoading) return;
     surgeLogLoading = true;
     let authExpired = false;
@@ -5496,16 +5502,19 @@
       })
       .then((data) => {
         surgeLogLoading = false;
-        if (!data || authExpired) return;
+        if (!data || authExpired) { flushSurgeLogCallbacks(new Error('unavailable')); return; }
         window.SURGE_LOG = data;
-        done();
+        flushSurgeLogCallbacks(null);
       })
       .catch(() => {
         surgeLogLoading = false;
-        if (authExpired) return;
-        surgeBodyEl.innerHTML = errorState('更新日志加载失败，请检查网络后重试', 'data-surge-retry', '重新加载');
+        if (!authExpired && surgeBodyEl) {
+          surgeBodyEl.innerHTML = errorState('更新日志加载失败，请检查网络后重试', 'data-surge-retry', '重新加载');
+        }
+        flushSurgeLogCallbacks(new Error('load failed'));
       });
   }
+  window.KolaEnsureSurgeLog = ensureSurgeLog;
 
   // 按官方 Release Notes 的原生结构渲染：小节标题 / 说明段落 / 项目列表
   function surgeRawSections(secs) {
@@ -5787,7 +5796,7 @@
     ensureShelfExternalNames();
     if (!window.SURGE_LOG) {
       surgeBodyEl.innerHTML = '<div class="surge-empty">正在加载更新日志…</div>';
-      ensureSurgeLog(() => renderSurge());
+      ensureSurgeLog((err) => { if (!err) renderSurge(); });
       return;
     }
     const log = window.SURGE_LOG || {};
@@ -5930,7 +5939,7 @@
     surgeBodyEl.addEventListener('click', (e) => {
       if (e.target.closest('[data-surge-retry]')) {
         surgeBodyEl.innerHTML = '<div class="surge-empty">正在重新加载更新日志…</div>';
-        ensureSurgeLog(() => renderSurge());
+        ensureSurgeLog((err) => { if (!err) renderSurge(); });
         return;
       }
       // 外链走 TG 的 openLink，WebView 里 target=_blank 常被拦
@@ -6259,6 +6268,7 @@
     const params = new URL(location.href).searchParams;
     const stateView = event.state?.view;
     const urlView = params.get('view');
+    if (urlView === 'console') return;
     const want = VIEWS.has(stateView) ? stateView : urlView;
     const target = want && VIEWS.has(want) ? want : 'home';
     let exploreScroll = null;
@@ -6590,7 +6600,8 @@
       const url = new URL(location.href);
       url.searchParams.set('view', 'console');
       haptic('selection');
-      location.href = url.toString();
+      history.pushState({ ...(history.state || {}), view: 'console', kolaflowConsole: true }, '', url);
+      window.dispatchEvent(new CustomEvent('kolaflow:open-console'));
       return;
     }
     if (e.target.closest('#profile-back')) { switchView(lastCatalogView); return; }

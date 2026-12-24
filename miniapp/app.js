@@ -1886,7 +1886,7 @@
     const enabled = Boolean(raw && installBase && inTelegram && tg.initData);
     const icon = svgIcon('download', 'tabler-icon-sm');
     return enabled
-      ? `<button class="btn btn-primary ext-install" data-ext-install-id="${extItemId(item)}" type="button"${hasVerifiedIdentity() ? '' : ' disabled'}>${icon}交给 Surge 确认</button>`
+      ? `<button class="btn btn-primary ext-install" data-ext-install-id="${esc(extItemId(item))}" type="button"${hasVerifiedIdentity() ? '' : ' disabled'}>${icon}交给 Surge 确认</button>`
       : `<button class="btn btn-primary ext-install" disabled title="需在 Telegram 内打开" type="button">${icon}交给 Surge 确认</button>`;
   }
 
@@ -2040,7 +2040,7 @@
           ${extUpdated(x)}
           <div class="ext-actions">
             ${verify}
-            <button class="btn btn-sm btn-outline-secondary ext-action" type="button" data-ext-copy-id="${key}"${hasVerifiedIdentity() && rawUrl ? '' : ' disabled'} title="复制第三方公开链接">${svgIcon('link', 'tabler-icon-sm')}<span class="ext-action-label">复制第三方链接</span></button>
+            <button class="btn btn-sm btn-outline-secondary ext-action" type="button" data-ext-copy-id="${esc(key)}"${hasVerifiedIdentity() && rawUrl ? '' : ' disabled'} title="复制第三方公开链接">${svgIcon('link', 'tabler-icon-sm')}<span class="ext-action-label">复制第三方链接</span></button>
           </div>
         </footer>
       </article>`;
@@ -5496,7 +5496,7 @@
 
   // 官方 Release Notes 对应版本的地址；tvOS 官网无独立页面，落到 iOS 6 说明
   function officialUrl(platform, version) {
-    if (platform === 'mac') return `https://nssurge.com/support/mac/release-notes#v${version}`;
+    if (platform === 'mac') return `https://nssurge.com/support/mac/release-notes#v${encodeURIComponent(String(version ?? ''))}`;
     return 'https://nssurge.com/surge-ios-6/release-notes';
   }
 
@@ -5741,7 +5741,7 @@
                 <span class="surge-ver-chev" aria-hidden="true">›</span>
               </summary>
               ${body}
-              <a class="surge-official" href="${officialUrl(p.id, v.version)}"
+              <a class="surge-official" href="${esc(officialUrl(p.id, v.version))}"
                  target="_blank" rel="noopener noreferrer">在 Surge 官网查看该版本 ›</a>
               ${v.source ? `<div class="surge-source">${esc(v.source)}</div>` : ''}
               <div class="surge-actions">

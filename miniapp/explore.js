@@ -24,6 +24,7 @@
   const state = {
     kind: 'all',
     q: '',
+    cat: '',
     topic: '',
     app: '',
     author: '',
@@ -848,11 +849,13 @@
   function renderCategoryGrid(all) {
     const pool = [...(all.own || []), ...(all.external || [])];
     if (!pool.length) return '';
-    return `<section class="tide-cat-grid" aria-label="快捷分类">
+    const st = externalStatus();
+    const loading = Boolean(st.pending && !st.loaded);
+    return `<section class="tide-cat-grid" aria-label="快捷分类"${loading ? ' aria-busy="true"' : ''}>
       ${BROWSE_CATS.map((cat) => {
         const count = pool.filter((x) => cat.match(x)).length;
-        const active = state.q.trim() === cat.label;
-        return `<button class="tide-cat-pill${active ? ' is-active' : ''}" type="button" data-explore-suggest="${esc(cat.label)}">
+        const active = state.cat === cat.id;
+        return `<button class="tide-cat-pill${active ? ' is-active' : ''}" type="button" data-explore-cat="${esc(cat.id)}" aria-pressed="${active}"${loading ? ' disabled' : ''}>
           <span class="tide-cat-label">${esc(cat.label)}</span>
           <span class="tide-cat-count">${count}</span>
         </button>`;
@@ -1016,12 +1019,19 @@
         ${renderSuggestions(all, index, state.limit)}
       </div>`;
     }
-    const merged = mergeUnifiedModules(all.own, all.external, index);
+    const activeCat = state.cat ? BROWSE_CATS.find((c) => c.id === state.cat) : null;
+    const filteredOwn = activeCat ? (all.own || []).filter((x) => activeCat.match(x)) : (all.own || []);
+    const filteredExternal = activeCat ? (all.external || []).filter((x) => activeCat.match(x)) : (all.external || []);
+    const merged = mergeUnifiedModules(filteredOwn, filteredExternal, index);
     const groups = foldModuleGroups(merged);
     const showAll = state.showAll;
     const visible = showAll ? groups : groups.slice(0, state.limit);
     const remaining = showAll ? 0 : groups.length - visible.length;
     const summaryText = `共 ${merged.length} 条 · 折叠为 ${groups.length} 组`;
+    const sectionTitle = activeCat ? `${activeCat.label}` : '全部模块';
+    const sectionExtra = activeCat
+      ? `<span class="meta">${esc(summaryText)}</span><button class="link tide-link" type="button" data-explore-cat-clear>清除分类</button>`
+      : `<span class="meta">${esc(summaryText)}</span>`;
     let bodyHtml = '';
     if (showAll && groups.length) {
       const letters = [];
@@ -1045,12 +1055,12 @@
       : '';
     return `${statusNote()}
       ${renderCategoryGrid(all)}
-      ${visible.length ? `<section class="tide-section" aria-label="全部模块">
-        ${sectionHead('全部模块', `<span class="meta">${esc(summaryText)}</span>`)}
+      ${visible.length ? `<section class="tide-section" aria-label="${esc(sectionTitle)}">
+        ${sectionHead(sectionTitle, sectionExtra)}
         ${bodyHtml}
       </section>` : ''}
       ${expandBtn}
-      ${!visible.length && !(!st.loaded && st.pending) ? emptyMarkup('目录中暂时没有可展示的模块') : ''}`;
+      ${!visible.length && !(!st.loaded && st.pending) ? emptyMarkup(activeCat ? `「${activeCat.label}」下暂无可展示的模块` : '目录中暂时没有可展示的模块') : ''}`;
   }
 
   function emptyMarkup(title, text = '') {
@@ -1488,6 +1498,7 @@
     composing = false;
     state.kind = 'all';
     state.q = '';
+    state.cat = '';
     state.topic = '';
     state.app = '';
     state.author = '';
@@ -1693,6 +1704,35 @@
           render();
           return;
         }
+        const catBtn = e.target?.closest?.('[data-explore-cat]');
+        if (catBtn) {
+          e.preventDefault?.();
+          if (catBtn.disabled) return;
+          cancelPendingSearch();
+          const catId = catBtn.getAttribute('data-explore-cat') || '';
+          state.cat = state.cat === catId ? '' : catId;
+          state.kind = 'all';
+          state.topic = '';
+          state.app = '';
+          state.author = '';
+          state.q = '';
+          state.limit = PAGE_SIZE;
+          state.showAll = false;
+          state.searchFocused = false;
+          if (searchEl) searchEl.value = '';
+          render();
+          syncURL(false);
+          return;
+        }
+        if (e.target?.closest?.('[data-explore-cat-clear]')) {
+          e.preventDefault?.();
+          state.cat = '';
+          state.limit = PAGE_SIZE;
+          state.showAll = false;
+          render();
+          syncURL(false);
+          return;
+        }
         const suggest = e.target?.closest?.('[data-explore-suggest]');
         if (suggest) {
           e.preventDefault?.();
@@ -1701,6 +1741,7 @@
           const term = suggest.getAttribute('data-explore-suggest') || '';
           saveRecentSearch(term);
           state.kind = 'all';
+          state.cat = '';
           state.topic = '';
           state.app = '';
           state.author = '';

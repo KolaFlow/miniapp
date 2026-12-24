@@ -2023,7 +2023,7 @@
           <div class="ext-card-copy">
             <div class="ext-card-kicker">
               <span class="ext-cat badge">${esc(cat)}</span>
-              ${x.version ? `<span class="ext-version">v${esc(String(x.version))}</span>` : ''}
+              ${x.version ? `<span class="ext-version">v${esc(String(x.version).replace(/^v+/i, ''))}</span>` : ''}
               ${variantChipMarkup}
               <span class="module-lifecycle">${moduleLifecycleMarkup(lifecycle)}</span>
             </div>
@@ -2087,7 +2087,7 @@
     if (!others.length) return '';
     const rows = others.slice(0, 12).map((v) => {
       const isOfficial = v.sourceType === 'official' || String(v.id || '').startsWith('kolaflow:');
-      const meta = [isOfficial ? '自研优先' : (v.author || '第三方'), v.version ? `v${v.version}` : '', v.updatedAt || ''].filter(Boolean).join(' · ');
+      const meta = [isOfficial ? '自研优先' : (v.author || '第三方'), v.version ? `v${String(v.version).replace(/^v+/i, '')}` : '', v.updatedAt || ''].filter(Boolean).join(' · ');
       const attr = isOfficial && v._selfRef
         ? `data-self-detail-id="${esc(readKey(v._selfRef))}"`
         : `data-variant-ext-id="${esc(extItemId(v))}"`;
@@ -5732,7 +5732,7 @@
             <details class="surge-ver card" data-version="${esc(v.version ?? '')}" data-share-key="s:${esc(p.id)}:${esc(v.version ?? '')}"${autoOpen ? ' open' : ''}>
               <summary>
                 <span class="surge-ver-head">
-                  <span class="surge-ver-no">v${esc(v.version ?? '')}</span>
+                  <span class="surge-ver-no">v${esc(String(v.version ?? '').replace(/^v+/i, ''))}</span>
                   ${v.build ? `<span class="surge-ver-build">Build ${esc(v.build)}</span>` : ''}
                   ${v.beta ? '<span class="surge-ver-beta">Beta</span>' : ''}
                   ${v.tag ? `<span class="surge-ver-tag">${esc(v.tag)}</span>` : ''}
@@ -6449,7 +6449,7 @@
       <div class="ver-block${i === 0 ? ' is-latest' : ''}">
         <span class="ver-node" aria-hidden="true"></span>
         <div class="ver-head">
-          <span class="ver-tag">v${esc(v.version || '')}</span>
+          <span class="ver-tag">v${esc(String(v.version || '').replace(/^v+/i, ''))}</span>
           ${changelogBadge(v.items)}
           ${i === 0 ? '<span class="ver-latest">当前</span>' : ''}
           <span class="ver-date">${esc(v.date || '')}</span>

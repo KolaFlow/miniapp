@@ -717,6 +717,7 @@
     color: var(--hint); font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
     font-size: 10.5px; line-height: 1; font-variant-numeric: tabular-nums;
   }
+  .ext-version-fallback { border-style: dashed; }
   .ext-name {
     color: var(--text); font-size: 16px; font-weight: 600; line-height: 1.28;
     letter-spacing: -.014em; text-wrap: balance; overflow-wrap: anywhere;

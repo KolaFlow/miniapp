@@ -2100,7 +2100,7 @@
           <div class="ext-card-copy">
             <div class="ext-card-kicker">
               <span class="ext-cat badge">${esc(cat)}</span>
-              ${x.version ? `<span class="ext-version">v${esc(String(x.version).replace(/^v+/i, ''))}</span>` : ''}
+              ${extVersionBadgeMarkup(x)}
               ${variantChipMarkup}
               <span class="module-lifecycle">${moduleLifecycleMarkup(lifecycle)}</span>
             </div>
@@ -2164,7 +2164,9 @@
     if (!others.length) return '';
     const rows = others.slice(0, 12).map((v) => {
       const isOfficial = v.sourceType === 'official' || String(v.id || '').startsWith('kolaflow:');
-      const meta = [isOfficial ? '自研优先' : (v.author || '第三方'), v.version ? `v${String(v.version).replace(/^v+/i, '')}` : '', v.updatedAt || ''].filter(Boolean).join(' · ');
+      const vb = extVersionBadge(v);
+      const verLabel = vb.kind === 'version' || vb.kind === 'fingerprint' ? vb.text : '';
+      const meta = [isOfficial ? '自研优先' : (v.author || '第三方'), verLabel, v.updatedAt || ''].filter(Boolean).join(' · ');
       const attr = isOfficial && v._selfRef
         ? `data-self-detail-id="${esc(readKey(v._selfRef))}"`
         : `data-variant-ext-id="${esc(extItemId(v))}"`;
@@ -2295,6 +2297,22 @@
       </section>`;
   }
 
+  function extVersionBadge(x) {
+    const fn = window.KolaCatalog && window.KolaCatalog.moduleVersionBadge;
+    if (typeof fn === 'function') return fn(x);
+    const v = String(x && x.version != null ? x.version : '').trim();
+    return v
+      ? { kind: 'version', text: 'v' + v.replace(/^v+/i, ''), title: '上游版本号' }
+      : { kind: 'none', text: '', title: '' };
+  }
+
+  function extVersionBadgeMarkup(x) {
+    const b = extVersionBadge(x);
+    if (!b.text) return '';
+    const cls = b.kind === 'version' ? 'ext-version' : 'ext-version ext-version-fallback';
+    return `<span class="${cls}" title="${esc(b.title)}">${esc(b.text)}</span>`;
+  }
+
   // ---- 详情页共用的安全读取：只调用协议约定接口，缺失时降级为「未知」 ----
   function detailVersionText(value) {
     const text = String(value ?? '').trim();
@@ -2380,7 +2398,8 @@
     const item = entry.item;
     const author = String(item.author || '').trim();
     const updated = extUpdatedLabel(item);
-    const version = detailVersionText(item.version);
+    const vb = extVersionBadge(item);
+    const version = detailVersionText(item.version) || vb.text;
     const name = String(item.name || '外部模块');
     const relation = externalRelationLabel(entry.relation);
     const itemId = extItemId(item);
@@ -2516,6 +2535,8 @@
     const stableId = typeof x.id === 'string' ? x.id.trim() : '';
     const verifiedSource = extSourceVerified(x);
     const version = detailVersionText(x.version);
+    const vb = extVersionBadge(x);
+    const versionFact = version || (vb.text ? `未标注（${vb.text}）` : '未知');
     const updated = extUpdatedLabel(x);
     const owners = stableId ? externalVersionOwners(stableId) : [];
     const isFav = shelfHasExternal(stableId);
@@ -2587,7 +2608,7 @@
           <div class="detail-fact-row"><span class="detail-fact-key">来源</span><div class="detail-fact-value"><b>第三方 · ${esc(originText)}</b></div></div>
           <div class="detail-fact-row"><span class="detail-fact-key">作者</span><div class="detail-fact-value"><b>${esc(author || '未署名')}</b></div></div>
           <div class="detail-fact-row"><span class="detail-fact-key">分类</span><div class="detail-fact-value"><b>${esc(cat)}</b></div></div>
-          <div class="detail-fact-row"><span class="detail-fact-key">版本</span><div class="detail-fact-value"><b>${esc(version || '未知')}</b></div></div>
+          <div class="detail-fact-row"><span class="detail-fact-key">版本</span><div class="detail-fact-value"><b title="${esc(vb.kind !== 'version' ? vb.title : '')}">${esc(versionFact)}</b></div></div>
           <div class="detail-fact-row"><span class="detail-fact-key">更新时间</span><div class="detail-fact-value"><b>${esc(updated)}</b></div></div>
           <div class="detail-fact-row"><span class="detail-fact-key">适配与授权</span><div class="detail-fact-value"><b>未核实，需自行核对原始内容</b></div></div>
         </div>

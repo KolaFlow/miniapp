@@ -9,7 +9,7 @@
     },
     {
       "path": "miniapp/index.html",
-      "sha256": "3b5c1a3c0b38a297679fcb0297e4df1ae4624ba66290a247b7581e302d87eb16",
+      "sha256": "01ce06db3342bf62ca4db1b9248c3e04b28f09239f6f3c81bb98405c5cfd8d55",
       "bytes": 24084
     },
     {
@@ -101,18 +101,18 @@
     },
     {
       "path": "miniapp/app.css",
-      "sha256": "29e7f91d90b81e74e2f26f707d2f215a63b7eda0a5e12a6f2dbd6ed342ec721c",
-      "bytes": 94031
+      "sha256": "bc8e58d5e62d7dc7f01b9cbd58b88448d43115498e016f56d1ad83ffcc321623",
+      "bytes": 94081
     },
     {
       "path": "miniapp/app.js",
-      "sha256": "f7f6090ad2f4712d67ed459c872ce16976b83abf815a2395ca35f4cb861318a1",
-      "bytes": 327517
+      "sha256": "d6f534e0dcf779c796a0637372b2fecbda1e6d9b53d6fb130e8a96212d7b4885",
+      "bytes": 328392
     },
     {
       "path": "miniapp/catalog-core.js",
-      "sha256": "b3f35065baf24bdda27dc085149dcead709b11a44e0cfff5e3e3b80760ac8b43",
-      "bytes": 40233
+      "sha256": "c03c3fb3c3740639625122f01928cc26efc4e7b0f3e5a899fddf766a6e8ac219",
+      "bytes": 41963
     },
     {
       "path": "miniapp/catalog-updates.css",

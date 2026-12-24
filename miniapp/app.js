@@ -2487,7 +2487,7 @@
       : `<button class="btn btn-primary detail-import ext-install" type="button" disabled>${svgIcon('download', 'tabler-icon-sm')}无可用安装地址</button>`;
     const stickyFooterRowMarkup = `<div class="sheet-cta-row">${extCopyFooterBtn}${extFavFooterBtn}${extInstallFooterBtn}</div>`;
     const extDetailFollowBtn = stableId
-      ? `<button class="btn btn-sm btn-outline-secondary tide-ext-action" type="button" data-shelf-follow="${esc(stableId)}" aria-pressed="${Boolean(window.KolaShelf?.isFollowing?.(stableId))}">${window.KolaShelf?.isFollowing?.(stableId) ? '已关注' : '关注模块'}</button>`
+      ? `<button class="btn btn-sm btn-outline-secondary tide-ext-action" type="button" data-shelf-follow="${esc(stableId)}" aria-pressed="${isFollow}">${isFollow ? '已关注' : '关注模块'}</button>`
       : '';
     extDetailBodyEl.innerHTML = `
       <section class="ext-detail-compact-meta" aria-label="作者与关注">
@@ -2495,7 +2495,7 @@
           <span class="ext-byline-label">作者</span>
           ${authorMarkup}
         </div>
-        <div class="ext-compact-actions">${extDetailFollowBtn}${author ? `<button class="btn btn-sm btn-outline-secondary tide-ext-action" type="button" data-shelf-author="${esc(author)}">关注作者</button>` : ''}</div>
+        <div class="ext-compact-actions">${extDetailFollowBtn}${author ? `<button class="btn btn-sm btn-outline-secondary tide-ext-action" type="button" data-shelf-author="${esc(author)}" aria-pressed="${followsAuthor}">${followsAuthor ? '已关注作者' : '关注作者'}</button>` : ''}</div>
       </section>
       <p class="detail-lede ext-detail-desc${descLong ? ' is-clamped' : ''}" id="ext-detail-lede">${esc(desc || '暂无简介，请以原始配置为准。')}</p>
       ${descLong ? '<button class="detail-lede-toggle" type="button" data-desc-toggle aria-expanded="false" aria-controls="ext-detail-lede">展开完整说明</button>' : ''}

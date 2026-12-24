@@ -369,27 +369,45 @@
   }
 
   function copyText(text, btn, okLabel) {
-    const done = () => {
+    const flash = (label, ok) => {
       if (!btn) return;
-      const prev = btn.textContent;
-      btn.textContent = okLabel;
-      setTimeout(() => { btn.textContent = prev; }, 1200);
+      const prev = btn.dataset.cuPrevLabel || btn.textContent;
+      btn.dataset.cuPrevLabel = prev;
+      btn.textContent = label;
+      btn.classList.toggle('is-copy-failed', !ok);
+      btn.setAttribute('aria-live', 'polite');
+      clearTimeout(btn._cuCopyTimer);
+      btn._cuCopyTimer = setTimeout(() => {
+        btn.textContent = prev;
+        btn.classList.remove('is-copy-failed');
+      }, ok ? 1200 : 1800);
+    };
+    const fallbackCopy = () => {
+      let ta = null;
+      try {
+        ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        const copied = typeof document.execCommand === 'function' && document.execCommand('copy') === true;
+        ta.remove();
+        ta = null;
+        if (copied) flash(okLabel, true);
+        else flash('复制失败', false);
+      } catch (_) {
+        if (ta) { try { ta.remove(); } catch { /* ignore */ } }
+        flash('复制失败', false);
+      }
     };
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      navigator.clipboard.writeText(text).then(done).catch(() => {});
+      navigator.clipboard.writeText(text).then(() => flash(okLabel, true)).catch(fallbackCopy);
       return;
     }
-    try {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      ta.remove();
-      done();
-    } catch (_) { /* ignore */ }
+    fallbackCopy();
   }
 
   function renderRulesetsTab() {

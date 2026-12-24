@@ -365,3 +365,28 @@ test('阶段 2：保留合法 riskFlags，输出安全风险徽章并按同 App 
   assert.equal(groups[0].primary.id, 'kolaflow:demo');
   assert.deepEqual(Array.from(groups[0].variants).map((v) => v.id), ['kolaflow:demo', 'tp:new', 'tp:old']);
 });
+
+test('live catalog pins shards and feed to one manifest and rejects a generation switch', async () => {
+  const digest='a'.repeat(64), sha='b'.repeat(64);
+  const requests=[];
+  const index={schemaVersion:1,snapshotVersion:'snap-1',manifestDigest:digest,generation:4,
+    shards:[{sourceId:'demo',count:1,sha256:sha}],metaFiles:Object.fromEntries(['status.json','changelog.json','authors.json','module-notes.json','dead-links.json'].map(f=>[f,sha]))};
+  const page={v:1,sourceId:'demo',fields:['sourceId','id','name','rawUrl','reviewStatus'],
+    rows:[['demo','demo:a','A','https://raw.githubusercontent.com/demo/repo/main/a.sgmodule','approved']]};
+  const get=async (url,expected)=>{
+    requests.push([url,expected]);
+    if(url==='/catalog/index')return index;
+    if(url.startsWith('/catalog/sources/'))return page;
+    if(url.startsWith('/catalog/meta/'))return {};
+    if(url==='/catalog/version')return {manifestDigest:digest,generation:4};
+    throw Error('unexpected');
+  };
+  const list=await catalog.loadCatalog(get);
+  assert.equal(list.catalogVersion.generation,4);
+  assert.deepEqual(requests[1],['/catalog/sources/demo?digest='+digest,sha]);
+  assert.equal(Object.keys(list.catalogMeta).length,5);
+  assert.ok(requests.filter(([url])=>url.startsWith('/catalog/meta/')).every(([,expected])=>expected===sha));
+  const degraded=await catalog.loadCatalog(async (url,v)=>url.includes('/catalog/meta/')?Promise.reject(Error('offline')):get(url,v));
+  assert.equal(degraded.length,1);assert.equal(degraded.catalogMetaUnavailable,true);assert.equal(degraded.catalogMeta,undefined);
+  await assert.rejects(catalog.loadCatalog(async (url,v)=>url==='/catalog/version'?{manifestDigest:digest,generation:5}:get(url,v)),/generation changed/);
+});

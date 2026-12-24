@@ -90,6 +90,8 @@
   async function loadCatalog(get) {
     const index = await get('/catalog/index');
     if (index?.schemaVersion !== 1 || !Array.isArray(index.shards)) throw Error('invalid index');
+    const digest = index.manifestDigest;
+    if (digest && (!/^[a-f0-9]{64}$/.test(digest) || !Number.isSafeInteger(index.generation))) throw Error('invalid version');
     const labels = new Map((index.categories || []).map(c => [c.id, c.label]));
     const entries = index.shards.filter(s => s.sourceType !== 'official' && s.count !== 0);
     const pages = [];
@@ -97,10 +99,13 @@
     async function read() {
       while (next < entries.length) {
         const i = next++;
-        const { sourceId, part, count } = entries[i];
+        const { sourceId, part, count, sha256 } = entries[i];
         if (!/^[a-z0-9][a-z0-9-]{0,47}$/.test(sourceId) ||
             (part != null && (!Number.isSafeInteger(part) || part < 1))) throw Error('invalid source');
-        const page = await get('/catalog/sources/' + sourceId + (part ? '?part=' + part : ''));
+        const url = '/catalog/sources/' + sourceId + (part ? '?part=' + part : '') +
+          (digest ? (part ? '&' : '?') + 'digest=' + digest : '');
+        if (digest && !/^[a-f0-9]{64}$/.test(sha256 || '')) throw Error('invalid shard digest');
+        const page = await get(url, digest ? sha256 : undefined);
         const { fields, rows } = page;
         if (page.v !== 1 || page.sourceId !== sourceId || !Array.isArray(fields) ||
             !Array.isArray(rows) || rows.length !== count || new Set(fields).size !== fields.length) {
@@ -126,6 +131,23 @@
       if (!/^zhiaon:[A-Za-z0-9._~-]+$/.test(alias) || !byId.has(id)) throw Error('invalid alias');
       (byId.get(id).legacyIds ||= []).push(alias);
     }
+    if (digest) {
+      // Optional feed is independently atomic; a failed feed must not veto valid modules.
+      const files=['status.json','changelog.json','authors.json','module-notes.json','dead-links.json'];
+      try {
+        const meta=await Promise.all(files.map(file=>{
+          const expected=index.metaFiles?.[file];
+          if(!/^[a-f0-9]{64}$/.test(expected||''))throw Error('missing meta digest');
+          return get('/catalog/meta/'+file+'?digest='+digest,expected);
+        }));
+        Object.defineProperty(list,'catalogMeta',{value:Object.fromEntries(files.map((f,i)=>[f,meta[i]]))});
+      } catch (_) {
+        Object.defineProperty(list,'catalogMetaUnavailable',{value:true});
+      }
+      const latest=await get('/catalog/version');
+      if(latest.manifestDigest!==digest||latest.generation!==index.generation)throw Error('catalog generation changed');
+    }
+    Object.defineProperty(list,'catalogVersion',{value:{manifestDigest:digest||null,generation:index.generation||0,snapshotVersion:index.snapshotVersion}});
     return list;
   }
 

@@ -150,7 +150,7 @@
       extDetailRequest++;
     }
     if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
-      window.dispatchEvent(new CustomEvent('kolaflow:identity-change', { detail: { uid: next } }));
+      window.dispatchEvent(new CustomEvent('kolaflow:identity-change', { detail: { uid: next, initial: !hadOwner } }));
     }
     return true;
   }
@@ -1754,6 +1754,83 @@
   let extSnapshotStale = false;
   let extLoadRequest = 0;
   let extLoadPromise = null;
+  let extCatalogVersion = null;
+  let extCatalogETag = '';
+  let extProbeRunning = false;
+  let extProbeDelay = 60000;
+  let extProbeTimer;
+  function scheduleCatalogProbe() {
+    clearTimeout(extProbeTimer);
+    if(!document.hidden && !sessionExpired) extProbeTimer=setTimeout(probeCatalogVersion,extProbeDelay);
+  }
+  function normalizeCatalogVersion(v) {
+    if (!v || typeof v !== 'object') return null;
+    return {
+      manifestDigest: v.manifestDigest || null,
+      generation: Number.isSafeInteger(v.generation) ? v.generation : 0,
+      snapshotVersion: v.snapshotVersion || null,
+    };
+  }
+  function sameCatalogVersion(a, b) {
+    const x = normalizeCatalogVersion(a);
+    const y = normalizeCatalogVersion(b);
+    return Boolean(x && y &&
+      x.manifestDigest === y.manifestDigest &&
+      x.generation === y.generation &&
+      x.snapshotVersion === y.snapshotVersion);
+  }
+  async function probeCatalogVersion() {
+    if(extProbeRunning||document.hidden||sessionExpired)return;
+    await identityReady;
+    if(extProbeRunning||document.hidden||sessionExpired)return;
+    if(identityState!=='member'&&identityState!=='nonmember'){scheduleCatalogProbe();return;}
+    extProbeRunning=true;
+    const identity=takeIdentity();
+    try{
+      const headers=extCatalogETag?{'If-None-Match':extCatalogETag}:{};
+      const r=await fetchCatalogVersion({cache:'no-cache',headers});
+      if(!r){extProbeDelay=60000;return;}
+      if(!identityStillValid(identity))return;
+      if(r.status===304){extProbeDelay=60000;window.dispatchEvent(new Event("kolaflow:catalog-health-check"));return;}
+      if(!r.ok)throw Error('version check '+r.status);
+      const v=normalizeCatalogVersion(await r.json());
+      if(!identityStillValid(identity))return;
+      if(!v)throw Error('invalid catalog version');
+      if(!sameCatalogVersion(v,extCatalogVersion)){
+        await (extLoadPromise||loadExternal(true));
+      }
+      if(sameCatalogVersion(v,extCatalogVersion)){
+        if(v.manifestDigest&&window.KolaCatalogFeed?.version?.manifestDigest!==v.manifestDigest) {
+          await (extLoadPromise||loadExternal(true));
+          if(window.KolaCatalogFeed?.version?.manifestDigest!==v.manifestDigest)throw Error('catalog feed unavailable');
+        }
+        extCatalogETag=r.headers.get('ETag')||'';
+        extProbeDelay=60000;
+      }else throw Error('catalog refresh did not converge');
+    }catch{extCatalogETag='';extProbeDelay=Math.min(300000,extProbeDelay*2);}
+    finally{extProbeRunning=false;scheduleCatalogProbe();}
+  }
+  // /catalog/version 只存在于有后端会话的 Worker API；纯静态托管或身份校验未通过时不发请求，避免静态模式 404。
+  async function fetchCatalogVersion(baseOptions = {}) {
+    await identityReady;
+    if (sessionExpired || (identityState !== 'member' && identityState !== 'nonmember')) return null;
+    return fetch(apiBase + '/catalog/version', apiFetchOptions(baseOptions));
+  }
+  window.KolaFetchCatalogVersion = fetchCatalogVersion;
+  window.KolaCatalogProbe = {
+    run: () => probeCatalogVersion(),
+    state: () => ({ version: extCatalogVersion, delay: extProbeDelay, etag: extCatalogETag }),
+  };
+  document.addEventListener('visibilitychange',()=>{
+    clearTimeout(extProbeTimer);
+    if(!document.hidden)void probeCatalogVersion();
+  });
+  window.addEventListener('pageshow',(ev)=>{if(ev?.persisted)void probeCatalogVersion();});
+  window.addEventListener('kolaflow:identity-change',(ev)=>{
+    if(ev?.detail?.initial)return;
+    extCatalogETag='';extCatalogVersion=null;window.KolaCatalogFeed=null;
+    void probeCatalogVersion();
+  });
   let extSearchTimer = 0;
   let extScrollTimer = 0;
   let extSearchComposing = false;
@@ -2911,7 +2988,9 @@
     </div>`;
   }
 
+  window.KolaEnsureExternal = () => extLoadPromise || loadExternal(true);
   function loadExternal(force) {
+    if(extLoadPromise)return extLoadPromise;
     const snapshot = takeIdentity();
     const initialIdentity = !snapshot.uid && snapshot.request <= 1;
     const externalIdentityValid = () => identityStillValid(snapshot) || Boolean(
@@ -2920,7 +2999,7 @@
     );
     const request = ++extLoadRequest;
     const promise = (async () => {
-      if (!extLoaded || force) {
+      if (!extLoaded) {
         const cached = extCacheGet();
         if (cached) {
           extAll = normalizeExternalModules(cached);
@@ -2935,7 +3014,7 @@
         }
       }
       try {
-        const fetchList = async (url) => {
+        const fetchList = async (url, expectedDigest) => {
           if (request !== extLoadRequest || !externalIdentityValid()) throw Error('stale request');
           const resp = await fetch(apiBase + url, { credentials: 'same-origin', cache: 'no-store' });
           if (request !== extLoadRequest || !externalIdentityValid()) {
@@ -2949,7 +3028,13 @@
             throw err;
           }
           if (!resp.ok) throw new Error('HTTP ' + resp.status);
-          const parsed = await resp.json();
+          let parsed;
+          if(expectedDigest){
+            const bytes=await resp.arrayBuffer();
+            const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+            if(hash!==String(expectedDigest).toLowerCase())throw Error('catalog shard digest mismatch');
+            parsed=JSON.parse(new TextDecoder().decode(bytes));
+          }else parsed=await resp.json();
           if (!externalIdentityValid()) {
             const err = new Error('stale-identity');
             err.staleIdentity = true;
@@ -2957,10 +3042,32 @@
           }
           return parsed;
         };
-        const list = await window.KolaCatalog.loadCatalog(fetchList);
+        let list;
+        for(let attempt=0;attempt<2;attempt++){
+          try{list=await window.KolaCatalog.loadCatalog(fetchList);break;}
+          catch(err){if(attempt||!(/HTTP 409|generation changed/.test(err.message)))throw err;}
+        }
         if (request !== extLoadRequest || !externalIdentityValid()) return extAll;
         extSnapshotStale = false;
         extAll = list;
+        extCatalogVersion=list.catalogVersion||null;
+        if(list.catalogMeta) {
+          window.KolaCatalogFeed={version:extCatalogVersion,files:list.catalogMeta};
+          window.dispatchEvent(new Event('kolaflow:catalog-update'));
+        }else if(list.catalogVersion?.manifestDigest){
+          // Preserve prior complete feed, explicitly mark that it is stale.
+          if(window.KolaCatalogFeed)window.KolaCatalogFeed={...window.KolaCatalogFeed,stale:true};
+          window.dispatchEvent(new Event('kolaflow:catalog-update'));
+        }else if(window.KolaCatalogFeed){
+          window.KolaCatalogFeed=null;
+          window.dispatchEvent(new Event('kolaflow:catalog-update'));
+        }
+        // A previously displayed detail must not retain revoked or changed raw actions.
+        if(extDetailEl.open && extDetailModule){
+          const updated=list.find(item=>item.id===extDetailModule.id);
+          if(!updated||JSON.stringify(updated)!==JSON.stringify(extDetailModule))closeExtDetail();
+        }
+        scheduleCatalogProbe();
         extLoaded = true;
         extLoadFailed = false;
         extCacheSet(extAll);
@@ -2996,6 +3103,7 @@
       return extAll;
     })();
     extLoadPromise = promise;
+    scheduleCatalogProbe();
     promise.finally(() => {
       if (extLoadPromise === promise) extLoadPromise = null;
     });

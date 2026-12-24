@@ -1,0 +1,705 @@
+// 实时目录（PR #56）前端端到端与边界测试：真实执行 catalog-core.js、app.js、catalog-updates.js。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { webcrypto, createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, '..');
+const sources = {
+  core: fs.readFileSync(path.join(root, 'miniapp/catalog-core.js'), 'utf8'),
+  app: fs.readFileSync(path.join(root, 'miniapp/app.js'), 'utf8'),
+  updates: fs.readFileSync(path.join(root, 'miniapp/catalog-updates.js'), 'utf8'),
+};
+
+const sha256hex = (input) => createHash('sha256').update(Buffer.from(input)).digest('hex');
+const noop = () => {};
+
+function parseAttrs(tagText) {
+  const attrs = {};
+  const inner = tagText.replace(/^<[a-zA-Z0-9]+\s*/, '').replace(/\/?>$/, '');
+  for (const m of inner.matchAll(/([\w-]+)(?:="([^"]*)")?/g)) attrs[m[1]] = m[2] ?? '';
+  return attrs;
+}
+
+function makeEl(tag = 'div') {
+  const el = {
+    tagName: tag.toUpperCase(),
+    style: {},
+    dataset: {},
+    attrs: {},
+    listeners: {},
+    children: [],
+    childNodes: [],
+    hidden: false,
+    open: false,
+    value: '',
+    textContent: '',
+    innerHTML: '',
+    checked: false,
+    parentNode: { insertBefore: noop, appendChild: noop },
+    nextElementSibling: null,
+    classList: { add: noop, remove: noop, toggle: noop, contains: () => false },
+    addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); },
+    removeEventListener: noop,
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    removeAttribute(k) { delete this.attrs[k]; },
+    getAttribute(k) { return this.attrs[k] ?? null; },
+    appendChild: (c) => c,
+    append: noop,
+    prepend: noop,
+    remove: noop,
+    replaceChildren: noop,
+    insertAdjacentHTML(pos, html) { this.innerHTML = pos === 'beforeend' ? this.innerHTML + html : html + this.innerHTML; },
+    insertBefore: (c) => c,
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+    querySelectorAll(sel) {
+      if (this._qaHTML !== this.innerHTML) {
+        this._qaCache = new Map();
+        this._qaHTML = this.innerHTML;
+      }
+      if (this._qaCache.has(sel)) return this._qaCache.get(sel);
+      const m = /^\[([\w-]+)(?:="([^"]*)")?\]$/.exec(sel);
+      if (!m) return [];
+      const [, attr, expected] = m;
+      const out = [];
+      for (const tagMatch of this.innerHTML.matchAll(/<([a-zA-Z0-9]+)\b([^>]*)>/g)) {
+        const attrs = parseAttrs(tagMatch[0]);
+        if (!(attr in attrs)) continue;
+        if (expected !== undefined && attrs[attr] !== expected) continue;
+        const child = makeEl(tagMatch[1]);
+        child.attrs = attrs;
+        for (const [k, v] of Object.entries(attrs)) {
+          if (k.startsWith('data-')) {
+            const key = k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+            child.dataset[key] = v;
+          }
+        }
+        out.push(child);
+      }
+      this._qaCache.set(sel, out);
+      return out;
+    },
+    closest: () => null,
+    focus: noop,
+    click() {
+      return Promise.all((this.listeners.click || []).map((fn) => fn({ target: this, preventDefault: noop })));
+    },
+    showModal: noop,
+    close: noop,
+    scrollTo: noop,
+    getBoundingClientRect: () => ({ top: 0, left: 0, width: 0, height: 0 }),
+    contains: () => false,
+    matches: () => false,
+    toggleAttribute: noop,
+    hasAttribute: () => false,
+  };
+  return el;
+}
+
+function response(body, status = 200, headers = {}) {
+  if (status === 204 || status === 304) return new Response(null, { status, headers });
+  const payload = typeof body === 'string' || body instanceof Uint8Array ? body : JSON.stringify(body);
+  return new Response(payload, { status, headers: { 'Content-Type': 'application/json', ...headers } });
+}
+
+async function flushAsync(rounds = 8) {
+  for (let i = 0; i < rounds; i += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}
+
+async function waitFor(cond, message = 'condition timeout') {
+  for (let i = 0; i < 100; i += 1) {
+    if (cond()) return;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  throw new Error(message);
+}
+
+function buildFixture({ digest = 'a'.repeat(64), generation = 7, snapshotVersion = 'snap-1', active = true, statusMod = {} } = {}) {
+  const modA = {
+    id: 'src1:mod-a', sourceId: 'src1', reviewStatus: 'approved', status: 'active',
+    name: 'Alpha', rawUrl: 'https://raw.githubusercontent.com/o/r/main/a.sgmodule',
+    description: 'module a', author: 'AuthorA', category: 'Rule',
+  };
+  const modB = {
+    id: 'src1:mod-b', sourceId: 'src1', reviewStatus: 'approved', status: 'active',
+    name: 'Beta', rawUrl: 'https://raw.githubusercontent.com/o/r/main/b.sgmodule',
+    description: 'module b', author: 'AuthorB', category: 'Script',
+  };
+  const fields = Object.keys(modA);
+  const shard = { v: 1, sourceId: 'src1', fields, rows: [[...Object.values(modA)], [...Object.values(modB)]] };
+  const shardText = JSON.stringify(shard);
+  const statusDoc = {
+    catalog: { lastSuccessAt: '2026-12-24T00:00:00Z', totalModules: 2, totalSources: 1, added: 1, updated: 1, removed: 0 },
+    linkCheck: { lastSuccessAt: '2026-12-24T00:00:00Z', probed: 10, ok: 8, dead: 2, unknown: 0 },
+    ruleset: { lastSuccessAt: '2026-12-24T00:00:00Z', totalRulesets: 42, totalSources: 3 },
+    ...statusMod,
+  };
+  const meta = {
+    'status.json': JSON.stringify(statusDoc),
+    'changelog.json': JSON.stringify({
+      events: [
+        { id: 'src1:mod-b', name: 'Beta', kind: 'added', commitDate: '2026-12-23T00:00:00Z', sourceId: 'src1', sourceUrl: modB.rawUrl },
+        { id: 'src1:mod-a', name: 'Alpha', kind: 'updated', commitDate: '2026-12-24T00:00:00Z', sourceId: 'src1', sourceUrl: modA.rawUrl },
+      ],
+    }),
+    'authors.json': JSON.stringify({ authors: { a1: { displayName: 'AuthorA', sources: ['src1'] } } }),
+    'module-notes.json': JSON.stringify({ notes: { 'src1:mod-a': { bullets: ['note one', 'note two'] } } }),
+    'dead-links.json': JSON.stringify({ deadUrls: ['https://raw.githubusercontent.com/o/r/main/dead.sgmodule'] }),
+  };
+  const metaFiles = Object.fromEntries(Object.entries(meta).map(([k, v]) => [k, sha256hex(v)]));
+  const index = {
+    schemaVersion: 1,
+    snapshotVersion,
+    categories: [{ id: 'Rule', label: '规则' }, { id: 'Script', label: '脚本' }],
+    shards: [{ sourceType: 'community', sourceId: 'src1', count: 2, sha256: sha256hex(shardText) }],
+    ...(active ? { manifestDigest: digest, generation, metaFiles } : {}),
+  };
+  return { digest, generation, snapshotVersion, index, indexText: JSON.stringify(index), shardText, meta };
+}
+
+function createHarness({ routes = {}, apiBase = '', qaToken = '', uid = 'userA' } = {}) {
+  const els = new Map();
+  const document = {
+    readyState: 'loading',
+    hidden: false,
+    body: makeEl('body'),
+    documentElement: makeEl('html'),
+    getElementById(id) {
+      if (!els.has(id)) els.set(id, makeEl());
+      return els.get(id);
+    },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    createElement: (t) => makeEl(t),
+    createTextNode: (s) => ({ textContent: s }),
+    addEventListener: noop,
+    removeEventListener: noop,
+    execCommand: () => true,
+  };
+  const timers = new Map();
+  let timerSeq = 1;
+  const winListeners = new Map();
+  const fetchCalls = [];
+  let currentUid = uid;
+  const storage = new Map();
+  const apiPrefix = apiBase ? new URL(apiBase).pathname.replace(/\/+$/, '') : '';
+
+  if (!Object.hasOwn(routes, '/me')) routes['/me'] = () => response({ uid: '123456', whitelisted: true });
+  const sandbox = {
+    console,
+    crypto: webcrypto,
+    TextEncoder,
+    TextDecoder,
+    URL,
+    URLSearchParams,
+    Headers,
+    Request,
+    Response,
+    CustomEvent: class CustomEvent {
+      constructor(type, init = {}) { this.type = type; this.detail = init.detail; }
+    },
+    Event: class Event {
+      constructor(type) { this.type = type; }
+    },
+    addEventListener(type, fn) {
+      if (!winListeners.has(type)) winListeners.set(type, []);
+      winListeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const list = winListeners.get(type) || [];
+      const i = list.indexOf(fn);
+      if (i >= 0) list.splice(i, 1);
+    },
+    dispatchEvent(ev) {
+      for (const fn of [...(winListeners.get(ev.type) || [])]) fn(ev);
+      return true;
+    },
+    setTimeout: (fn, ms) => {
+      const id = timerSeq++;
+      timers.set(id, { fn, ms });
+      return id;
+    },
+    clearTimeout: (id) => timers.delete(id),
+    setInterval: () => 0,
+    clearInterval: noop,
+    requestAnimationFrame: () => 0,
+    cancelAnimationFrame: noop,
+    location: { origin: 'https://app.test', href: 'https://app.test/', search: '', pathname: '/', hash: '' },
+    document,
+    localStorage: {
+      getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => storage.set(k, String(v)),
+      removeItem: (k) => storage.delete(k),
+    },
+    sessionStorage: { getItem: () => null, setItem: noop, removeItem: noop },
+    navigator: { userAgent: 'node' },
+    MutationObserver: class { observe() {} disconnect() {} },
+    IntersectionObserver: class { observe() {} disconnect() {} },
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    matchMedia: () => ({ matches: false, addEventListener: noop, addListener: noop }),
+    scrollTo: noop,
+    innerWidth: 390,
+    innerHeight: 844,
+    fetch: async (url, opts = {}) => {
+      const raw = String(url);
+      const parsed = new URL(raw, 'https://app.test');
+      const lookupPath = apiPrefix && parsed.pathname.startsWith(apiPrefix + '/')
+        ? parsed.pathname.slice(apiPrefix.length)
+        : parsed.pathname;
+      const pathQuery = lookupPath + parsed.search;
+      const record = { url: raw, pathQuery, pathname: lookupPath, rawPathname: parsed.pathname, search: parsed.search, origin: parsed.origin, opts };
+      fetchCalls.push(record);
+      const handler = routes[pathQuery] || routes[lookupPath];
+      if (!handler) return response({ error: 'not_found' }, 404);
+      const out = await handler(record, fetchCalls);
+      return out instanceof Response ? out : response(out ?? {}, 200);
+    },
+  };
+  if (apiBase) sandbox.__KOLAFLOW_API_BASE__ = apiBase;
+  if (qaToken) sandbox.__KOLAFLOW_QA_TOKEN__ = qaToken;
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(sources.core, sandbox, { filename: 'catalog-core.js' });
+  vm.runInContext(sources.app, sandbox, { filename: 'app.js' });
+  // 隔离 shelf 依赖，只保留可控的已验证身份。
+  sandbox.KolaFlowShelf = { uid: () => currentUid, ids: () => [] };
+  vm.runInContext(sources.updates, sandbox, { filename: 'catalog-updates.js' });
+
+  return {
+    window: sandbox,
+    document,
+    timers,
+    fetchCalls,
+    els,
+    setUid: (u) => { currentUid = u; },
+    emit: (type, detail) => sandbox.dispatchEvent(new sandbox.CustomEvent(type, { detail })),
+  };
+}
+
+function activeRoutes(fixture, { metaStatus = 200, metaOverride = {}, shardStatusSeq = null, etag = '"etag-1"' } = {}) {
+  let shardCalls = 0;
+  const routes = {
+    '/catalog/index': () => response(fixture.indexText),
+    '/catalog/version': () => response(
+      { schemaVersion: 1, snapshotVersion: fixture.snapshotVersion, manifestDigest: fixture.digest, generation: fixture.generation },
+      200,
+      { ETag: etag },
+    ),
+    '/catalog/sources/src1': () => {
+      if (shardStatusSeq && shardStatusSeq.length) {
+        const s = shardStatusSeq.shift();
+        if (s !== 200) return response({ error: 'catalog_version_changed' }, s);
+      }
+      shardCalls += 1;
+      return response(fixture.shardText);
+    },
+    '/catalog/health': () => response({ error: 'unauthorized' }, 401),
+  };
+  for (const [file, body] of Object.entries(fixture.meta)) {
+    routes['/catalog/meta/' + file] = () => {
+      if (metaStatus !== 200) return response({ error: 'unavailable' }, metaStatus);
+      return response(Object.hasOwn(metaOverride, file) ? metaOverride[file] : body);
+    };
+  }
+  return { routes, shardCount: () => shardCalls };
+}
+
+test('active 冷启动 loadIfNeeded 触发外部目录加载并最终渲染事件列表、状态卡与首页最近更新', async () => {
+  const fx = buildFixture();
+  const { routes } = activeRoutes(fx);
+  const h = createHarness({ routes });
+  assert.equal(h.window.KolaCatalogFeed, undefined);
+
+  await h.window.KolaFlowHomeFeed.loadIfNeeded();
+
+  const state = h.window.KolaFlowHomeFeed.getState();
+  assert.equal(state.loading, false);
+  assert.equal(state.error, false);
+  assert.equal(state.events.length, 2);
+  assert.deepEqual([...state.events.map((e) => e.id)], ['src1:mod-a', 'src1:mod-b']); // 按时间降序
+  assert.equal(state.status.ruleset.totalRulesets, 42);
+  assert.equal(state.status.linkCheck.dead, 2);
+  assert.equal(state.deadUrls.has('https://raw.githubusercontent.com/o/r/main/dead.sgmodule'), true);
+
+  const html = h.document.getElementById('catalog-updates-panel').innerHTML;
+  assert.ok(html.includes('Alpha') && html.includes('Beta'));
+  assert.ok(!html.includes('正在读取目录同步状态'));
+  assert.ok(html.includes('脚本链接检查') && html.includes('规则集索引'));
+  assert.ok(html.includes('仅看失联'));
+  assert.equal(h.document.getElementById('home-hero-title').textContent, '2 模块 · 42 规则集');
+  assert.ok(h.document.getElementById('home-recent-list').innerHTML.includes('Alpha'));
+});
+
+test('冷启动 + meta 持续 503：更新面板进入可重试错误态而非永久 loading，模块目录仍完整可用；恢复后重试成功', async () => {
+  const fx = buildFixture();
+  const metaState = { status: 503 };
+  const { routes } = activeRoutes(fx);
+  for (const file of Object.keys(fx.meta)) {
+    routes['/catalog/meta/' + file] = () => (metaState.status === 200 ? response(fx.meta[file]) : response({ error: 'down' }, metaState.status));
+  }
+  const h = createHarness({ routes });
+
+  await h.window.KolaFlowHomeFeed.loadIfNeeded();
+
+  let state = h.window.KolaFlowHomeFeed.getState();
+  assert.equal(state.loading, false);
+  assert.equal(state.error, true);
+  assert.equal(state.events.length, 0);
+  const panel = h.document.getElementById('catalog-updates-panel');
+  assert.ok(panel.innerHTML.includes('role="alert"') && panel.innerHTML.includes('data-cu-retry'));
+
+  // 模块目录本体已原子切换，不受 feed meta 失败否决。
+  assert.equal(h.window.__tideHost.externalState().loaded, true);
+  assert.ok(h.window.__tideHost.externalById('src1:mod-a'), '外部模块列表应包含已验证模块');
+  assert.ok(h.window.__tideHost.externalById('src1:mod-b'));
+  assert.equal(h.window.__tideHost.externalState().stale, false);
+  assert.ok(h.document.getElementById('ext-list').innerHTML.includes('Alpha'), '外部库页面应正常渲染模块卡片');
+
+  // 点击重试按钮（内部以 force=true 调 loadIfNeeded）。
+  metaState.status = 200;
+  const retryBtn = panel.querySelectorAll('[data-cu-retry]')[0];
+  assert.ok(retryBtn, '错误态应渲染重试按钮');
+  await retryBtn.click();
+  await waitFor(() => {
+    const s = h.window.KolaFlowHomeFeed.getState();
+    return !s.loading && !s.error && s.events.length === 2;
+  }, 'retry did not recover updates panel');
+  state = h.window.KolaFlowHomeFeed.getState();
+  assert.equal(state.error, false);
+  assert.ok(h.document.getElementById('catalog-updates-panel').innerHTML.includes('Alpha'));
+});
+
+test('meta sha256 不匹配被拒绝且不否决模块目录；分片 sha256 不匹配时保留旧目录', async () => {
+  const fx = buildFixture();
+  // 1. meta 内容被篡改，与 index.metaFiles 中 sha256 不符
+  const metaOverride = { 'status.json': JSON.stringify({ catalog: { totalModules: 999 } }) };
+  const { routes } = activeRoutes(fx, { metaOverride });
+  const h = createHarness({ routes });
+
+  const list = await h.window.KolaEnsureExternal();
+  assert.equal(list.length, 2, 'meta 哈希错误不应否决模块列表');
+  assert.equal(h.window.KolaCatalogFeed, undefined, 'meta 未全部通过哈希校验时不得发布 feed');
+  assert.equal(list.catalogMetaUnavailable, true);
+
+  // 2. 分片字节哈希不匹配 -> loadCatalog 拒绝
+  const badShardRoutes = activeRoutes(fx).routes;
+  badShardRoutes['/catalog/sources/src1'] = () => response(fx.shardText.replace('Alpha', 'Evil!'));
+  const h2 = createHarness({ routes: badShardRoutes });
+  await assert.rejects(
+    () => h2.window.KolaCatalog.loadCatalog(async (url) => {
+      const r = await fetch('https://app.test' + url);
+      return r.json();
+    }),
+  );
+  await h2.window.KolaEnsureExternal();
+  assert.equal(h2.window.__tideHost.externalState().failed, true);
+  assert.equal(h2.window.__tideHost.externalState().loaded, false);
+
+  // 3. 已有目录后遇到分片损坏 -> 保留旧 extAll 并标记快照 stale
+  const goodFirst = createHarness({ routes: activeRoutes(fx).routes });
+  await goodFirst.window.KolaEnsureExternal();
+  const beforeReload = await goodFirst.window.KolaEnsureExternal();
+  assert.equal(beforeReload.length, 2);
+  // 修改服务端分片字节但 index 仍带旧 sha256（哈希校验必须拒绝）
+  const origFetch = goodFirst.window.fetch;
+  goodFirst.window.fetch = (url, opts) => {
+    const p = new URL(String(url)).pathname;
+    if (p.startsWith('/catalog/sources/')) return Promise.resolve(response(fx.shardText + ' '));
+    return origFetch(url, opts);
+  };
+  const afterCorrupt = await goodFirst.window.KolaEnsureExternal();
+  assert.equal(afterCorrupt.length, 2, '分片哈希损坏时不得用半份或损坏数据替换 extAll');
+  assert.equal(goodFirst.window.__tideHost.externalState().loaded, true);
+  assert.equal(goodFirst.window.__tideHost.externalState().stale, true);
+});
+
+test('分片请求收到 409 后 loadExternal 自动重试一次并恢复', async () => {
+  const fx = buildFixture();
+  const { routes } = activeRoutes(fx, { shardStatusSeq: [409] });
+  const h = createHarness({ routes });
+  const list = await h.window.KolaEnsureExternal();
+  assert.equal(list.length, 2);
+  assert.equal(h.window.__tideHost.externalState().loaded, true);
+});
+
+test('非 active 模式（manifestDigest: null 或字段缺失）probeCatalogVersion 稳态不重载、不退避', async () => {
+  for (const versionBody of [
+    { schemaVersion: 1, snapshotVersion: 'static-snap', manifestDigest: null, generation: 0 },
+    { schemaVersion: 1, snapshotVersion: 'static-snap' }, // 缺 manifestDigest 与 generation
+  ]) {
+    const fx = buildFixture({ active: false, snapshotVersion: 'static-snap' });
+    const { routes, shardCount } = activeRoutes(fx);
+    routes['/catalog/version'] = (rec) => {
+      if (rec.opts.headers?.['If-None-Match']) return response(null, 304, { ETag: '"static-etag"' });
+      return response(versionBody, 200, { ETag: '"static-etag"' });
+    };
+    // probeCatalogVersion 的 headers 是普通对象
+    const wrappedRoutes = {
+      ...routes,
+      '/catalog/version': (rec) => {
+        const inm = new Headers(rec.opts.headers || {}).get('If-None-Match');
+        if (inm === '"static-etag"') return response(null, 304, { ETag: '"static-etag"' });
+        return response(versionBody, 200, { ETag: '"static-etag"' });
+      },
+    };
+    const h = createHarness({ routes: wrappedRoutes });
+    await h.window.KolaCatalogProbe.run();
+    const firstCount = shardCount();
+    assert.equal(firstCount, 1, '非 active 首次 probe 应加载一次目录');
+    let st = h.window.KolaCatalogProbe.state();
+    assert.equal(st.version.manifestDigest, null);
+    assert.equal(st.version.generation, 0);
+    assert.equal(st.version.snapshotVersion, 'static-snap');
+    assert.equal(st.delay, 60000);
+
+    // 连续多次稳态 probe：第 2 次走 304，第 3 次强制忽略 ETag 走 200 JSON，均不得重载分片
+    await h.window.KolaCatalogProbe.run();
+    routes['/catalog/version'] = () => response(versionBody, 200, { ETag: '"static-etag"' });
+    wrappedRoutes['/catalog/version'] = () => response(versionBody, 200, { ETag: '"static-etag"' });
+    await h.window.KolaCatalogProbe.run();
+    assert.equal(shardCount(), firstCount, 'snapshotVersion 未变化时不应重载分片');
+    st = h.window.KolaCatalogProbe.state();
+    assert.equal(st.delay, 60000, '非 active 稳态不得进入指数退避');
+    assert.equal(h.window.KolaCatalogFeed, undefined, '非 active 不应生成 live feed');
+  }
+});
+
+test('probeCatalogVersion 对持续不收敛（meta 503 / 目录 503）按 60s→300s 指数退避，恢复后重置 60s', async () => {
+  const fx = buildFixture();
+  const stateBox = { metaOk: false };
+  const { routes } = activeRoutes(fx);
+  for (const file of Object.keys(fx.meta)) {
+    routes['/catalog/meta/' + file] = () => (stateBox.metaOk ? response(fx.meta[file]) : response({ error: 'down' }, 503));
+  }
+  const h = createHarness({ routes });
+
+  await h.window.KolaCatalogProbe.run(); // 模块加载成功但 feed 缺失 -> 不收敛 -> 退避 120s
+  assert.equal(h.window.KolaCatalogProbe.state().delay, 120000);
+  await h.window.KolaCatalogProbe.run(); // -> 240s
+  assert.equal(h.window.KolaCatalogProbe.state().delay, 240000);
+  await h.window.KolaCatalogProbe.run(); // -> min(300000, 480000) = 300s
+  assert.equal(h.window.KolaCatalogProbe.state().delay, 300000);
+
+  // ETag 在失败时被清空
+  assert.equal(h.window.KolaCatalogProbe.state().etag, '');
+
+  stateBox.metaOk = true;
+  await h.window.KolaCatalogProbe.run();
+  const okState = h.window.KolaCatalogProbe.state();
+  assert.equal(okState.delay, 60000, '恢复后延迟重置为 60s');
+  assert.equal(okState.etag, '"etag-1"');
+  assert.equal(h.window.KolaCatalogFeed.version.manifestDigest, fx.digest);
+
+  // 版本未变时稳态 probe 不触发分片重载
+  const shardFetchesBefore = h.fetchCalls.filter((c) => c.pathname.startsWith('/catalog/sources/')).length;
+  await h.window.KolaCatalogProbe.run(); // If-None-Match 未命中 ETag 则走 200 JSON 版本相同分支
+  const shardFetchesAfter = h.fetchCalls.filter((c) => c.pathname.startsWith('/catalog/sources/')).length;
+  assert.equal(shardFetchesAfter, shardFetchesBefore, '版本一致时 probe 不应重载分片');
+
+  // active 版本升级到 generation=8：probe 拉取新版本、原子替换 feed 并收敛
+  const fx2 = buildFixture({ digest: 'c'.repeat(64), generation: 8, snapshotVersion: 'snap-2' });
+  const active2 = activeRoutes(fx2).routes;
+  for (const file of Object.keys(fx2.meta)) routes['/catalog/meta/' + file] = active2['/catalog/meta/' + file];
+  routes['/catalog/index'] = active2['/catalog/index'];
+  routes['/catalog/sources/src1'] = active2['/catalog/sources/src1'];
+  routes['/catalog/version'] = active2['/catalog/version'];
+  await h.window.KolaCatalogProbe.run();
+  const upgraded = h.window.KolaCatalogProbe.state();
+  assert.equal(upgraded.version.manifestDigest, fx2.digest);
+  assert.equal(upgraded.version.generation, 8);
+  assert.equal(upgraded.delay, 60000);
+  assert.equal(h.window.KolaCatalogFeed.version.manifestDigest, fx2.digest);
+});
+
+test('applyCatalogFeed 合并保护：精简或显式 null 的 status.json 保留 linkCheck/ruleset 与 deadUrls，Hero 不退化', async () => {
+  const h = createHarness({ routes: {} });
+  const feedFiles = Object.fromEntries(Object.entries(buildFixture().meta).map(([k, v]) => [k, JSON.parse(v)]));
+  const okFeed = { version: { manifestDigest: 'a'.repeat(64) }, files: feedFiles, stale: false };
+  assert.equal(h.window.KolaFlowHomeFeed.applyCatalogFeed(okFeed), true);
+
+  const minimalFeed = {
+    version: { manifestDigest: 'a'.repeat(64) },
+    files: {
+      ...feedFiles,
+      'status.json': { catalog: { totalModules: 2, totalSources: 1, lastSuccessAt: '2026-12-25T00:00:00Z' }, linkCheck: null },
+      'dead-links.json': undefined,
+    },
+    stale: false,
+  };
+  assert.equal(h.window.KolaFlowHomeFeed.applyCatalogFeed(minimalFeed), true);
+  const state = h.window.KolaFlowHomeFeed.getState();
+  assert.equal(state.status.linkCheck.dead, 2, 'linkCheck 为 null 时保留已有值');
+  assert.equal(state.status.ruleset.totalRulesets, 42);
+  assert.equal(state.status.catalog.lastSuccessAt, '2026-12-25T00:00:00Z');
+  assert.equal(state.deadUrls.size, 1, '缺 dead-links.json 时保留已有死链集合');
+
+  assert.equal(h.document.getElementById('home-hero-title').textContent, '2 模块 · 42 规则集');
+  const html = h.document.getElementById('catalog-updates-panel').innerHTML;
+  assert.ok(html.includes('脚本链接检查') && html.includes('规则集索引'));
+  assert.ok(html.includes('失联 2'));
+});
+
+test('stale feed 保留更新列表可读并展示轻量重试横幅，不清空为整页错误', async () => {
+  const fx = buildFixture();
+  const h = createHarness({ routes: activeRoutes(fx, { metaStatus: 503 }).routes });
+  await h.window.KolaEnsureExternal(); // 先注入一次正常 feed
+  // 手动恢复一份有效 feed 再标记 stale，模拟下一轮 meta 刷新失败
+  const feedFiles = Object.fromEntries(Object.entries(fx.meta).map(([k, v]) => [k, JSON.parse(v)]));
+  h.window.KolaCatalogFeed = { version: { manifestDigest: fx.digest }, files: feedFiles, stale: true };
+
+  h.window.KolaFlowHomeFeed.applyCatalogFeed(h.window.KolaCatalogFeed);
+  const state = h.window.KolaFlowHomeFeed.getState();
+  assert.equal(state.error, true);
+  assert.equal(state.events.length, 2);
+  const html = h.document.getElementById('catalog-updates-panel').innerHTML;
+  assert.ok(html.includes('Alpha') && html.includes('Beta'), 'stale 时仍渲染更新列表');
+  assert.ok(html.includes('最近一次已验证内容') && html.includes('data-cu-retry'));
+  assert.ok(!html.includes('暂未获取到目录更新数据'), 'stale 不应变成空数据错误页');
+
+  // loadIfNeeded 遇到 stale feed 且重拉 meta 仍失败时，同样保留列表 + 横幅
+  await h.window.KolaFlowHomeFeed.loadIfNeeded(true);
+  const after = h.window.KolaFlowHomeFeed.getState();
+  assert.equal(after.loading, false);
+  assert.equal(after.error, true);
+  assert.ok(h.document.getElementById('catalog-updates-panel').innerHTML.includes('Alpha'));
+});
+
+test('身份切换清空旧账号 observedHealth 覆盖并重新拉取，健康数据不串号', async () => {
+  const fx = buildFixture();
+  const { routes } = activeRoutes(fx);
+  let healthA = true;
+  routes['/catalog/health'] = () => (healthA
+    ? response({
+      status: {
+        catalog: { lastCheckedAt: '2026-12-26T00:00:00Z', degradedSources: 3 },
+        linkCheck: { lastSuccessAt: '2026-12-26T00:00:00Z', probed: 100, ok: 1, dead: 999, unknown: 0 },
+      },
+      deadUrls: ['https://example.com/account-a-only.sgmodule'],
+    })
+    : response({ error: 'unauthorized' }, 401));
+  const h = createHarness({ routes });
+  await h.window.KolaFlowHomeFeed.loadIfNeeded();
+  await h.window.KolaFlowHomeFeed.refreshCatalogHealth();
+
+  assert.equal(h.window.KolaFlowHomeFeed.getState().status.linkCheck.dead, 999);
+  assert.ok(h.window.KolaFlowHomeFeed.getState().deadUrls.has('https://example.com/account-a-only.sgmodule'));
+
+  // 切换账号后 health 返回 401：旧账号的观测健康与死链覆盖必须立即消失，回落到公共 feed 基线。
+  healthA = false;
+  h.setUid('userB');
+  h.emit('kolaflow:identity-change', { detail: { uid: 'userB' } });
+
+  const immediate = h.window.KolaFlowHomeFeed.getState();
+  assert.notEqual(immediate.status?.linkCheck?.dead, 999, '切账号后立即丢弃旧健康覆盖');
+  assert.equal(immediate.deadUrls.has('https://example.com/account-a-only.sgmodule'), false);
+  await waitFor(() => {
+    const s = h.window.KolaFlowHomeFeed.getState();
+    return !s.loading && s.events.length === 2;
+  });
+  assert.equal(h.window.KolaFlowHomeFeed.getState().status.linkCheck.dead, 2);
+  assert.ok(!h.document.getElementById('catalog-updates-panel').innerHTML.includes('999'));
+});
+
+test('catalog-updates 的 /catalog/version 与 /catalog/health 遵循 __KOLAFLOW_API_BASE__ 与 QA Bearer token', async () => {
+  const fx = buildFixture();
+  const { routes } = activeRoutes(fx);
+  routes['/catalog/health'] = () => response({ status: { catalog: { lastCheckedAt: '2026-12-26T00:00:00Z' } } });
+  const h = createHarness({ routes, apiBase: 'https://api.staging.example/base/', qaToken: 'qa-secret-token' });
+
+  await h.window.KolaFlowHomeFeed.loadIfNeeded();
+  await waitFor(() => h.fetchCalls.some((c) => c.rawPathname === '/base/catalog/health'));
+
+  const verCalls = h.fetchCalls.filter((c) => c.rawPathname === '/base/catalog/version');
+  const healthCalls = h.fetchCalls.filter((c) => c.rawPathname === '/base/catalog/health');
+  assert.ok(verCalls.length >= 1 && healthCalls.length >= 1);
+  assert.ok(verCalls.every((c) => c.origin === 'https://api.staging.example'));
+  assert.ok(healthCalls.every((c) => c.origin === 'https://api.staging.example'));
+  assert.ok(healthCalls.every((c) => new Headers(c.opts.headers).get('Authorization') === 'Bearer qa-secret-token'));
+});
+
+test('静态更新源在途时 live feed 后到的竞态：静态响应不得覆盖已到达的实时 feed', async () => {
+  const fx = buildFixture();
+  let releaseStatic;
+  const gate = new Promise((resolve) => { releaseStatic = resolve; });
+  const staticStatus = { catalog: { totalModules: 999, lastSuccessAt: '2020-01-01T00:00:00Z' } };
+  const staticChangelog = { events: [{ id: 'static:old', name: 'OldStatic', kind: 'updated', commitDate: '2020-01-01T00:00:00Z' }] };
+
+  const h = createHarness({
+    routes: {
+      '/catalog/version': () => response({ snapshotVersion: 'static-snap', manifestDigest: null, generation: 0 }),
+    },
+  });
+  // 拦截 GitHub raw 静态源请求，挂起直到手动放行
+  const baseFetch = h.window.fetch;
+  h.window.fetch = async (url, opts) => {
+    const u = String(url);
+    if (u.startsWith('https://raw.githubusercontent.com/')) {
+      await gate;
+      if (u.endsWith('/status.json')) return response(staticStatus);
+      if (u.endsWith('/changelog.json')) return response(staticChangelog);
+      return response({}, 200);
+    }
+    return baseFetch(url, opts);
+  };
+
+  const p = h.window.KolaFlowHomeFeed.loadIfNeeded(true);
+  await flushAsync(4);
+
+  // 静态请求在途期间 live feed 到达并广播
+  const feedFiles = Object.fromEntries(Object.entries(fx.meta).map(([k, v]) => [k, JSON.parse(v)]));
+  h.window.KolaCatalogFeed = { version: { manifestDigest: fx.digest, generation: 7 }, files: feedFiles, stale: false };
+  h.emit('kolaflow:catalog-update');
+  releaseStatic();
+  await p;
+  await flushAsync(4);
+
+  const state = h.window.KolaFlowHomeFeed.getState();
+  assert.equal(state.loading, false);
+  assert.deepEqual([...state.events.map((e) => e.id)], ['src1:mod-a', 'src1:mod-b']);
+  assert.equal(state.status.catalog.totalModules, 2);
+});
+
+test('无后端会话或身份校验未通过时（/me 404/401/500）不请求同源 /catalog/*，纯静态子路径也不拉远程', async () => {
+  for (const meStatus of [404, 401, 500]) {
+    const fx = buildFixture();
+    const { routes } = activeRoutes(fx);
+    routes['/me'] = () => response({ error: 'identity unavailable' }, meStatus);
+    const h = createHarness({ routes });
+    await new Promise((r) => setTimeout(r, 30));
+
+    await h.window.KolaCatalogProbe.run();
+    await h.window.KolaFlowHomeFeed.loadIfNeeded(true);
+    await h.window.KolaFlowHomeFeed.refreshCatalogHealth();
+    h.window.dispatchEvent({ type: 'pageshow', persisted: true });
+    h.emit('kolaflow:identity-change', { detail: { uid: null } });
+    await new Promise((r) => setTimeout(r, 30));
+    await h.window.KolaCatalogProbe.run();
+
+    const sameOriginCatalog = h.fetchCalls.filter((c) => c.origin === 'https://app.test' && c.pathname.startsWith('/catalog/'));
+    assert.deepEqual(sameOriginCatalog, [], `/me=${meStatus} 不应发出同源 /catalog 请求`);
+    assert.equal(h.window.KolaCatalogFeed ?? null, null, `/me=${meStatus} 不应发布 live feed`);
+  }
+});
+
+test('已验证非会员会话（whitelisted=false）仍可探测 /catalog/version 稳态且不退避', async () => {
+  const fx = buildFixture({ active: false, snapshotVersion: 'static-snap' });
+  const { routes } = activeRoutes(fx);
+  routes['/me'] = () => response({ uid: '123456', whitelisted: false });
+  routes['/catalog/version'] = () => response(
+    { schemaVersion: 1, snapshotVersion: 'static-snap', manifestDigest: null, generation: 0 },
+    200,
+    { ETag: '"static-etag"' },
+  );
+  const h = createHarness({ routes });
+  await h.window.KolaCatalogProbe.run();
+  const versionCalls = h.fetchCalls.filter((c) => c.pathname === '/catalog/version');
+  assert.ok(versionCalls.length >= 1, '非会员已登录会话应请求 /catalog/version');
+  assert.equal(h.window.KolaCatalogProbe.state().delay, 60000);
+  assert.equal(h.window.KolaCatalogProbe.state().version.snapshotVersion, 'static-snap');
+});

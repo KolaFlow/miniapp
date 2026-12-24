@@ -1771,18 +1771,22 @@
       const headers=extCatalogETag?{'If-None-Match':extCatalogETag}:{};
       const r=await fetch(apiBase+'/catalog/version',apiFetchOptions({cache:'no-cache',headers}));
       if(!identityStillValid(identity))return;
-      if(r.status===304){extProbeDelay=60000;return;}
+      if(r.status===304){extProbeDelay=60000;window.dispatchEvent(new Event("kolaflow:catalog-health-check"));return;}
       if(!r.ok)throw Error('version check '+r.status);
       const v=await r.json();
       if(!identityStillValid(identity))return;
       if(!extCatalogVersion||v.manifestDigest!==extCatalogVersion.manifestDigest||v.generation!==extCatalogVersion.generation||v.snapshotVersion!==extCatalogVersion.snapshotVersion){
-        if(!extLoadPromise)await loadExternal(true);
+        await (extLoadPromise||loadExternal(true));
       }
       if(extCatalogVersion&&v.manifestDigest===extCatalogVersion.manifestDigest&&v.generation===extCatalogVersion.generation&&v.snapshotVersion===extCatalogVersion.snapshotVersion){
+        if(v.manifestDigest&&window.KolaCatalogFeed?.version?.manifestDigest!==v.manifestDigest) {
+          await (extLoadPromise||loadExternal(true));
+          if(window.KolaCatalogFeed?.version?.manifestDigest!==v.manifestDigest)throw Error('catalog feed unavailable');
+        }
         extCatalogETag=r.headers.get('ETag')||'';
         extProbeDelay=60000;
-      }
-    }catch{extProbeDelay=Math.min(300000,extProbeDelay*2);}
+      }else throw Error('catalog refresh did not converge');
+    }catch{extCatalogETag='';extProbeDelay=Math.min(300000,extProbeDelay*2);}
     finally{extProbeRunning=false;scheduleCatalogProbe();}
   }
   document.addEventListener('visibilitychange',()=>{
@@ -2951,7 +2955,9 @@
     </div>`;
   }
 
+  window.KolaEnsureExternal = () => extLoadPromise || loadExternal(true);
   function loadExternal(force) {
+    if(extLoadPromise)return extLoadPromise;
     const snapshot = takeIdentity();
     const initialIdentity = !snapshot.uid && snapshot.request <= 1;
     const externalIdentityValid = () => identityStillValid(snapshot) || Boolean(
@@ -3003,13 +3009,21 @@
           }
           return parsed;
         };
-        const list = await window.KolaCatalog.loadCatalog(fetchList);
+        let list;
+        for(let attempt=0;attempt<2;attempt++){
+          try{list=await window.KolaCatalog.loadCatalog(fetchList);break;}
+          catch(err){if(attempt||!(/HTTP 409|generation changed/.test(err.message)))throw err;}
+        }
         if (request !== extLoadRequest || !externalIdentityValid()) return extAll;
         extSnapshotStale = false;
         extAll = list;
         extCatalogVersion=list.catalogVersion||null;
         if(list.catalogMeta) {
           window.KolaCatalogFeed={version:extCatalogVersion,files:list.catalogMeta};
+          window.dispatchEvent(new Event('kolaflow:catalog-update'));
+        }else if(list.catalogVersion?.manifestDigest){
+          // Preserve prior complete feed, explicitly mark that it is stale.
+          if(window.KolaCatalogFeed)window.KolaCatalogFeed={...window.KolaCatalogFeed,stale:true};
           window.dispatchEvent(new Event('kolaflow:catalog-update'));
         }
         // A previously displayed detail must not retain revoked or changed raw actions.

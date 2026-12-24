@@ -132,12 +132,20 @@
       (byId.get(id).legacyIds ||= []).push(alias);
     }
     if (digest) {
-      // Metadata belongs to the same immutable generation; no partial commit.
-      const files=['status.json','changelog.json','authors.json','module-notes.json'];
-      const meta=await Promise.all(files.map(file=>get('/catalog/meta/'+file+'?digest='+digest)));
+      // Optional feed is independently atomic; a failed feed must not veto valid modules.
+      const files=['status.json','changelog.json','authors.json','module-notes.json','dead-links.json'];
+      try {
+        const meta=await Promise.all(files.map(file=>{
+          const expected=index.metaFiles?.[file];
+          if(!/^[a-f0-9]{64}$/.test(expected||''))throw Error('missing meta digest');
+          return get('/catalog/meta/'+file+'?digest='+digest,expected);
+        }));
+        Object.defineProperty(list,'catalogMeta',{value:Object.fromEntries(files.map((f,i)=>[f,meta[i]]))});
+      } catch (_) {
+        Object.defineProperty(list,'catalogMetaUnavailable',{value:true});
+      }
       const latest=await get('/catalog/version');
       if(latest.manifestDigest!==digest||latest.generation!==index.generation)throw Error('catalog generation changed');
-      Object.defineProperty(list,'catalogMeta',{value:Object.fromEntries(files.map((f,i)=>[f,meta[i]]))});
     }
     Object.defineProperty(list,'catalogVersion',{value:{manifestDigest:digest||null,generation:index.generation||0,snapshotVersion:index.snapshotVersion}});
     return list;

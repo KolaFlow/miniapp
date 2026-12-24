@@ -578,26 +578,48 @@
     return typeof window === 'undefined' || window.__KOLAFLOW_REMOTE_FALLBACK__ !== false;
   }
 
+  // Monitoring observations are not a business generation. Only merge explicit health fields.
+  let observedHealth=null;
+  async function refreshCatalogHealth(){
+    try{
+      const resp=await fetch('/catalog/health',{cache:'no-cache',credentials:'same-origin'});
+      if(!resp.ok)return;
+      const h=await resp.json();
+      if(!h.status?.catalog?.lastCheckedAt)return;
+      if(observedHealth&&Date.parse(h.status.catalog.lastCheckedAt)<Date.parse(observedHealth.status.catalog.lastCheckedAt))return;
+      observedHealth=h;
+      if(window.KolaCatalogFeed)applyCatalogFeed(window.KolaCatalogFeed);
+    }catch(_){}
+  }
   function applyCatalogFeed(feed) {
     if(!feed?.files)return false;
     const f=feed.files,events=f['changelog.json']?.events;
     if(!f['status.json']||!Array.isArray(events)||!f['authors.json']||!f['module-notes.json'])return false;
     const bySource=new Map();
     for(const prof of Object.values(f['authors.json'].authors||{}))for(const sid of prof?.sources||[])bySource.set(sid,prof);
-    state.status=f['status.json'];
+    state.status={...state.status,...f['status.json'],catalog:{...state.status?.catalog,...f['status.json'].catalog}};
     state.events=[...events].sort((a,b)=>eventTimestamp(b)-eventTimestamp(a));
     state.authorsBySource=bySource;
-    state.deadUrls=new Set();
+    if(Array.isArray(f['dead-links.json']?.deadUrls))state.deadUrls=new Set(f['dead-links.json'].deadUrls);
+    if(observedHealth){
+      const health=observedHealth.status,cat=health.catalog;
+      if(Date.parse(cat.lastCheckedAt)>=Date.parse(state.status.catalog?.lastCheckedAt||0)){
+        for(const key of ['lastCheckedAt','lastSuccessAt','fallbackSources','isolatedSources','degradedSources'])
+          if(Object.hasOwn(cat,key))state.status.catalog[key]=cat[key];
+        for(const key of ['linkCheck','ruleset'])if(health[key])state.status[key]=health[key];
+        if(Array.isArray(observedHealth.deadUrls))state.deadUrls=new Set(observedHealth.deadUrls);
+      }
+    }
     const notes=f['module-notes.json'];
     state.notesById=new Map(Object.entries(notes.notes||{}));
-    state.loadedAt=Date.now();state.error=false;
+    state.loadedAt=Date.now();state.error=Boolean(feed.stale);
     render();renderHomeRecentFromFeed();
     return true;
   }
   async function loadIfNeeded(force = false) {
     const host = document.getElementById('catalog-updates-panel');
     if (!host || state.loading) return;
-    if(applyCatalogFeed(window.KolaCatalogFeed))return;
+    if(!force&&!window.KolaCatalogFeed?.stale&&applyCatalogFeed(window.KolaCatalogFeed)){ void refreshCatalogHealth();return;}
     if (!remoteAllowed()) {
       state.loading = false;
       state.error = false;
@@ -616,7 +638,14 @@
     render();
     try {
       const version=await fetch('/catalog/version',{cache:'no-cache',credentials:'same-origin'});
-      if(version.ok && (await version.json()).manifestDigest)return;
+      const current=version.ok?await version.json():null;
+      if(current?.manifestDigest){
+        void refreshCatalogHealth();
+        if(window.KolaCatalogFeed?.version?.manifestDigest!==current.manifestDigest || window.KolaCatalogFeed?.stale)
+          await window.KolaEnsureExternal?.();
+        if(window.KolaCatalogFeed?.version?.manifestDigest===current.manifestDigest && !window.KolaCatalogFeed.stale && applyCatalogFeed(window.KolaCatalogFeed))return;
+        throw Error('catalog feed unavailable');
+      }
       if(!version.ok && version.status!==404)throw Error('catalog version unavailable');
       const [stResp, clResp, deadResp, authorsResp, notesResp] = await Promise.all([
         fetch(BASE + 'status.json', { cache: 'no-cache' }),
@@ -799,7 +828,9 @@
     obs.observe(surge, { attributes: true, attributeFilter: ['hidden'] });
   }
 
-  window.addEventListener('kolaflow:catalog-update',()=>applyCatalogFeed(window.KolaCatalogFeed));
+  window.addEventListener('kolaflow:catalog-update',()=>{applyCatalogFeed(window.KolaCatalogFeed);void refreshCatalogHealth();});
+  window.addEventListener('kolaflow:identity-change',()=>{observedHealth=null;});
+  window.addEventListener('kolaflow:catalog-health-check',()=>{if(window.KolaCatalogFeed)void refreshCatalogHealth();});
   window.addEventListener('kolaflow:identity-change', () => {
     render();
   });

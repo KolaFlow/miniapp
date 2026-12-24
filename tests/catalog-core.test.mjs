@@ -370,7 +370,7 @@ test('live catalog pins shards and feed to one manifest and rejects a generation
   const digest='a'.repeat(64), sha='b'.repeat(64);
   const requests=[];
   const index={schemaVersion:1,snapshotVersion:'snap-1',manifestDigest:digest,generation:4,
-    shards:[{sourceId:'demo',count:1,sha256:sha}]};
+    shards:[{sourceId:'demo',count:1,sha256:sha}],metaFiles:Object.fromEntries(['status.json','changelog.json','authors.json','module-notes.json','dead-links.json'].map(f=>[f,sha]))};
   const page={v:1,sourceId:'demo',fields:['sourceId','id','name','rawUrl','reviewStatus'],
     rows:[['demo','demo:a','A','https://raw.githubusercontent.com/demo/repo/main/a.sgmodule','approved']]};
   const get=async (url,expected)=>{
@@ -384,6 +384,9 @@ test('live catalog pins shards and feed to one manifest and rejects a generation
   const list=await catalog.loadCatalog(get);
   assert.equal(list.catalogVersion.generation,4);
   assert.deepEqual(requests[1],['/catalog/sources/demo?digest='+digest,sha]);
-  assert.equal(Object.keys(list.catalogMeta).length,4);
+  assert.equal(Object.keys(list.catalogMeta).length,5);
+  assert.ok(requests.filter(([url])=>url.startsWith('/catalog/meta/')).every(([,expected])=>expected===sha));
+  const degraded=await catalog.loadCatalog(async (url,v)=>url.includes('/catalog/meta/')?Promise.reject(Error('offline')):get(url,v));
+  assert.equal(degraded.length,1);assert.equal(degraded.catalogMetaUnavailable,true);assert.equal(degraded.catalogMeta,undefined);
   await assert.rejects(catalog.loadCatalog(async (url,v)=>url==='/catalog/version'?{manifestDigest:digest,generation:5}:get(url,v)),/generation changed/);
 });

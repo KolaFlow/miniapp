@@ -9,6 +9,22 @@
   const RULESETS_URL = 'https://raw.githubusercontent.com/KolaFlow/catalog/main/rulesets/dist/ruleset-index.json';
   const CACHE_MS = 5 * 60 * 1000;
   const PAGE_STEP = 20;
+  const apiBase = (() => {
+    if (typeof window !== 'undefined' && typeof window.__KOLAFLOW_API_BASE__ === 'string' && window.__KOLAFLOW_API_BASE__.trim()) {
+      return window.__KOLAFLOW_API_BASE__.trim().replace(/\/+$/, '');
+    }
+    return (typeof location !== 'undefined' && typeof location.origin === 'string') ? location.origin : '';
+  })();
+
+  function apiFetchOptions(base = {}) {
+    const qaToken = (typeof window !== 'undefined' && typeof window.__KOLAFLOW_QA_TOKEN__ === 'string')
+      ? window.__KOLAFLOW_QA_TOKEN__.trim()
+      : '';
+    if (!qaToken) return { credentials: 'same-origin', ...base };
+    const headers = new Headers(base.headers || undefined);
+    headers.set('Authorization', `Bearer ${qaToken}`);
+    return { ...base, credentials: 'omit', headers };
+  }
   const READ_KEY_PREFIX = 'kolaflow:updates:lastReadAt:';
   const UID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -493,14 +509,22 @@
     } else if (state.loading && !state.status && !state.events.length) {
       body = '<p class="cu-empty">正在读取目录同步状态…</p>';
     } else if (state.error && !state.status && !state.events.length) {
-      body = '<p class="cu-empty">暂未获取到目录更新数据，稍后重试。</p>';
+      body = '<div class="cu-empty" role="alert"><p>暂未获取到目录更新数据，稍后重试。</p><button class="cu-link-btn" type="button" data-cu-retry>重试</button></div>';
     } else if (state.tab === 'following') {
       body = renderFollowingTab();
     } else {
       body = renderModulesTab();
     }
+    const staleNotice = state.error && body && (state.tab === 'modules' || state.tab === 'following') &&
+      (state.status || state.events.length)
+      ? '<p class="cu-note" role="status">目录更新数据暂未同步到最新版本，当前展示最近一次已验证内容。<button class="cu-link-btn" type="button" data-cu-retry>重试</button></p>'
+      : '';
 
-    host.innerHTML = seg + body;
+    host.innerHTML = seg + staleNotice + body;
+
+    for (const retryBtn of host.querySelectorAll('[data-cu-retry]')) {
+      retryBtn.addEventListener('click', () => { void loadIfNeeded(true); });
+    }
 
     for (const btn of host.querySelectorAll('[data-cu-tab]')) {
       btn.addEventListener('click', () => {
@@ -580,12 +604,15 @@
 
   // Monitoring observations are not a business generation. Only merge explicit health fields.
   let observedHealth=null;
+  let healthRequestId=0;
+  let loadGeneration=0;
   async function refreshCatalogHealth(){
+    const requestId=++healthRequestId;
     try{
-      const resp=await fetch('/catalog/health',{cache:'no-cache',credentials:'same-origin'});
+      const resp=await fetch(apiBase+'/catalog/health',apiFetchOptions({cache:'no-cache'}));
       if(!resp.ok)return;
       const h=await resp.json();
-      if(!h.status?.catalog?.lastCheckedAt)return;
+      if(requestId!==healthRequestId||!h.status?.catalog?.lastCheckedAt)return;
       if(observedHealth&&Date.parse(h.status.catalog.lastCheckedAt)<Date.parse(observedHealth.status.catalog.lastCheckedAt))return;
       observedHealth=h;
       if(window.KolaCatalogFeed)applyCatalogFeed(window.KolaCatalogFeed);
@@ -597,13 +624,18 @@
     if(!f['status.json']||!Array.isArray(events)||!f['authors.json']||!f['module-notes.json'])return false;
     const bySource=new Map();
     for(const prof of Object.values(f['authors.json'].authors||{}))for(const sid of prof?.sources||[])bySource.set(sid,prof);
-    state.status={...state.status,...f['status.json'],catalog:{...state.status?.catalog,...f['status.json'].catalog}};
+    const nextStatus={...state.status,...f['status.json'],catalog:{...state.status?.catalog,...f['status.json'].catalog}};
+    for(const key of ['linkCheck','ruleset'])
+      if(nextStatus[key]==null&&state.status?.[key])nextStatus[key]=state.status[key];
+    state.status=nextStatus;
     state.events=[...events].sort((a,b)=>eventTimestamp(b)-eventTimestamp(a));
     state.authorsBySource=bySource;
     if(Array.isArray(f['dead-links.json']?.deadUrls))state.deadUrls=new Set(f['dead-links.json'].deadUrls);
     if(observedHealth){
       const health=observedHealth.status,cat=health.catalog;
-      if(Date.parse(cat.lastCheckedAt)>=Date.parse(state.status.catalog?.lastCheckedAt||0)){
+      const obsMs=Date.parse(cat.lastCheckedAt||''),curMs=Date.parse(state.status.catalog?.lastCheckedAt||'');
+      if(!Number.isFinite(curMs)||(Number.isFinite(obsMs)&&obsMs>=curMs)){
+        state.status.catalog={...state.status.catalog};
         for(const key of ['lastCheckedAt','lastSuccessAt','fallbackSources','isolatedSources','degradedSources'])
           if(Object.hasOwn(cat,key))state.status.catalog[key]=cat[key];
         for(const key of ['linkCheck','ruleset'])if(health[key])state.status[key]=health[key];
@@ -619,6 +651,7 @@
   async function loadIfNeeded(force = false) {
     const host = document.getElementById('catalog-updates-panel');
     if (!host || state.loading) return;
+    const gen = loadGeneration;
     if(!force&&!window.KolaCatalogFeed?.stale&&applyCatalogFeed(window.KolaCatalogFeed)){ void refreshCatalogHealth();return;}
     if (!remoteAllowed()) {
       state.loading = false;
@@ -628,7 +661,7 @@
       renderHomeRecentFromFeed();
       return;
     }
-    if (!force && state.loadedAt && Date.now() - state.loadedAt < CACHE_MS) {
+    if (!force && state.loadedAt && Date.now() - state.loadedAt < CACHE_MS && !window.KolaCatalogFeed?.stale) {
       render();
       return;
     }
@@ -636,14 +669,18 @@
     state.loading = true;
     state.error = false;
     render();
+    let liveExpected = false;
     try {
-      const version=await fetch('/catalog/version',{cache:'no-cache',credentials:'same-origin'});
+      const version=await fetch(apiBase+'/catalog/version',apiFetchOptions({cache:'no-cache'}));
       const current=version.ok?await version.json():null;
+      if(gen!==loadGeneration)return;
       if(current?.manifestDigest){
+        liveExpected = true;
         void refreshCatalogHealth();
         if(window.KolaCatalogFeed?.version?.manifestDigest!==current.manifestDigest || window.KolaCatalogFeed?.stale)
           await window.KolaEnsureExternal?.();
-        if(window.KolaCatalogFeed?.version?.manifestDigest===current.manifestDigest && !window.KolaCatalogFeed.stale && applyCatalogFeed(window.KolaCatalogFeed))return;
+        if(gen!==loadGeneration)return;
+        if(window.KolaCatalogFeed?.version?.manifestDigest===current.manifestDigest && applyCatalogFeed(window.KolaCatalogFeed))return;
         throw Error('catalog feed unavailable');
       }
       if(!version.ok && version.status!==404)throw Error('catalog version unavailable');
@@ -654,7 +691,8 @@
         fetch(CATALOG_ROOT + 'authors.json', { cache: 'no-cache' }).catch(() => null),
         fetch(BASE + 'module-notes.json', { cache: 'no-cache' }).catch(() => null),
       ]);
-      if(applyCatalogFeed(window.KolaCatalogFeed))return;
+      if(gen!==loadGeneration)return;
+      if(!window.KolaCatalogFeed?.stale&&applyCatalogFeed(window.KolaCatalogFeed))return;
       if (stResp.ok) state.status = await stResp.json();
       if (clResp.ok) {
         const cl = await clResp.json();
@@ -678,16 +716,21 @@
         const nd = await notesResp.json();
         state.notesById = new Map(Object.entries(nd?.notes || {}));
       }
+      if(gen!==loadGeneration)return;
       if (!stResp.ok && !clResp.ok) state.error = true;
       else state.loadedAt = Date.now();
     } catch (_) {
-      state.error = true;
+      if(gen===loadGeneration)state.error = true;
     } finally {
-      state.loading = false;
-      // Static requests may have started before a live version became available.
-      if(!applyCatalogFeed(window.KolaCatalogFeed)){
-        render();
-        renderHomeRecentFromFeed();
+      if(gen===loadGeneration){
+        state.loading = false;
+        // Static requests may have started before a live version became available.
+        const feed=window.KolaCatalogFeed;
+        const canApplyFeed=feed&&(!feed.stale||liveExpected);
+        if(!canApplyFeed||!applyCatalogFeed(feed)){
+          render();
+          renderHomeRecentFromFeed();
+        }
       }
     }
   }
@@ -813,6 +856,10 @@
       if (state.events.length) renderHomeRecentFromFeed();
       else void loadIfNeeded();
     },
+    loadIfNeeded,
+    applyCatalogFeed,
+    refreshCatalogHealth,
+    getState: () => state,
   };
 
   function watchSurgeTab() {
@@ -829,10 +876,19 @@
   }
 
   window.addEventListener('kolaflow:catalog-update',()=>{applyCatalogFeed(window.KolaCatalogFeed);void refreshCatalogHealth();});
-  window.addEventListener('kolaflow:identity-change',()=>{observedHealth=null;});
   window.addEventListener('kolaflow:catalog-health-check',()=>{if(window.KolaCatalogFeed)void refreshCatalogHealth();});
   window.addEventListener('kolaflow:identity-change', () => {
+    observedHealth=null;
+    healthRequestId+=1;
+    loadGeneration+=1;
+    state.loading=false;
+    state.error=false;
+    const base=window.KolaCatalogFeed?.files?.['status.json'];
+    state.status=base?{...base,catalog:{...(base.catalog||{})}}:null;
+    const dead=window.KolaCatalogFeed?.files?.['dead-links.json']?.deadUrls;
+    state.deadUrls=new Set(Array.isArray(dead)?dead:[]);
     render();
+    void loadIfNeeded(true);
   });
 
   if (document.readyState === 'loading') {

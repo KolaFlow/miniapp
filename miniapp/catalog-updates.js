@@ -9,7 +9,8 @@
   const RULESETS_URL = 'https://raw.githubusercontent.com/KolaFlow/catalog/main/rulesets/dist/ruleset-index.json';
   const CACHE_MS = 5 * 60 * 1000;
   const PAGE_STEP = 20;
-  const READ_KEY = 'kolaflow:updates:lastReadAt';
+  const READ_KEY_PREFIX = 'kolaflow:updates:lastReadAt:';
+  const UID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
   const SECTION_LABELS = {
     Rule: '规则',
@@ -92,9 +93,27 @@
     return `${d.getUTCFullYear()}.${pad(d.getUTCMonth() + 1)}.${pad(d.getUTCDate())}`;
   }
 
-  function getLastReadAt() {
+  function currentVerifiedUid() {
     try {
-      const v = Number(localStorage.getItem(READ_KEY) || 0);
+      const api = window.KolaFlowShelf;
+      if (!api || typeof api.uid !== 'function') return null;
+      const uid = api.uid();
+      return typeof uid === 'string' && UID_RE.test(uid) ? uid : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function readKeyForCurrentUser() {
+    const uid = currentVerifiedUid();
+    return uid ? READ_KEY_PREFIX + uid : null;
+  }
+
+  function getLastReadAt() {
+    const key = readKeyForCurrentUser();
+    if (!key) return 0;
+    try {
+      const v = Number(localStorage.getItem(key) || 0);
       return Number.isFinite(v) ? v : 0;
     } catch (_) {
       return 0;
@@ -102,33 +121,21 @@
   }
 
   function markAllRead() {
+    const key = readKeyForCurrentUser();
+    if (!key) return;
     try {
-      localStorage.setItem(READ_KEY, String(Date.now()));
+      localStorage.setItem(key, String(Date.now()));
     } catch (_) { /* ignore quota */ }
     render();
   }
 
   function getFollowedIDs() {
     const ids = new Set();
+    if (!currentVerifiedUid()) return ids;
     try {
       if (window.KolaFlowShelf && typeof window.KolaFlowShelf.ids === 'function') {
         for (const id of window.KolaFlowShelf.ids('following') || []) {
           if (id) ids.add(String(id));
-        }
-      }
-      for (let i = 0; i < localStorage.length; i += 1) {
-        const key = localStorage.key(i) || '';
-        if (!key.includes('shelf') && !key.includes('follow')) continue;
-        const raw = localStorage.getItem(key);
-        if (!raw || raw[0] !== '{') continue;
-        const parsed = JSON.parse(raw);
-        for (const listKey of ['following', 'follows', 'subscribed']) {
-          if (Array.isArray(parsed?.[listKey])) {
-            for (const it of parsed[listKey]) {
-              const id = typeof it === 'string' ? it : it?.id;
-              if (id) ids.add(String(id));
-            }
-          }
         }
       }
     } catch (_) { /* ignore storage errors */ }
@@ -322,6 +329,15 @@
   }
 
   function renderFollowingTab() {
+    const uid = currentVerifiedUid();
+    if (!uid) {
+      return `
+        <div class="cu-section-head">
+          <p class="cu-section-title">关注更新</p>
+        </div>
+        <p class="cu-empty">验证身份后可查看你的关注更新，不同账号的数据严格隔离。</p>
+      `;
+    }
     const followed = getFollowedIDs();
     const lastReadAt = getLastReadAt();
     const mine = state.events.filter((ev) => followed.has(ev.id));
@@ -726,6 +742,10 @@
     });
     obs.observe(surge, { attributes: true, attributeFilter: ['hidden'] });
   }
+
+  window.addEventListener('kolaflow:identity-change', () => {
+    render();
+  });
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', watchSurgeTab, { once: true });

@@ -149,6 +149,9 @@
       extDetailConfigSnapshot = null;
       extDetailRequest++;
     }
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('kolaflow:identity-change', { detail: { uid: next } }));
+    }
     return true;
   }
 
@@ -645,6 +648,13 @@
       });
     }
     return shelfStateInstance;
+  }
+
+  if (typeof window !== 'undefined') {
+    window.KolaFlowShelf = {
+      uid: () => (hasVerifiedIdentity() ? verifiedUid : null),
+      ids: (kind) => (hasVerifiedIdentity() ? shelfState().ids(kind) : []),
+    };
   }
 
   function shelfAuthorKey(value) {

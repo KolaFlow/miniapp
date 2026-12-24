@@ -655,8 +655,11 @@
       state.error = true;
     } finally {
       state.loading = false;
-      render();
-      renderHomeRecentFromFeed();
+      // Static requests may have started before a live version became available.
+      if(!applyCatalogFeed(window.KolaCatalogFeed)){
+        render();
+        renderHomeRecentFromFeed();
+      }
     }
   }
 

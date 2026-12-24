@@ -6065,6 +6065,10 @@
     const next = btn.getAttribute('data-view');
     if (next === view) {
       haptic('selection');
+      if (next === 'explore' && window.__tideExplore && typeof window.__tideExplore.reset === 'function') {
+        window.__tideExplore.reset();
+        window.__tideExplore.syncURL?.(false);
+      }
       window.scrollTo({ top: 0, behavior: reduceMotion?.matches ? 'auto' : 'smooth' });
       return;
     }

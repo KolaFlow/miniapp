@@ -150,7 +150,7 @@
       extDetailRequest++;
     }
     if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
-      window.dispatchEvent(new CustomEvent('kolaflow:identity-change', { detail: { uid: next } }));
+      window.dispatchEvent(new CustomEvent('kolaflow:identity-change', { detail: { uid: next, initial: !hadOwner } }));
     }
     return true;
   }
@@ -1781,11 +1781,15 @@
   }
   async function probeCatalogVersion() {
     if(extProbeRunning||document.hidden||sessionExpired)return;
+    await identityReady;
+    if(extProbeRunning||document.hidden||sessionExpired)return;
+    if(identityState!=='member'&&identityState!=='nonmember'){scheduleCatalogProbe();return;}
     extProbeRunning=true;
     const identity=takeIdentity();
     try{
       const headers=extCatalogETag?{'If-None-Match':extCatalogETag}:{};
-      const r=await fetch(apiBase+'/catalog/version',apiFetchOptions({cache:'no-cache',headers}));
+      const r=await fetchCatalogVersion({cache:'no-cache',headers});
+      if(!r){extProbeDelay=60000;return;}
       if(!identityStillValid(identity))return;
       if(r.status===304){extProbeDelay=60000;window.dispatchEvent(new Event("kolaflow:catalog-health-check"));return;}
       if(!r.ok)throw Error('version check '+r.status);
@@ -1806,6 +1810,13 @@
     }catch{extCatalogETag='';extProbeDelay=Math.min(300000,extProbeDelay*2);}
     finally{extProbeRunning=false;scheduleCatalogProbe();}
   }
+  // /catalog/version 只存在于有后端会话的 Worker API；纯静态托管或身份校验未通过时不发请求，避免静态模式 404。
+  async function fetchCatalogVersion(baseOptions = {}) {
+    await identityReady;
+    if (sessionExpired || (identityState !== 'member' && identityState !== 'nonmember')) return null;
+    return fetch(apiBase + '/catalog/version', apiFetchOptions(baseOptions));
+  }
+  window.KolaFetchCatalogVersion = fetchCatalogVersion;
   window.KolaCatalogProbe = {
     run: () => probeCatalogVersion(),
     state: () => ({ version: extCatalogVersion, delay: extProbeDelay, etag: extCatalogETag }),
@@ -1814,8 +1825,9 @@
     clearTimeout(extProbeTimer);
     if(!document.hidden)void probeCatalogVersion();
   });
-  window.addEventListener('pageshow',()=>void probeCatalogVersion());
-  window.addEventListener('kolaflow:identity-change',()=>{
+  window.addEventListener('pageshow',(ev)=>{if(ev?.persisted)void probeCatalogVersion();});
+  window.addEventListener('kolaflow:identity-change',(ev)=>{
+    if(ev?.detail?.initial)return;
     extCatalogETag='';extCatalogVersion=null;window.KolaCatalogFeed=null;
     void probeCatalogVersion();
   });

@@ -190,6 +190,7 @@ function createHarness({ routes = {}, apiBase = '', qaToken = '', uid = 'userA' 
   const storage = new Map();
   const apiPrefix = apiBase ? new URL(apiBase).pathname.replace(/\/+$/, '') : '';
 
+  if (!Object.hasOwn(routes, '/me')) routes['/me'] = () => response({ uid: '123456', whitelisted: true });
   const sandbox = {
     console,
     crypto: webcrypto,
@@ -662,4 +663,43 @@ test('静态更新源在途时 live feed 后到的竞态：静态响应不得覆
   assert.equal(state.loading, false);
   assert.deepEqual([...state.events.map((e) => e.id)], ['src1:mod-a', 'src1:mod-b']);
   assert.equal(state.status.catalog.totalModules, 2);
+});
+
+test('无后端会话或身份校验未通过时（/me 404/401/500）不请求同源 /catalog/*，纯静态子路径也不拉远程', async () => {
+  for (const meStatus of [404, 401, 500]) {
+    const fx = buildFixture();
+    const { routes } = activeRoutes(fx);
+    routes['/me'] = () => response({ error: 'identity unavailable' }, meStatus);
+    const h = createHarness({ routes });
+    await new Promise((r) => setTimeout(r, 30));
+
+    await h.window.KolaCatalogProbe.run();
+    await h.window.KolaFlowHomeFeed.loadIfNeeded(true);
+    await h.window.KolaFlowHomeFeed.refreshCatalogHealth();
+    h.window.dispatchEvent({ type: 'pageshow', persisted: true });
+    h.emit('kolaflow:identity-change', { detail: { uid: null } });
+    await new Promise((r) => setTimeout(r, 30));
+    await h.window.KolaCatalogProbe.run();
+
+    const sameOriginCatalog = h.fetchCalls.filter((c) => c.origin === 'https://app.test' && c.pathname.startsWith('/catalog/'));
+    assert.deepEqual(sameOriginCatalog, [], `/me=${meStatus} 不应发出同源 /catalog 请求`);
+    assert.equal(h.window.KolaCatalogFeed ?? null, null, `/me=${meStatus} 不应发布 live feed`);
+  }
+});
+
+test('已验证非会员会话（whitelisted=false）仍可探测 /catalog/version 稳态且不退避', async () => {
+  const fx = buildFixture({ active: false, snapshotVersion: 'static-snap' });
+  const { routes } = activeRoutes(fx);
+  routes['/me'] = () => response({ uid: '123456', whitelisted: false });
+  routes['/catalog/version'] = () => response(
+    { schemaVersion: 1, snapshotVersion: 'static-snap', manifestDigest: null, generation: 0 },
+    200,
+    { ETag: '"static-etag"' },
+  );
+  const h = createHarness({ routes });
+  await h.window.KolaCatalogProbe.run();
+  const versionCalls = h.fetchCalls.filter((c) => c.pathname === '/catalog/version');
+  assert.ok(versionCalls.length >= 1, '非会员已登录会话应请求 /catalog/version');
+  assert.equal(h.window.KolaCatalogProbe.state().delay, 60000);
+  assert.equal(h.window.KolaCatalogProbe.state().version.snapshotVersion, 'static-snap');
 });

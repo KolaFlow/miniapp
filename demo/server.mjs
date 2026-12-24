@@ -263,9 +263,17 @@ export function createDemoServer({ root = DEFAULT_ROOT } = {}) {
         }).filter(Boolean);
         const keys = Object.keys(entries[0]);
         if (pathname === '/catalog/index') {
-          sendJson(res, 200, { schemaVersion: 1, legacyAliases: aliases, shards: [{ sourceId: 'demo', count: entries.length }] });
+          sendJson(res, 200, { schemaVersion: 1, snapshotVersion: 'demo-snapshot-v1', legacyAliases: aliases, shards: [{ sourceId: 'demo', count: entries.length }] });
         } else if (pathname === '/catalog/sources/demo') {
           sendJson(res, 200, { v: 1, sourceId: 'demo', fields: keys, rows: entries.map(item => keys.map(k => item[k])) });
+        } else if (pathname === '/catalog/version') {
+          const etag = '"demo-snapshot-v1:0"';
+          if (req.headers['if-none-match'] === etag) {
+            res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' });
+            res.end();
+          } else {
+            sendJson(res, 200, { schemaVersion: 1, snapshotVersion: 'demo-snapshot-v1', manifestDigest: null, generation: 0 }, { ETag: etag, 'Cache-Control': 'no-cache' });
+          }
         } else {
           const item = entries.find(x => x.id === url.searchParams.get('id'));
           if (!item || pathname.startsWith('/catalog/')) sendJson(res, 404, { error: 'not_found' });

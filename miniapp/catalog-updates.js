@@ -607,6 +607,7 @@
   let healthRequestId=0;
   let loadGeneration=0;
   async function refreshCatalogHealth(){
+    if(!window.KolaCatalogFeed?.version?.manifestDigest)return;
     const requestId=++healthRequestId;
     try{
       const resp=await fetch(apiBase+'/catalog/health',apiFetchOptions({cache:'no-cache'}));
@@ -671,8 +672,10 @@
     render();
     let liveExpected = false;
     try {
-      const version=await fetch(apiBase+'/catalog/version',apiFetchOptions({cache:'no-cache'}));
-      const current=version.ok?await version.json():null;
+      const version=typeof window.KolaFetchCatalogVersion==='function'
+        ?await window.KolaFetchCatalogVersion({cache:'no-cache'})
+        :await fetch(apiBase+'/catalog/version',apiFetchOptions({cache:'no-cache'}));
+      const current=version&&version.ok?await version.json():null;
       if(gen!==loadGeneration)return;
       if(current?.manifestDigest){
         liveExpected = true;
@@ -683,7 +686,7 @@
         if(window.KolaCatalogFeed?.version?.manifestDigest===current.manifestDigest && applyCatalogFeed(window.KolaCatalogFeed))return;
         throw Error('catalog feed unavailable');
       }
-      if(!version.ok && version.status!==404)throw Error('catalog version unavailable');
+      if(version && !version.ok && version.status!==404)throw Error('catalog version unavailable');
       const [stResp, clResp, deadResp, authorsResp, notesResp] = await Promise.all([
         fetch(BASE + 'status.json', { cache: 'no-cache' }),
         fetch(BASE + 'changelog.json', { cache: 'no-cache' }),
@@ -877,7 +880,8 @@
 
   window.addEventListener('kolaflow:catalog-update',()=>{applyCatalogFeed(window.KolaCatalogFeed);void refreshCatalogHealth();});
   window.addEventListener('kolaflow:catalog-health-check',()=>{if(window.KolaCatalogFeed)void refreshCatalogHealth();});
-  window.addEventListener('kolaflow:identity-change', () => {
+  window.addEventListener('kolaflow:identity-change', (ev) => {
+    if (ev?.detail?.initial) return;
     observedHealth=null;
     healthRequestId+=1;
     loadGeneration+=1;

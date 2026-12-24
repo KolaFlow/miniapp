@@ -152,8 +152,10 @@
     const showSurge = state.tab === 'surge';
     const tabs = surge.querySelector('.surge-tabs');
     const body = document.getElementById('surge-body');
+    const syncBar = document.getElementById('sync-status-bar');
     if (tabs) tabs.hidden = !showSurge;
     if (body) body.hidden = !showSurge;
+    if (syncBar) syncBar.hidden = state.tab === 'rulesets' || state.tab === 'following';
   }
 
   function renderStatusCards(status) {
@@ -219,8 +221,8 @@
     const kind = ev.kind === 'added' ? 'added' : ev.kind === 'removed' ? 'removed' : 'updated';
     const kindLabel = kind === 'added' ? '新增' : kind === 'removed' ? '移除' : '更新';
     const url = safeUrl(ev.sourceUrl || ev.rawUrl);
-    const nameHtml = url
-      ? `<a class="cu-event-name" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(ev.name || ev.id)}</a>`
+    const nameHtml = (ev.id || url)
+      ? `<button class="cu-event-name" type="button" data-cu-open-event="${esc(ev.id || '')}" data-cu-ext-url="${esc(url)}"${url ? ' title="优先打开模块详情；无详情时确认后外跳"' : ''}>${esc(ev.name || ev.id)}${url ? '<span class="cu-ext-mark" aria-hidden="true"> ↗</span>' : ''}</button>`
       : `<span class="cu-event-name">${esc(ev.name || ev.id)}</span>`;
     const ver = ev.version ? `<span class="cu-badge">v${esc(String(ev.version).replace(/^v/i, ''))}</span>` : '';
     const author = ev.sourceId ? state.authorsBySource.get(ev.sourceId) : null;
@@ -506,6 +508,18 @@
         state.limit = PAGE_STEP;
         if (state.tab === 'rulesets') void loadRulesetsIfNeeded();
         render();
+        try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (_) { /* ignore */ }
+      });
+    }
+    for (const evBtn of host.querySelectorAll('[data-cu-open-event]')) {
+      evBtn.addEventListener('click', () => {
+        const id = evBtn.getAttribute('data-cu-open-event') || '';
+        const extUrl = safeUrl(evBtn.getAttribute('data-cu-ext-url') || '');
+        if (id && typeof window.KolaFlowOpenModule === 'function' && window.KolaFlowOpenModule(id)) return;
+        if (extUrl) {
+          const ok = typeof window.confirm !== 'function' || window.confirm('即将跳转到外部链接，是否继续？\n' + extUrl);
+          if (ok) window.open(extUrl, '_blank', 'noopener,noreferrer');
+        }
       });
     }
     for (const chip of host.querySelectorAll('[data-cu-rs-cat]')) {

@@ -346,6 +346,18 @@
   gap: 6px;
 }
 
+button.cu-event-name {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.cu-ext-mark {
+  opacity: 0.65;
+  font-size: 0.85em;
+}
 .cu-event-name {
   font-size: 14px;
   font-weight: 600;

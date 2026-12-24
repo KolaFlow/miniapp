@@ -1754,6 +1754,46 @@
   let extSnapshotStale = false;
   let extLoadRequest = 0;
   let extLoadPromise = null;
+  let extCatalogVersion = null;
+  let extCatalogETag = '';
+  let extProbeRunning = false;
+  let extProbeDelay = 60000;
+  let extProbeTimer;
+  function scheduleCatalogProbe() {
+    clearTimeout(extProbeTimer);
+    if(!document.hidden && !sessionExpired) extProbeTimer=setTimeout(probeCatalogVersion,extProbeDelay);
+  }
+  async function probeCatalogVersion() {
+    if(extProbeRunning||document.hidden||sessionExpired)return;
+    extProbeRunning=true;
+    const identity=takeIdentity();
+    try{
+      const headers=extCatalogETag?{'If-None-Match':extCatalogETag}:{};
+      const r=await fetch(apiBase+'/catalog/version',apiFetchOptions({cache:'no-cache',headers}));
+      if(!identityStillValid(identity))return;
+      if(r.status===304){extProbeDelay=60000;return;}
+      if(!r.ok)throw Error('version check '+r.status);
+      const v=await r.json();
+      if(!identityStillValid(identity))return;
+      if(!extCatalogVersion||v.manifestDigest!==extCatalogVersion.manifestDigest||v.generation!==extCatalogVersion.generation||v.snapshotVersion!==extCatalogVersion.snapshotVersion){
+        if(!extLoadPromise)await loadExternal(true);
+      }
+      if(extCatalogVersion&&v.manifestDigest===extCatalogVersion.manifestDigest&&v.generation===extCatalogVersion.generation&&v.snapshotVersion===extCatalogVersion.snapshotVersion){
+        extCatalogETag=r.headers.get('ETag')||'';
+        extProbeDelay=60000;
+      }
+    }catch{extProbeDelay=Math.min(300000,extProbeDelay*2);}
+    finally{extProbeRunning=false;scheduleCatalogProbe();}
+  }
+  document.addEventListener('visibilitychange',()=>{
+    clearTimeout(extProbeTimer);
+    if(!document.hidden)void probeCatalogVersion();
+  });
+  window.addEventListener('pageshow',()=>void probeCatalogVersion());
+  window.addEventListener('kolaflow:identity-change',()=>{
+    extCatalogETag='';extCatalogVersion=null;window.KolaCatalogFeed=null;
+    void probeCatalogVersion();
+  });
   let extSearchTimer = 0;
   let extScrollTimer = 0;
   let extSearchComposing = false;
@@ -2920,7 +2960,7 @@
     );
     const request = ++extLoadRequest;
     const promise = (async () => {
-      if (!extLoaded || force) {
+      if (!extLoaded) {
         const cached = extCacheGet();
         if (cached) {
           extAll = normalizeExternalModules(cached);
@@ -2935,7 +2975,7 @@
         }
       }
       try {
-        const fetchList = async (url) => {
+        const fetchList = async (url, expectedDigest) => {
           if (request !== extLoadRequest || !externalIdentityValid()) throw Error('stale request');
           const resp = await fetch(apiBase + url, { credentials: 'same-origin', cache: 'no-store' });
           if (request !== extLoadRequest || !externalIdentityValid()) {
@@ -2949,7 +2989,13 @@
             throw err;
           }
           if (!resp.ok) throw new Error('HTTP ' + resp.status);
-          const parsed = await resp.json();
+          let parsed;
+          if(expectedDigest){
+            const bytes=await resp.arrayBuffer();
+            const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+            if(hash!==expectedDigest)throw Error('catalog shard digest mismatch');
+            parsed=JSON.parse(new TextDecoder().decode(bytes));
+          }else parsed=await resp.json();
           if (!externalIdentityValid()) {
             const err = new Error('stale-identity');
             err.staleIdentity = true;
@@ -2961,6 +3007,17 @@
         if (request !== extLoadRequest || !externalIdentityValid()) return extAll;
         extSnapshotStale = false;
         extAll = list;
+        extCatalogVersion=list.catalogVersion||null;
+        if(list.catalogMeta) {
+          window.KolaCatalogFeed={version:extCatalogVersion,files:list.catalogMeta};
+          window.dispatchEvent(new Event('kolaflow:catalog-update'));
+        }
+        // A previously displayed detail must not retain revoked or changed raw actions.
+        if(extDetailEl.open && extDetailModule){
+          const updated=list.find(item=>item.id===extDetailModule.id);
+          if(!updated||JSON.stringify(updated)!==JSON.stringify(extDetailModule))closeExtDetail();
+        }
+        scheduleCatalogProbe();
         extLoaded = true;
         extLoadFailed = false;
         extCacheSet(extAll);
@@ -2996,6 +3053,7 @@
       return extAll;
     })();
     extLoadPromise = promise;
+    scheduleCatalogProbe();
     promise.finally(() => {
       if (extLoadPromise === promise) extLoadPromise = null;
     });

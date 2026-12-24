@@ -578,9 +578,26 @@
     return typeof window === 'undefined' || window.__KOLAFLOW_REMOTE_FALLBACK__ !== false;
   }
 
+  function applyCatalogFeed(feed) {
+    if(!feed?.files)return false;
+    const f=feed.files,events=f['changelog.json']?.events;
+    if(!f['status.json']||!Array.isArray(events)||!f['authors.json']||!f['module-notes.json'])return false;
+    const bySource=new Map();
+    for(const prof of Object.values(f['authors.json'].authors||{}))for(const sid of prof?.sources||[])bySource.set(sid,prof);
+    state.status=f['status.json'];
+    state.events=[...events].sort((a,b)=>eventTimestamp(b)-eventTimestamp(a));
+    state.authorsBySource=bySource;
+    state.deadUrls=new Set();
+    const notes=f['module-notes.json'];
+    state.notesById=new Map(Object.entries(notes.notes||{}));
+    state.loadedAt=Date.now();state.error=false;
+    render();renderHomeRecentFromFeed();
+    return true;
+  }
   async function loadIfNeeded(force = false) {
     const host = document.getElementById('catalog-updates-panel');
     if (!host || state.loading) return;
+    if(applyCatalogFeed(window.KolaCatalogFeed))return;
     if (!remoteAllowed()) {
       state.loading = false;
       state.error = false;
@@ -598,6 +615,9 @@
     state.error = false;
     render();
     try {
+      const version=await fetch('/catalog/version',{cache:'no-cache',credentials:'same-origin'});
+      if(version.ok && (await version.json()).manifestDigest)return;
+      if(!version.ok && version.status!==404)throw Error('catalog version unavailable');
       const [stResp, clResp, deadResp, authorsResp, notesResp] = await Promise.all([
         fetch(BASE + 'status.json', { cache: 'no-cache' }),
         fetch(BASE + 'changelog.json', { cache: 'no-cache' }),
@@ -605,6 +625,7 @@
         fetch(CATALOG_ROOT + 'authors.json', { cache: 'no-cache' }).catch(() => null),
         fetch(BASE + 'module-notes.json', { cache: 'no-cache' }).catch(() => null),
       ]);
+      if(applyCatalogFeed(window.KolaCatalogFeed))return;
       if (stResp.ok) state.status = await stResp.json();
       if (clResp.ok) {
         const cl = await clResp.json();
@@ -775,6 +796,7 @@
     obs.observe(surge, { attributes: true, attributeFilter: ['hidden'] });
   }
 
+  window.addEventListener('kolaflow:catalog-update',()=>applyCatalogFeed(window.KolaCatalogFeed));
   window.addEventListener('kolaflow:identity-change', () => {
     render();
   });

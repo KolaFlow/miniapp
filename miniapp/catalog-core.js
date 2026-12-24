@@ -90,6 +90,8 @@
   async function loadCatalog(get) {
     const index = await get('/catalog/index');
     if (index?.schemaVersion !== 1 || !Array.isArray(index.shards)) throw Error('invalid index');
+    const digest = index.manifestDigest;
+    if (digest && (!/^[a-f0-9]{64}$/.test(digest) || !Number.isSafeInteger(index.generation))) throw Error('invalid version');
     const labels = new Map((index.categories || []).map(c => [c.id, c.label]));
     const entries = index.shards.filter(s => s.sourceType !== 'official' && s.count !== 0);
     const pages = [];
@@ -97,10 +99,13 @@
     async function read() {
       while (next < entries.length) {
         const i = next++;
-        const { sourceId, part, count } = entries[i];
+        const { sourceId, part, count, sha256 } = entries[i];
         if (!/^[a-z0-9][a-z0-9-]{0,47}$/.test(sourceId) ||
             (part != null && (!Number.isSafeInteger(part) || part < 1))) throw Error('invalid source');
-        const page = await get('/catalog/sources/' + sourceId + (part ? '?part=' + part : ''));
+        const url = '/catalog/sources/' + sourceId + (part ? '?part=' + part : '') +
+          (digest ? (part ? '&' : '?') + 'digest=' + digest : '');
+        if (digest && !/^[a-f0-9]{64}$/.test(sha256 || '')) throw Error('invalid shard digest');
+        const page = await get(url, digest ? sha256 : undefined);
         const { fields, rows } = page;
         if (page.v !== 1 || page.sourceId !== sourceId || !Array.isArray(fields) ||
             !Array.isArray(rows) || rows.length !== count || new Set(fields).size !== fields.length) {
@@ -126,6 +131,15 @@
       if (!/^zhiaon:[A-Za-z0-9._~-]+$/.test(alias) || !byId.has(id)) throw Error('invalid alias');
       (byId.get(id).legacyIds ||= []).push(alias);
     }
+    if (digest) {
+      // Metadata belongs to the same immutable generation; no partial commit.
+      const files=['status.json','changelog.json','authors.json','module-notes.json'];
+      const meta=await Promise.all(files.map(file=>get('/catalog/meta/'+file+'?digest='+digest)));
+      const latest=await get('/catalog/version');
+      if(latest.manifestDigest!==digest||latest.generation!==index.generation)throw Error('catalog generation changed');
+      Object.defineProperty(list,'catalogMeta',{value:Object.fromEntries(files.map((f,i)=>[f,meta[i]]))});
+    }
+    Object.defineProperty(list,'catalogVersion',{value:{manifestDigest:digest||null,generation:index.generation||0,snapshotVersion:index.snapshotVersion}});
     return list;
   }
 

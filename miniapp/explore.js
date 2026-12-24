@@ -1837,6 +1837,7 @@
     open,
     render,
     refresh: render,
+    reset: resetToAll,
     syncURL,
     applyParams,
     topicSummary,

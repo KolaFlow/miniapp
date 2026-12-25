@@ -25,8 +25,10 @@ test('explore.js category click filters by predicate and does not call saveRecen
 });
 
 test('app.js strips duplicate leading v prefix when rendering versions', () => {
-  assert.match(appSrc, /ext-version">v\$\{esc\(String\(x\.version\)\.replace\(\/\^v\+\/i, ''\)\)\}/);
-  assert.match(appSrc, /v\.version \? `v\$\{String\(v\.version\)\.replace\(\/\^v\+\/i, ''\)\}` : ''/);
+  const coreSrc = fs.readFileSync(path.join(root, 'miniapp/catalog-core.js'), 'utf8');
+  assert.match(appSrc, /\$\{extVersionBadgeMarkup\(x\)\}/);
+  assert.match(coreSrc, /text: 'v' \+ ver\.replace\(\/\^v\+\/i, ''\)/);
+  assert.match(appSrc, /const vb = extVersionBadge\(v\);/);
   assert.match(appSrc, /surge-ver-no">v\$\{esc\(String\(v\.version \?\? ''\)\.replace\(\/\^v\+\/i, ''\)\)\}/);
   assert.match(appSrc, /ver-tag">v\$\{esc\(String\(v\.version \|\| ''\)\.replace\(\/\^v\+\/i, ''\)\)\}/);
 });

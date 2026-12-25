@@ -32,7 +32,7 @@ const idx = catalog.createIndex(own, normalized);
 
 test('API 冻结且只暴露目录与配置接口', () => {
   assert.equal(Object.isFrozen(catalog), true);
-  assert.deepEqual(Object.keys(catalog).sort(), ['canonicalAppId', 'createIndex', 'facts', 'groupCatalogVariants', 'inspectConfig', 'loadCatalog', 'normalizeExternalModules', 'riskBadgesOf']);
+  assert.deepEqual(Object.keys(catalog).sort(), ['canonicalAppId', 'createIndex', 'facts', 'groupCatalogVariants', 'inspectConfig', 'loadCatalog', 'moduleVersionBadge', 'normalizeExternalModules', 'riskBadgesOf']);
 });
 
 test('合成快照规范化：白名单字段、可信 id 与 rawUrl 一致', () => {
@@ -162,10 +162,66 @@ test('空查询返回原始目录顺序的全量结果，结构与来源引用�
   }
   for (const author of result.authors) {
     assert.ok(author.modules.length > 0);
+    const seen = new Set();
     for (const item of author.modules) {
-      assert.equal((item.author || '未知作者'), author.name);
+      assert.equal(seen.has(item), false);
+      seen.add(item);
+      const parts = String(item.author || '').split(/[,，]/).map((s) => s.trim()).filter(Boolean);
+      if (parts.length) assert.ok(parts.includes(author.name));
+      else assert.equal(author.name, '未知作者');
     }
   }
+});
+
+test('多人署名拆分为单人作者组且组内去重，不改写原始 author', () => {
+  const ownRow = { id: 'own-1', slug: 'own-1', name: '自研样例' };
+  const extRows = [
+    { name: '多人模块', author: 'Alpha, Beta', rawUrl: 'https://son.zhiaon.top/m/multi.sgmodule' },
+    { name: '重复署名模块', author: 'Alpha, Alpha，Beta', rawUrl: 'https://son.zhiaon.top/m/dup.sgmodule' },
+    { name: '匿名模块', author: '  ', rawUrl: 'https://son.zhiaon.top/m/anon.sgmodule' },
+  ];
+  const extNorm = catalog.normalizeExternalModules(extRows);
+  const [multi, dup, anon] = extNorm;
+  const indexed = catalog.createIndex([ownRow], extNorm);
+  const byName = new Map(indexed.search('').authors.map((g) => [g.name, g]));
+
+  assert.equal(byName.has('Alpha, Beta'), false);
+  assert.equal(byName.get('Alpha').modules.filter((m) => m === multi).length, 1);
+  assert.equal(byName.get('Beta').modules.filter((m) => m === multi).length, 1);
+  assert.equal(byName.get('Alpha').modules.filter((m) => m === dup).length, 1);
+  assert.ok(byName.get('未知作者').modules.includes(anon));
+  assert.equal(multi.author, 'Alpha, Beta');
+});
+
+test('moduleVersionBadge 按版本→更新日期→提交日期→指纹兜底且不污染 version', () => {
+  const full = { version: 'v2.1.0', updatedAt: '2026-11-01', sourceCommittedAt: '2026-10-01', blobSha: 'abcdef123456' };
+  assert.deepEqual({ ...catalog.moduleVersionBadge(full) }, { kind: 'version', text: 'v2.1.0', title: '上游版本号' });
+
+  const updatedOnly = { version: '', updatedAt: '2026-11-01T08:00:00Z', sourceCommittedAt: '2026-10-01', blobSha: 'abcdef123456' };
+  const b1 = catalog.moduleVersionBadge(updatedOnly);
+  assert.equal(b1.kind, 'updated');
+  assert.equal(b1.text, '更新 2026-11-01');
+
+  const committedOnly = { updatedAt: '', sourceCommittedAt: '2025-03-08', blobSha: 'abcdef123456' };
+  const b2 = catalog.moduleVersionBadge(committedOnly);
+  assert.equal(b2.kind, 'committed');
+  assert.equal(b2.text, '提交 2025-03-08');
+
+  const shaOnly = { blobSha: 'abcdef1234567890' };
+  const b3 = catalog.moduleVersionBadge(shaOnly);
+  assert.equal(b3.kind, 'fingerprint');
+  assert.equal(b3.text, '指纹 abcdef1');
+
+  assert.equal(catalog.moduleVersionBadge({}).kind, 'none');
+
+  const normalized = catalog.normalizeExternalModules([
+    { id: 'ext:meta', name: '无版本模块', version: '', updatedAt: '', sourceCommittedAt: '2025-03-08', blobSha: '1234567890abcdef' },
+  ]);
+  assert.equal(normalized[0].sourceCommittedAt, '2025-03-08');
+  assert.equal(normalized[0].blobSha, '1234567890abcdef');
+  const badge = catalog.moduleVersionBadge(normalized[0]);
+  assert.equal(badge.kind, 'committed');
+  assert.equal(normalized[0].version, '');
 });
 
 test('搜索：自研与外部目录均可命中，返回结构与来源引用一致', () => {
@@ -188,8 +244,9 @@ test('搜索：自研与外部目录均可命中，返回结构与来源引用�
 
   const sample = normalized.find((item) => item.author && item.id);
   assert.ok(sample);
-  const authorResult = idx.search(sample.author);
-  assert.ok(authorResult.authors.some((group) => group.name === sample.author));
+  const singleAuthor = sample.author.split(/[,，]/)[0].trim();
+  const authorResult = idx.search(singleAuthor);
+  assert.ok(authorResult.authors.some((group) => group.name === singleAuthor));
 });
 
 test('owners 只返回可信关联并按 same 优先排序', () => {

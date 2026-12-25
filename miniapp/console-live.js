@@ -1,15 +1,16 @@
 // 用户控制台只读视图。
 //
-// 激活：?view=console。数据来自 /me、window.MODULES、window.APP_VERSION/APP_CHANGELOG、
-// window.SURGE_LOG，不发起任何写请求。
+// 激活：?view=console（直接打开或 SPA pushState）。数据来自 /me、window.MODULES、
+// window.APP_VERSION/APP_CHANGELOG、与更新页共享加载器的 surge-log.json，不发起任何写请求。
 //
 // 严格边界：
 //   - 不读取、不展示任何凭据、会话 token 或配置内容。
 (() => {
   'use strict';
 
-  const q = new URLSearchParams(location.search);
-  if (q.get('view') !== 'console') return;
+  function isConsoleUrl() {
+    return new URLSearchParams(location.search).get('view') === 'console';
+  }
 
   const apiBase = (() => {
     if (typeof window !== 'undefined' && typeof window.__KOLAFLOW_API_BASE__ === 'string' && window.__KOLAFLOW_API_BASE__.trim()) {
@@ -45,8 +46,16 @@
 
   let currentTab = 'overview';
   let stopped = false;
+  let active = false;
+  let opening = false;
   let boundIdentity = null;
   let rootEl = null;
+  let styleEl = null;
+  let hiddenElements = [];
+  let surgeLoading = false;
+  let surgeFailed = false;
+  let subscribed = false;
+  let tgBackHandler = null;
 
   function readIdentity() {
     const snap = window.__kolaflowIdentity;
@@ -98,18 +107,20 @@
     if (rootEl && previousRole !== boundIdentity?.role) render(rootEl);
   }
 
-  // 最新 Surge 版本与日期：从 SURGE_LOG 的真实数据取，取不到就明确空态。
-  function latestSurge() {
-    const log = window.SURGE_LOG || {};
+  // 与更新页正式版默认视图同源：log.stable 各平台最新版本（versions[0]）。
+  function surgeSummary() {
+    const log = window.SURGE_LOG;
+    if (!log) return null;
     const entries = Array.isArray(log.stable) ? log.stable : [];
+    const items = [];
     for (const e of entries) {
       const versions = Array.isArray(e.versions) ? e.versions : [];
       if (versions.length) {
         const v = versions[0];
-        return { name: e.name || 'Surge', version: v.version || '—', date: v.date || '—' };
+        items.push(`${e.name || 'Surge'} ${v.version || '—'}`);
       }
     }
-    return null;
+    return items;
   }
 
   const STYLE = `
@@ -147,22 +158,30 @@
     { id: 'feedback', label: '我的工单' },
   ];
 
+  function activeOwnModules() {
+    const mods = Array.isArray(window.MODULES) ? window.MODULES : [];
+    return mods.filter((m) => m && m.status !== 'removed');
+  }
+
   function overviewHTML(me) {
-    const surge = latestSurge();
+    const surges = surgeSummary();
+    const surgeText = surges
+      ? (surges.length ? surges.join(' / ') : '暂无数据')
+      : (surgeFailed ? '暂无数据' : '正在加载…');
     const roleLabel = me?.role === 'admin' ? '管理员'
       : me?.role === 'user' ? '普通用户'
       : '身份未确认';
     const rows = [
       ['服务端身份', roleLabel],
-      ['模块', `${(window.MODULES || []).length} 个自管模块`],
+      ['模块', `${activeOwnModules().length} 个自管模块`],
       ['小程序版本', `v${window.APP_VERSION || '—'}`],
-      ['Surge 最新版', surge ? `${surge.name} ${surge.version}` : '暂无数据'],
+      ['Surge 最新版', surgeText],
     ].map(([k, v]) => `<div class="cl-row"><span>${esc(k)}</span><span>${esc(v)}</span></div>`).join('');
     return `<div class="cl-card card"><h2>账号与版本</h2>${rows}</div>`;
   }
 
   function modulesHTML() {
-    const mods = Array.isArray(window.MODULES) ? window.MODULES : [];
+    const mods = activeOwnModules();
     if (!mods.length) return '<div class="cl-card card"><p class="cl-empty">暂无自管模块数据。</p></div>';
     const items = mods.map((m) => `<div class="cl-item"><span>${esc(m.name)}</span><small>${esc(m.version || '—')}</small></div>`).join('');
     return `<div class="cl-card card"><h2>自管模块 · ${mods.length} 个</h2>${items}</div>`;
@@ -182,11 +201,37 @@
     return overviewHTML(window.__kolaflowMe);
   }
 
+  function ensureConsoleSurge() {
+    if (window.SURGE_LOG || surgeLoading || !active) return;
+    surgeLoading = true;
+    surgeFailed = false;
+    const finish = (err) => {
+      surgeLoading = false;
+      if (err || !window.SURGE_LOG) surgeFailed = true;
+      if (active && !stopped && rootEl && currentTab === 'overview') render(rootEl);
+    };
+    if (typeof window.KolaEnsureSurgeLog === 'function') {
+      window.KolaEnsureSurgeLog(finish);
+      return;
+    }
+    const ver = document.querySelector('meta[name="surge-log-ver"]')?.content || '';
+    fetch('surge-log.json' + (ver ? '?v=' + ver : ''))
+      .then((resp) => {
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        return resp.json();
+      })
+      .then((data) => {
+        if (data && typeof data === 'object') window.SURGE_LOG = data;
+        finish(null);
+      })
+      .catch(() => finish(new Error('load failed')));
+  }
+
   async function loadFeedback(root) {
     const target = root.querySelector('#cl-feedback');
     if (!target) return;
     const identity = boundIdentity?.uid;
-    const stillCurrent = () => !stopped && currentTab === 'feedback' &&
+    const stillCurrent = () => !stopped && active && currentTab === 'feedback' &&
       boundIdentity?.uid === identity && syncIdentity() && root.contains(target);
     try {
       const response = await fetch(`${apiBase}/me/feedback`, { credentials: 'same-origin', cache: 'no-store' });
@@ -205,10 +250,68 @@
     }
   }
 
+  function canGoBackInHistory() {
+    if (typeof history === 'undefined' || typeof history.back !== 'function') return false;
+    return Boolean(history.state && history.state.kolaflowConsole);
+  }
+
   function exitConsole() {
     const url = new URL(location.href);
     url.searchParams.delete('view');
-    location.href = url.toString();
+    const target = url.toString();
+    if (canGoBackInHistory()) {
+      unmountConsole();
+      history.back();
+      return;
+    }
+    if (typeof location.replace === 'function') location.replace(target);
+    else location.href = target;
+  }
+
+  function subscribeIdentity() {
+    if (subscribed) return;
+    subscribed = true;
+    const list = (window.__kolaflowIdentityListeners ||= []);
+    if (!list.includes(onIdentityChange)) list.push(onIdentityChange);
+    if (typeof window.addEventListener === 'function') window.addEventListener('kolaflow-identity', onIdentityChange);
+  }
+
+  function unsubscribeIdentity() {
+    if (!subscribed) return;
+    subscribed = false;
+    const list = window.__kolaflowIdentityListeners;
+    if (Array.isArray(list)) {
+      const idx = list.indexOf(onIdentityChange);
+      if (idx >= 0) list.splice(idx, 1);
+    }
+    if (typeof window.removeEventListener === 'function') window.removeEventListener('kolaflow-identity', onIdentityChange);
+  }
+
+  function unmountConsole() {
+    if (!active) return;
+    active = false;
+    stopped = false;
+    boundIdentity = null;
+    unsubscribeIdentity();
+    for (const item of hiddenElements) item.el.hidden = item.hidden;
+    hiddenElements = [];
+    if (rootEl) {
+      if (typeof rootEl.remove === 'function') rootEl.remove();
+      else { rootEl.hidden = true; rootEl.innerHTML = ''; }
+    }
+    rootEl = null;
+    if (styleEl) {
+      if (typeof styleEl.remove === 'function') styleEl.remove();
+      else styleEl.textContent = '';
+    }
+    styleEl = null;
+    if (supports('6.1')) {
+      try {
+        if (tgBackHandler && typeof tg.BackButton.offClick === 'function') tg.BackButton.offClick(tgBackHandler);
+        tg.BackButton.hide();
+      } catch (_) { /* 忽略旧客户端异常 */ }
+    }
+    tgBackHandler = null;
   }
 
   function render(root) {
@@ -227,47 +330,72 @@
       <div class="cl-seg nav nav-pills" role="tablist" aria-label="控制台分区">${chips}</div>
       ${panelHTML()}`;
     if (currentTab === 'feedback') void loadFeedback(root);
+    else if (currentTab === 'overview') ensureConsoleSurge();
     root.querySelector('#cl-back').addEventListener('click', () => {
       if (supports('6.1')) { try { tg.BackButton.hide(); } catch (_) {} }
       exitConsole();
     });
     for (const b of root.querySelectorAll('[data-cl-tab]')) {
       b.addEventListener('click', () => {
-        if (stopped) return;
+        if (stopped || !active) return;
         currentTab = b.getAttribute('data-cl-tab');
         render(root);
       });
     }
   }
 
-  const identityListeners = (window.__kolaflowIdentityListeners ||= []);
-  identityListeners.push(onIdentityChange);
-  if (typeof window.addEventListener === 'function') window.addEventListener('kolaflow-identity', onIdentityChange);
+  async function openConsole() {
+    if (active || opening) return;
+    opening = true;
+    try {
+      await openConsoleInner();
+    } finally {
+      opening = false;
+    }
+  }
 
-  (async () => {
+  async function openConsoleInner() {
     const me = await waitMe();
     if (!me) return;
+    if (active || !isConsoleUrl()) return;
     if (stopped) return;
     const initial = readIdentity();
     if (!initial || initial.expired) return;
+    active = true;
     boundIdentity = { uid: initial.uid, role: initial.role };
-    const style = document.createElement('style');
-    style.textContent = STYLE;
-    document.head.appendChild(style);
+    subscribeIdentity();
+    styleEl = document.createElement('style');
+    styleEl.textContent = STYLE;
+    document.head.appendChild(styleEl);
     const root = document.createElement('div');
     root.className = 'cl-root';
     root.id = 'cl-root';
     rootEl = root;
     document.body.appendChild(root);
+    hiddenElements = [];
     for (const el of [document.getElementById('dock'), document.querySelector('main'), document.getElementById('discover')]) {
-      if (el) el.hidden = true;
+      if (el) { hiddenElements.push({ el, hidden: el.hidden }); el.hidden = true; }
     }
     render(root);
     if (canNative) {
       try {
-        tg.BackButton.onClick(() => { tg.BackButton.hide(); exitConsole(); });
+        tgBackHandler = () => {
+          if (supports('6.1')) { try { tg.BackButton.hide(); } catch (_) {} }
+          exitConsole();
+        };
+        tg.BackButton.onClick(tgBackHandler);
         tg.BackButton.show();
       } catch (_) { /* 旧客户端无原生返回键 */ }
     }
-  })();
+  }
+
+  if (typeof window.addEventListener === 'function') {
+    window.addEventListener('kolaflow:open-console', () => { void openConsole(); });
+    window.addEventListener('popstate', () => {
+      if (isConsoleUrl()) void openConsole();
+      else unmountConsole();
+    });
+  }
+
+  if (isConsoleUrl()) void openConsole();
 })();

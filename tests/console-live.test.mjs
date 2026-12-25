@@ -41,15 +41,30 @@ function makeEl() {
   };
 }
 
-function runScript(file, { search, me, extras = {}, fetchResponse }) {
+function runScript(file, { search, me, extras = {}, fetchResponse, historyState, surgeVer = '' }) {
   const src = fs.readFileSync(path.join(miniappDir, file), 'utf8');
   const captured = { head: makeEl(), body: makeEl(), fetchCalls: [], alerts: [] };
   const byId = {};
   for (const id of ['dock', 'discover', 'role-badge']) byId[id] = makeEl();
   const mainEl = makeEl();
   const StubDate = class extends Date { static now() { return 0; } };
+  const winListeners = {};
+  const hrefInit = 'https://x/' + search;
+  const locationObj = extras.location || { search, pathname: '/', href: hrefInit };
+  const historyObj = extras.history || {
+    state: historyState || null,
+    backCalls: 0,
+    pushCalls: [],
+    back() { this.backCalls += 1; },
+    pushState(st, _t, url) { this.state = st; this.pushCalls.push(String(url)); const u = new URL(String(url)); locationObj.search = u.search; locationObj.href = u.href; },
+  };
   const global = {
-    location: { search, pathname: '/', href: 'https://x/?' + search },
+    location: locationObj,
+    history: historyObj,
+    CustomEvent: class CustomEvent { constructor(type, init = {}) { this.type = type; this.detail = init.detail; } },
+    dispatchEvent(ev) { for (const fn of (winListeners[ev.type] || [])) fn(ev); return true; },
+    addEventListener(t, fn) { (winListeners[t] ||= []).push(fn); },
+    removeEventListener(t, fn) { winListeners[t] = (winListeners[t] || []).filter((f) => f !== fn); },
     __kolaflowMe: me,
     Telegram: {
       WebApp: {
@@ -75,7 +90,7 @@ function runScript(file, { search, me, extras = {}, fetchResponse }) {
       documentElement: makeEl(),
       createElement: () => makeEl(),
       getElementById: (id) => (byId[id] || (byId[id] = makeEl())),
-      querySelector: (sel) => (sel === 'main' ? mainEl : null),
+      querySelector: (sel) => (sel === 'main' ? mainEl : (sel === 'meta[name="surge-log-ver"]' && surgeVer ? { content: surgeVer } : null)),
       addEventListener() {},
     },
     ...extras,
@@ -83,7 +98,7 @@ function runScript(file, { search, me, extras = {}, fetchResponse }) {
   global.window = global;
   const keys = Object.keys(global);
   new Function(...keys, src)(...keys.map((k) => global[k]));
-  return { captured, byId, mainEl, global };
+  return { captured, byId, mainEl, global, winListeners, location: locationObj, history: historyObj };
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -130,6 +145,8 @@ test('console：离线切换分区和返回只使用已有会话与本地数据'
       me: { role: 'user' },
       extras: {
         location,
+        history: undefined,
+        SURGE_LOG: { stable: [{ name: 'Surge Mac', versions: [{ version: '6.13.0', date: '2026年12月14日' }] }] },
         Telegram: native ? { WebApp: { initData: 'x', isVersionAtLeast: () => true, BackButton } } : undefined,
       },
     });
@@ -243,6 +260,7 @@ test('公开数据产物仅包含合成样例，不含真实快照或私仓地�
 test('本人反馈仅在打开工单分区后读取，展示状态并转义', async () => {
   const { captured } = runScript('console-live.js', {
     search: '?view=console', me: { uid: '7', role: 'user' },
+    extras: { SURGE_LOG: { stable: [] } },
     fetchResponse: () => ({ ok: true, json: async () => ({ tickets: [
       { id: 'KF-000001', status: 'in_progress', updatedAt: '2026-12-23T00:00:00Z' }
     ] }) }),
@@ -255,4 +273,130 @@ test('本人反馈仅在打开工单分区后读取，展示状态并转义', as
   await tick();
   assert.deepEqual(captured.fetchCalls, [{ url: '/me/feedback', method: 'GET' }]);
   assert.match(root.querySelector('#cl-feedback').innerHTML, /KF-000001.*处理中/);
+});
+
+
+test('console：无 SURGE_LOG 缓存时经共享加载器拉取 surge-log.json，并与前台同显各平台最新版', async () => {
+  const { captured, global } = runScript('console-live.js', {
+    search: '?view=console',
+    me: { uid: '7', role: 'user' },
+    surgeVer: 'abc12345',
+    extras: {
+      MODULES: [{ name: 'A', status: 'approved' }, { name: 'B', status: 'removed' }],
+      KolaEnsureSurgeLog(cb) {
+        global.fetch('surge-log.json?v=abc12345').then((r) => r.json()).then((d) => { global.SURGE_LOG = d; cb(null); });
+      },
+    },
+    fetchResponse: () => ({ ok: true, status: 200, json: async () => ({
+      stable: [
+        { name: 'Surge Mac', versions: [{ version: '6.13.0' }] },
+        { name: 'Surge iOS', versions: [{ version: '6.12.0' }] },
+      ],
+    }) }),
+  });
+  await tick();
+  await tick();
+  await tick();
+  const root = captured.body.children[0];
+  assert.ok(root.innerHTML.includes('Surge Mac 6.13.0 / Surge iOS 6.12.0'), '展示全部平台最新版');
+  assert.ok(root.innerHTML.includes('1 个自管模块'), '过滤 status=removed 模块');
+  assert.equal(captured.fetchCalls.length, 1, '共享加载器只发一次请求');
+  assert.equal(captured.fetchCalls[0].url, 'surge-log.json?v=abc12345');
+});
+
+test('console：fallback 自加载复用 surge-log-ver 缓存参数', async () => {
+  const { captured } = runScript('console-live.js', {
+    search: '?view=console',
+    me: { uid: '7', role: 'user' },
+    surgeVer: 'deadbeef',
+    fetchResponse: () => ({ ok: true, status: 200, json: async () => ({ stable: [{ name: 'Surge iOS', versions: [{ version: '6.11.0' }] }] }) }),
+  });
+  await tick();
+  await tick();
+  await tick();
+  assert.deepEqual(captured.fetchCalls.map((c) => c.url), ['surge-log.json?v=deadbeef']);
+  assert.ok(captured.body.children[0].innerHTML.includes('Surge iOS 6.11.0'));
+});
+
+test('console：SPA 返回栈不新增重复历史项，返回后恢复原页面与滚动容器状态', async () => {
+  const location = { search: '?view=me', href: 'https://x/?view=me' };
+  const { captured, byId, mainEl, history, winListeners, global } = runScript('console-live.js', {
+    search: '?view=me',
+    me: { uid: '7', role: 'user' },
+    extras: {
+      location,
+      history: {
+        state: { view: 'me' },
+        backCalls: 0,
+        back() { this.backCalls += 1; },
+      },
+    },
+  });
+  await tick();
+  assert.equal(captured.body.children.length, 0, '初始非 console URL 不挂载');
+  // 模拟 app.js 入口 pushState + 自定义事件
+  location.search = '?view=console';
+  location.href = 'https://x/?view=console';
+  history.state = { view: 'console', kolaflowConsole: true };
+  for (const fn of winListeners['kolaflow:open-console'] || []) fn();
+  await tick();
+  assert.equal(byId.dock.hidden, true);
+  assert.equal(mainEl.hidden, true);
+  const root = captured.body.children[0];
+  // 点击控制台内返回：走 history.back 而不是再 location.href 压栈
+  root.querySelector('#cl-back').listeners.click.at(-1)();
+  assert.equal(history.backCalls, 1, '通过 history.back 返回上一项');
+  assert.equal(byId.dock.hidden, false, '立即恢复 dock');
+  assert.equal(mainEl.hidden, false, '立即恢复 main');
+  assert.equal((global.__kolaflowIdentityListeners || []).length, 0, '解绑身份监听');
+  // 浏览器 popstate 到非 console URL 幂等
+  location.search = '?view=me';
+  location.href = 'https://x/?view=me';
+  for (const fn of winListeners['popstate'] || []) fn({ state: { view: 'me' } });
+  assert.equal(byId.dock.hidden, false);
+  // 浏览器前进回 console URL 可重新打开
+  location.search = '?view=console';
+  location.href = 'https://x/?view=console';
+  history.state = { view: 'console', kolaflowConsole: true };
+  for (const fn of winListeners['popstate'] || []) fn({ state: { view: 'console' } });
+  await tick();
+  assert.equal(mainEl.hidden, true, '前进回 console 重新挂载');
+  // 浏览器直接 Back（popstate）无需点击按钮即可关闭
+  location.search = '?view=me';
+  location.href = 'https://x/?view=me';
+  for (const fn of winListeners['popstate'] || []) fn({ state: { view: 'me' } });
+  assert.equal(mainEl.hidden, false, '浏览器返回直接关闭控制台');
+});
+
+test('ensureSurgeLog：并发回调全部入队执行且使用 meta surge-log-ver', async () => {
+  const app = fs.readFileSync(path.join(miniappDir, 'app.js'), 'utf8');
+  const m = app.match(/  let surgeLogLoading = false;[\s\S]*?window\.KolaEnsureSurgeLog = ensureSurgeLog;/);
+  assert.ok(m, '能提取 ensureSurgeLog 实现');
+  const w = {};
+  const calls = [];
+  let resolveFetch;
+  const bodyEl = { innerHTML: '' };
+  const fn = new Function('window', 'document', 'fetch', 'isAuthExpiredStatus', 'surgeBodyEl', 'errorState',
+    m[0] + '\nreturn ensureSurgeLog;');
+  const ensure = fn(w, { querySelector: () => ({ content: 'v123' }) }, (url) => {
+    calls.push(url);
+    return new Promise((res) => { resolveFetch = () => res({ ok: true, status: 200, json: async () => ({ stable: [] }) }); });
+  }, () => {}, bodyEl, (msg) => msg);
+  const errs = [];
+  ensure((e) => errs.push(e ?? 'first'));
+  ensure((e) => errs.push(e ?? 'second'));
+  assert.equal(calls.length, 1, '并发只请求一次');
+  assert.equal(calls[0], 'surge-log.json?v=v123');
+  resolveFetch();
+  await tick();
+  await tick();
+  assert.deepEqual(errs, ['first', 'second'], '两个并发回调都被调用且收到成功结果');
+});
+
+test('app.js：控制台入口与 popstate 走 SPA 历史，不整页跳转重复压栈', () => {
+  const app = fs.readFileSync(path.join(miniappDir, 'app.js'), 'utf8');
+  assert.match(app, /kolaflowConsole: true/);
+  assert.match(app, /window\.dispatchEvent\(new CustomEvent\('kolaflow:open-console'\)\)/);
+  assert.match(app, /if \(urlView === 'console'\) return;/);
+  assert.doesNotMatch(app, /url\.searchParams\.set\('view', 'console'\);[\s\S]{0,120}location\.href = url\.toString\(\)/);
 });

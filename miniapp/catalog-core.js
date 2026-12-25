@@ -201,6 +201,8 @@
       out.category = readCategory(raw);
       out.version = cleanText(readField(raw, 'version'), 100);
       out.updatedAt = cleanText(readField(raw, 'updatedAt'), 64);
+      out.sourceCommittedAt = cleanText(readField(raw, 'sourceCommittedAt'), 64);
+      out.blobSha = cleanText(readField(raw, 'blobSha'), 64);
       out.tags = normalizeTags(readField(raw, 'tags'));
       const rawRiskFlags = normalizeRiskFlags(readField(raw, 'riskFlags'));
       if (rawRiskFlags.length) out.riskFlags = rawRiskFlags;
@@ -619,16 +621,27 @@
     }
     appEntries.sort((a, b) => compareName(a.value, b.value));
 
-    // 作者按署名分组，外部列表与自研模块统一归入对应署名。
+    // 多人署名按逗号拆为单人组，组内按模块引用去重；不改写原始 author 字段。
     const authorMap = new Map();
+    const authorSeen = new Map();
     const addAuthorModule = (item) => {
-      const author = cleanText(readString(item, 'author'), 500) || '未知作者';
-      let group = authorMap.get(author);
-      if (!group) {
-        group = { name: author, modules: [] };
-        authorMap.set(author, group);
+      const rawAuthor = cleanText(readString(item, 'author'), 500);
+      const names = rawAuthor
+        ? [...new Set(rawAuthor.split(/\s*[,，]\s*/).map((part) => cleanText(part, 80)).filter(Boolean))]
+        : [];
+      for (const name of (names.length ? names : ['未知作者'])) {
+        let group = authorMap.get(name);
+        if (!group) {
+          group = { name, modules: [] };
+          authorMap.set(name, group);
+          authorSeen.set(name, new Set());
+        }
+        const seen = authorSeen.get(name);
+        if (!seen.has(item)) {
+          seen.add(item);
+          group.modules.push(item);
+        }
       }
-      group.modules.push(item);
     };
     for (const module of ownList) addAuthorModule(module);
     for (const item of extList) addAuthorModule(item);
@@ -900,6 +913,19 @@
     return badges;
   }
 
+  // 展示用版本徽标兜底：绝不改写 item.version，避免影响版本变更检测。
+  function moduleVersionBadge(item) {
+    const ver = String(item && item.version != null ? item.version : '').trim();
+    if (ver) return { kind: 'version', text: 'v' + ver.replace(/^v+/i, ''), title: '上游版本号' };
+    const updated = String(item && item.updatedAt != null ? item.updatedAt : '').trim().slice(0, 10);
+    if (updated) return { kind: 'updated', text: '更新 ' + updated, title: '上游未标注版本，显示上游自报更新日期' };
+    const committed = String(item && item.sourceCommittedAt != null ? item.sourceCommittedAt : '').trim().slice(0, 10);
+    if (committed) return { kind: 'committed', text: '提交 ' + committed, title: '上游未标注版本与日期，显示文件最近提交日期' };
+    const sha = String(item && item.blobSha != null ? item.blobSha : '').trim().slice(0, 7);
+    if (sha) return { kind: 'fingerprint', text: '指纹 ' + sha, title: '上游未标注版本与日期，显示内容指纹（不影响版本检测）' };
+    return { kind: 'none', text: '', title: '' };
+  }
+
   // 生成用于同 App 变体折叠的稳定规范化键。
   function canonicalAppId(name, fallback = '') {
     let cleaned = String(name || '').normalize('NFKC').trim();
@@ -960,7 +986,8 @@
     inspectConfig,
     riskBadgesOf,
     canonicalAppId,
-    groupCatalogVariants
+    groupCatalogVariants,
+    moduleVersionBadge
   });
   if (typeof window !== 'undefined') window.KolaCatalog = api;
 })();

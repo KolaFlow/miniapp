@@ -205,6 +205,7 @@
         follows: noop,
         followsAuthor: noop,
         ids: () => [],
+        originalId: (_kind, id) => id,
         snapshot: emptyData,
         addHistory: noop,
         confirmModuleVersion: noop,
@@ -231,30 +232,52 @@
 
       // 同一账号会话内按原始字符串缓存已解析数据，避免列表渲染时每行重复 JSON.parse + 规范化；
       // 存储内容被外部改写（原始字符串变化）时自动重新解析。
-      let memoRaw = null;
       let memo = null;
-      function load() {
-        const raw = readRaw(storageOf(), key);
-        if (!raw) return emptyData();
-        if (memo && memoRaw === raw) return cloneData(memo);
+      function resolveId(id) {
+        if (typeof userOptions.resolveId !== 'function') return id;
         try {
-          let parsed = normalizeData(JSON.parse(raw));
-          // 仅在内存中解析已有别名，未映射的记录原样保留。用户操作时再保存。
-          if (typeof userOptions.resolveId === 'function') {
-            for (const list of [parsed.externalFavs, parsed.following, parsed.history]) {
-              for (const item of list) {
-                const id = userOptions.resolveId(item.id);
-                if (isValidId(id)) item.id = id;
-              }
-            }
-            parsed = normalizeData(parsed);
-          }
-          memoRaw = raw;
-          memo = parsed;
-          return cloneData(parsed);
-        } catch (_) {
-          return emptyData();
+          const resolved = userOptions.resolveId(id);
+          return isValidId(resolved) ? resolved : id;
+        } catch (_) { return id; }
+      }
+
+      function readShelf() {
+        const raw = readRaw(storageOf(), key);
+        if (memo && memo.raw === raw) return memo;
+        let stored = emptyData();
+        if (raw) {
+          try { stored = normalizeData(JSON.parse(raw)); } catch (_) { /* 忽略损坏的数据 */ }
         }
+        const originalIds = new Map();
+        let visible = stored;
+        if (typeof userOptions.resolveId === 'function') {
+          // 只折叠视图。多份旧镜像与规范记录可能同时存在，写入时保留各自的 ID 和元数据。
+          visible = cloneData(stored);
+          for (const kind of ['externalFavs', 'following', 'history']) {
+            for (const item of visible[kind]) {
+              const id = resolveId(item.id);
+              if (id === item.id) continue;
+              const ref = kind + ':' + id;
+              if (!originalIds.has(ref)) originalIds.set(ref, item.id);
+              item.id = id;
+            }
+          }
+          visible = normalizeData(visible);
+        }
+        memo = { raw, stored, visible, originalIds };
+        return memo;
+      }
+
+      function load() {
+        return cloneData(readShelf().visible);
+      }
+
+      function editable() {
+        return cloneData(readShelf().stored);
+      }
+
+      function originalId(kind, id) {
+        return readShelf().originalIds.get(kind + ':' + id) || id;
       }
 
       function save(data) {
@@ -262,21 +285,20 @@
         const clean = normalizeData(data);
         const raw = JSON.stringify({ v: 1, ...clean });
         const ok = writeRaw(storageOf(), key, raw);
-        if (ok) {
-          memoRaw = raw;
-          memo = cloneData(clean);
-        }
+        if (ok) memo = null;
         return ok;
       }
 
       function has(id) {
         if (!isValidId(id)) return false;
-        return load().externalFavs.some((x) => x.id === id);
+        const target = resolveId(id);
+        return load().externalFavs.some((x) => x.id === target);
       }
 
       function follows(id) {
         if (!isValidId(id)) return false;
-        return load().following.some((x) => x.id === id);
+        const target = resolveId(id);
+        return load().following.some((x) => x.id === target);
       }
 
       function followsAuthor(name) {
@@ -287,7 +309,8 @@
 
       function followingVersion(id) {
         if (!isValidId(id)) return '';
-        const found = load().following.find((x) => x.id === id);
+        const target = resolveId(id);
+        const found = load().following.find((x) => x.id === target);
         return found ? found.version : '';
       }
 
@@ -320,8 +343,9 @@
 
       function setExternalFav(id, on) {
         if (!isValidId(id)) return false;
-        const data = load();
-        const exists = data.externalFavs.some((x) => x.id === id);
+        const data = editable();
+        const target = resolveId(id);
+        const exists = data.externalFavs.some((x) => resolveId(x.id) === target);
         if (on) {
           if (exists) return true;
           if (data.externalFavs.length >= LIMITS.externalFavs) return false;
@@ -329,14 +353,15 @@
           return save(data);
         }
         if (!exists) return true;
-        data.externalFavs = data.externalFavs.filter((x) => x.id !== id);
+        data.externalFavs = data.externalFavs.filter((x) => resolveId(x.id) !== target);
         return save(data);
       }
 
       function setModuleFollow(id, on, version, author) {
         if (!isValidId(id)) return false;
-        const data = load();
-        const index = data.following.findIndex((x) => x.id === id);
+        const data = editable();
+        const target = resolveId(id);
+        const index = data.following.findIndex((x) => resolveId(x.id) === target);
         if (on) {
           const nextVersion = normalizeVersion(version);
           const nextAuthor = normalizeAuthor(author);
@@ -357,7 +382,7 @@
           return save(data);
         }
         if (index < 0) return true;
-        data.following.splice(index, 1);
+        data.following = data.following.filter((x) => resolveId(x.id) !== target);
         return save(data);
       }
 
@@ -365,8 +390,9 @@
         if (!isValidId(id)) return false;
         const nextVersion = normalizeVersion(version);
         if (!nextVersion) return false;
-        const data = load();
-        const item = data.following.find((x) => x.id === id);
+        const data = editable();
+        const target = resolveId(id);
+        const item = data.following.find((x) => resolveId(x.id) === target);
         if (!item) return false;
         if (compareVersion(item.version) === compareVersion(nextVersion) && item.version === nextVersion) return true;
         item.version = nextVersion;
@@ -378,7 +404,7 @@
         const clean = normalizeAuthor(name);
         const keyName = authorKey(clean);
         if (!clean || !keyName) return false;
-        const data = load();
+        const data = editable();
         const index = data.authors.findIndex((x) => authorKey(x.name) === keyName);
         if (on) {
           if (index >= 0) return true;
@@ -393,7 +419,7 @@
 
       function addHistory(id, meta = {}) {
         if (!isValidId(id)) return false;
-        const data = load();
+        const data = editable();
         data.history = data.history.filter((x) => x.id !== id);
         data.history.unshift({
           id,
@@ -405,7 +431,7 @@
       }
 
       function clearHistory() {
-        const data = load();
+        const data = editable();
         if (!data.history.length) return true;
         data.history = [];
         return save(data);
@@ -413,10 +439,11 @@
 
       function pendingUpdate(id) {
         if (!isValidId(id) || !versionOf) return null;
-        const item = load().following.find((x) => x.id === id);
+        const target = resolveId(id);
+        const item = load().following.find((x) => x.id === target);
         if (!item) return null;
         let current = '';
-        try { current = normalizeVersion(versionOf(id)); } catch (_) { current = ''; }
+        try { current = normalizeVersion(versionOf(target)); } catch (_) { current = ''; }
         if (!current) return null;
         const from = compareVersion(item.version);
         const to = compareVersion(current);
@@ -435,6 +462,7 @@
         follows,
         followsAuthor,
         ids,
+        originalId,
         snapshot,
         addHistory,
         confirmModuleVersion,

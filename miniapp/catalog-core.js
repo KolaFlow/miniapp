@@ -237,6 +237,27 @@
     return list;
   }
 
+  // 非全局正则：避免 .test() 维护 lastIndex 状态。
+  const UNSAFE_RELEASE_URL_CHAR_PATTERN =
+    /[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u202a-\u202e\u2066-\u2069]/;
+  const GITHUB_RELEASE_URL_PATTERN =
+    /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/releases\/latest\/download\/([^/?#\s\\]+)$/;
+
+  function isTrustedExternalRawUrl(rawUrl) {
+    if (typeof rawUrl !== 'string' || !rawUrl) return false;
+    if (/\/(?:\.|%2e){1,2}(?:\/|$)/i.test(rawUrl)) return false;
+    if (/^https:\/\/raw\.githubusercontent\.com\/[\w.-]+\/[\w.-]+\/[^/?#\s]+\/[^?#\s\\]+$/i.test(rawUrl)) {
+      return true;
+    }
+    if (UNSAFE_RELEASE_URL_CHAR_PATTERN.test(rawUrl) || /%(?:25|00|2e|2f|5c)/i.test(rawUrl)) {
+      return false;
+    }
+    const match = GITHUB_RELEASE_URL_PATTERN.exec(rawUrl);
+    if (!match) return false;
+    const asset = match[1];
+    return asset.length > '.sgmodule'.length && asset.toLowerCase().endsWith('.sgmodule');
+  }
+
   function normalizeExternalModules(list) {
     const input = Array.isArray(list) ? list : [];
     const records = [];
@@ -256,8 +277,7 @@
       const key = modern ? explicitId : slug && ID_PREFIX + slug;
       const trusted = modern
         ? ID_PATTERN.test(key) && key.split(':')[0] === source &&
-          /^https:\/\/raw\.githubusercontent\.com\/[\w.-]+\/[\w.-]+\/[^/?#\s]+\/[^?#\s\\]+$/i.test(rawUrl) &&
-          !/\/(?:\.|%2e){1,2}(?:\/|$)/i.test(rawUrl) &&
+          isTrustedExternalRawUrl(rawUrl) &&
           readField(raw, 'reviewStatus') === 'approved' && readField(raw, 'status') !== 'removed'
         : Boolean(slug) && (!explicitPresent || explicitId === key);
 

@@ -342,7 +342,7 @@
       if (!result || typeof result !== 'object') return { own: [], external: [], apps: [], authors: [] };
       return {
         own: Array.isArray(result.own) ? result.own : [],
-        external: Array.isArray(result.external) ? result.external : [],
+        external: Array.isArray(result.external) ? result.external.filter((x) => x && x.status !== 'removed' && x.provenanceStatus !== 'converted-hold') : [],
         apps: Array.isArray(result.apps) ? result.apps : [],
         authors: Array.isArray(result.authors) ? result.authors : [],
       };
@@ -355,7 +355,7 @@
     const all = safeSearch(index, '');
     return {
       own: all.own.filter((m) => m && m.status !== 'removed'),
-      external: all.external.filter((x) => x && x.status !== 'removed'),
+      external: all.external.filter((x) => x && x.status !== 'removed' && x.provenanceStatus !== 'converted-hold'),
       apps: all.apps,
       authors: all.authors,
     };

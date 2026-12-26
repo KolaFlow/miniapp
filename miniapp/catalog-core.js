@@ -90,6 +90,8 @@
   const OPTIONAL_META_FILES = Object.freeze(['aliases.json', 'provenance.json']);
   const PROVENANCE_STATUSES = new Set([
     'verified',
+    'verified-author',
+    'aggregate',
     'native',
     'converted-verified',
     'converted-hold',
@@ -114,40 +116,33 @@
     return 'unknown';
   }
 
-  // 解析非 zhiaon: 的模块迁移别名，支持有环与深度上限保护；无效或过期别名静默跳过，不阻断目录加载。
-  function attachModuleAliases(rawAliases, byId) {
-    if (!rawAliases || typeof rawAliases !== 'object' || Array.isArray(rawAliases)) return;
-    const aliasMap = new Map();
-    for (const [alias, target] of Object.entries(rawAliases)) {
-      if (typeof alias !== 'string' || typeof target !== 'string') continue;
-      if (alias.startsWith(ID_PREFIX) || !ID_PATTERN.test(alias) || !ID_PATTERN.test(target)) continue;
-      if (alias === target) continue;
-      aliasMap.set(alias, target);
-    }
-    for (const [alias, firstTarget] of aliasMap.entries()) {
-      if (byId.has(alias)) continue;
-      const visited = new Set([alias]);
-      let current = firstTarget;
-      let depth = 0;
-      let resolved = '';
-      while (depth < MAX_ALIAS_DEPTH) {
-        if (visited.has(current)) break;
-        if (byId.has(current)) {
-          resolved = current;
-          break;
-        }
-        const next = aliasMap.get(current);
-        if (!next) break;
+  // 版本固定的索引可以折叠尚在分片中的旧条目。静态索引仍以存活 ID 为准。
+  function attachModuleAliases(rawAliases, byId, revoked, pinned) {
+    const folded = new Map();
+    if (!rawAliases || typeof rawAliases !== 'object' || Array.isArray(rawAliases)) return folded;
+    const valid = id => typeof id === 'string' && ID_PATTERN.test(id) && !id.startsWith(ID_PREFIX) && !revoked.has(id);
+    // 先沿整条链找终点。中间 ID 即使仍有分片，也不能截断环或绕过墓碑。
+    function resolve(alias) {
+      const visited = new Set();
+      let current = alias;
+      while (hasOwn(rawAliases, current)) {
+        if (!pinned && byId.has(current)) break;
+        if (visited.size >= MAX_ALIAS_DEPTH || visited.has(current)) return null;
         visited.add(current);
-        current = next;
-        depth += 1;
+        current = rawAliases[current];
+        if (!valid(current)) return null;
       }
-      if (!resolved) continue;
-      const targetItem = byId.get(resolved);
+      return byId.get(current);
+    }
+    for (const alias of Object.keys(rawAliases)) {
+      if (!valid(alias) || (!pinned && byId.has(alias))) continue;
+      const targetItem = resolve(alias);
       if (!targetItem) continue;
       if (!targetItem.moduleAliases) targetItem.moduleAliases = [];
-      if (!targetItem.moduleAliases.includes(alias)) targetItem.moduleAliases.push(alias);
+      targetItem.moduleAliases.push(alias);
+      folded.set(alias, targetItem);
     }
+    return folded;
   }
 
   // 仅在进入目录、搜索或读取收藏时加载。各分片按索引顺序合并，失败时不发布半份目录。
@@ -188,14 +183,23 @@
       }
     }
     await Promise.all(Array.from({ length: Math.min(6, entries.length) }, read));
-    const list = normalizeExternalModules(pages.flat());
+    let list = normalizeExternalModules(pages.flat());
     if (!list.length || list.some(x => !x.id || x.source === SOURCE)) throw Error('invalid catalog');
-    const byId = new Map(list.map(x => [x.id, x]));
-    for (const [alias, id] of Object.entries(index.legacyAliases || {})) {
-      if (!/^zhiaon:[A-Za-z0-9._~-]+$/.test(alias) || !byId.has(id)) throw Error('invalid alias');
-      (byId.get(id).legacyIds ||= []).push(alias);
+    const tombstones = index.revokedModuleIds ?? [];
+    if (!Array.isArray(tombstones) || tombstones.some(id => typeof id !== 'string' || !ID_PATTERN.test(id))) {
+      throw Error('invalid revoked module IDs');
     }
-    attachModuleAliases(index.moduleAliases, byId);
+    const revoked = new Set(tombstones);
+    list = list.filter(item => !revoked.has(item.id));
+    const byId = new Map(list.map(x => [x.id, x]));
+    const folded = attachModuleAliases(index.moduleAliases, byId, revoked, Boolean(digest));
+    list = list.filter(item => !folded.has(item.id));
+    for (const [alias, id] of Object.entries(index.legacyAliases || {})) {
+      if (revoked.has(alias) || revoked.has(id)) continue;
+      const target = folded.get(id) || byId.get(id);
+      if (!/^zhiaon:[A-Za-z0-9._~-]+$/.test(alias) || !target) throw Error('invalid alias');
+      (target.legacyIds ||= []).push(alias);
+    }
     if (digest) {
       // Optional feed is independently atomic; a failed feed must not veto valid modules.
       const files=['status.json','changelog.json','authors.json','module-notes.json','dead-links.json'];
@@ -226,6 +230,16 @@
         for (const item of list) {
           item.provenanceStatus = resolveProvenanceStatus(provenance, item);
         }
+      }
+      // The pinned authorization policy remains available even if a separate
+      // optional provenance request times out.
+      const held = index.heldModuleIds ?? [];
+      if (!Array.isArray(held) || held.some(id => typeof id !== 'string' || !ID_PATTERN.test(id))) {
+        throw Error('invalid held module IDs');
+      }
+      for (const id of held) {
+        const item = byId.get(id);
+        if (item) item.provenanceStatus = 'converted-hold';
       }
       if (coreMeta) {
         Object.defineProperty(list, 'catalogMeta', { value: { ...coreMeta, ...optionalMeta } });
@@ -258,7 +272,7 @@
     return asset.length > '.sgmodule'.length && asset.toLowerCase().endsWith('.sgmodule');
   }
 
-  function normalizeExternalModules(list) {
+  function normalizeExternalModules(list, { fromCache = false } = {}) {
     const input = Array.isArray(list) ? list : [];
     const records = [];
     for (const raw of input) {
@@ -299,6 +313,9 @@
         out.reviewStatus = readField(raw, 'reviewStatus');
         const aliases = readField(raw, 'legacyIds');
         if (Array.isArray(aliases)) out.legacyIds = aliases.filter(id => typeof id === 'string' && /^zhiaon:[A-Za-z0-9._~-]+$/.test(id));
+        if (fromCache && hasOwn(raw, 'provenanceStatus')) {
+          out.provenanceStatus = normalizeProvenanceStatus(readString(raw, 'provenanceStatus'));
+        }
       }
       out.name = cleanText(readField(raw, 'name'), 500);
       out.description = cleanText(descValue, 20000);
@@ -335,7 +352,19 @@
         delete record.out.rawUrl;
       }
     }
-    return records.map((record) => record.out);
+    const normalized = records.map((record) => record.out);
+    if (fromCache) {
+      const byId = new Map(normalized.filter(item => item.id).map(item => [item.id, item]));
+      const aliases = Object.create(null);
+      for (const raw of input) {
+        if (!Array.isArray(raw?.moduleAliases) || !byId.has(raw.id)) continue;
+        for (const alias of raw.moduleAliases) {
+          if (typeof alias === 'string') aliases[alias] = hasOwn(aliases, alias) ? null : raw.id;
+        }
+      }
+      attachModuleAliases(aliases, byId, new Set(), false);
+    }
+    return normalized;
   }
 
   function moduleAbilities(module) {
@@ -557,7 +586,10 @@
       readString(item, 'description'),
       readString(item, 'author'),
       readString(item, 'category'),
-      joinField(readField(item, 'tags'))
+      joinField(readField(item, 'tags')),
+      readString(item, 'id'),
+      joinField(readField(item, 'moduleAliases')),
+      joinField(readField(item, 'legacyIds'))
     ].join(' ').replace(/kolaflow\s*自研(?:版)?/gi, ' ');
     const parts = [rawText];
     for (const ref of ownerRefs || []) {
@@ -625,16 +657,26 @@
       }
     }
 
-    const ownerMap = new Map();
-    for (const module of ownList) {
+    // 暂缓记录保留按 ID 访问的阻断详情，不进入搜索、作者或同类推荐。
+    const visible = item => item.status !== 'removed' && item.provenanceStatus !== 'converted-hold';
+    const visibleExternal = extList.filter(visible);
+    function canonicalRefs(module) {
+      const refs = new Map();
       for (const ref of validExternalRefs(module)) {
         const target = externalById.get(ref.id)?.id || ref.id;
+        if (!refs.has(target) || ref.relation === 'same') refs.set(target, ref.relation);
+      }
+      return refs;
+    }
+    const ownerMap = new Map();
+    for (const module of ownList) {
+      for (const [target, relation] of canonicalRefs(module)) {
         let list = ownerMap.get(target);
         if (!list) {
           list = [];
           ownerMap.set(target, list);
         }
-        list.push({ module, relation: ref.relation });
+        list.push({ module, relation });
       }
     }
     for (const list of ownerMap.values()) {
@@ -654,7 +696,7 @@
       caps: ownCapabilities(module),
       ...nameEntry(module)
     }));
-    const extEntries = extList.map((module) => ({
+    const extEntries = visibleExternal.map((module) => ({
       module,
       text: buildExternalSearchText(module, ownerMap.get(readString(module, 'id').trim()) || []),
       caps: null,
@@ -707,16 +749,15 @@
     for (const app of appMap.values()) {
       const relationById = new Map();
       for (const module of app.own) {
-        for (const ref of validExternalRefs(module)) {
-          const previous = relationById.get(ref.id);
-          if (!previous || ref.relation === 'same') relationById.set(ref.id, ref.relation);
+        for (const [id, relation] of canonicalRefs(module)) {
+          if (!relationById.has(id) || relation === 'same') relationById.set(id, relation);
         }
       }
       const same = [];
       const related = [];
       for (const [id, relation] of relationById) {
         const item = externalById.get(id);
-        if (!item) continue;
+        if (!item || !visible(item)) continue;
         if (relation === 'same') same.push(item);
         else related.push(item);
       }
@@ -761,7 +802,7 @@
       }
     };
     for (const module of ownList) addAuthorModule(module);
-    for (const item of extList) addAuthorModule(item);
+    for (const item of visibleExternal) addAuthorModule(item);
     const authorGroups = [...authorMap.values()];
     for (const group of authorGroups) {
       group.modules.sort((a, b) => compareName(a, b));

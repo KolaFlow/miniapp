@@ -5,6 +5,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { CORE_META_FILES, makeShard, makeItem, pinnedCatalog } from './helpers/active-catalog.mjs';
 import { runMiniApp, tick } from './helpers/miniapp-harness.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -18,41 +19,7 @@ function loadCore() {
   return context.window.KolaCatalog;
 }
 
-function makeShard(sourceId, items) {
-  const fields = [...new Set(items.flatMap((item) => Object.keys(item)))];
-  return {
-    v: 1,
-    sourceId,
-    fields,
-    rows: items.map((item) => fields.map((f) => item[f] ?? '')),
-  };
-}
-
-function makeItem(id, name, extra = {}) {
-  const [sourceId, slug] = id.split(':');
-  return {
-    id,
-    sourceId,
-    sourceModuleId: slug,
-    sourceType: 'third_party',
-    sourceName: sourceId,
-    name,
-    description: '合成测试模块',
-    author: '测试作者',
-    categoryId: 'adblock',
-    tags: ['去广告'],
-    rawUrl: `https://raw.githubusercontent.com/example/${sourceId}/main/${slug}.sgmodule`,
-    version: '1.0.0',
-    updatedAt: '2026-12-26T00:00:00Z',
-    status: 'active',
-    reviewStatus: 'approved',
-    ...extra,
-  };
-}
-
 const flush = async () => { await tick(); await tick(); await tick(); await tick(); };
-
-const CORE_META_FILES = ['status.json', 'changelog.json', 'authors.json', 'module-notes.json', 'dead-links.json'];
 
 test('index.moduleAliases 解析有效链、限制深度 8 并静默跳过自环/成环/非法/缺目标', async () => {
   const catalog = loadCore();
@@ -459,4 +426,131 @@ test('detail.css 包含 .ext-migrated-note 样式修饰符并复用主题令牌'
   assert.match(css, /\.ext-migrated-note\s*\{/);
   assert.match(css, /var\(--accent-soft/);
   assert.match(css, /var\(--accent/);
+});
+
+test('同代五条已批准镜像只展示规范条目，旧 ID、旧关联和 zhiaon 收藏均可解析', async () => {
+  const core = loadCore();
+  const items = [];
+  const aliases = {};
+  for (let i = 1; i <= 5; i++) {
+    items.push(makeItem('mirror:copy-' + i, '旧镜像 ' + i), makeItem('author:module-' + i, '规范模块 ' + i));
+    aliases['mirror:copy-' + i] = 'author:module-' + i;
+  }
+  const fixture = pinnedCatalog(items, aliases, [], { sources: { author: { provenanceStatus: 'verified-author' } } });
+  fixture.index.legacyAliases = { 'zhiaon:old': 'mirror:copy-1' };
+  const list = await core.loadCatalog(fixture.get);
+  assert.equal(list.length, 5);
+  assert.equal(list[0].provenanceStatus, 'verified-author');
+  const own = { name: '测试', externalVersions: [
+    { id: 'mirror:copy-1', relation: 'related' }, { id: 'author:module-1', relation: 'same' },
+  ] };
+  const index = core.createIndex([own], list);
+  assert.equal(index.search('').external.length, 5);
+  for (const [alias, target] of Object.entries(aliases)) {
+    assert.equal(index.externalById.get(alias), index.externalById.get(target));
+    assert.deepEqual(Array.from(index.search(alias).external, item => item.id), [target]);
+  }
+  assert.equal(index.externalById.get('zhiaon:old').id, 'author:module-1');
+  assert.equal(index.owners('mirror:copy-1').length, 1);
+  assert.equal(index.owners('mirror:copy-1')[0].relation, 'same');
+  assert.equal(index.search('').apps[0].same.length, 1);
+  assert.equal(index.search('').apps[0].related.length, 0);
+});
+
+test('中间条目仍在分片时沿链到底，环、悬空、撤销与自引用不吞掉正常条目', async () => {
+  const core = loadCore();
+  const items = ['one', 'two', 'target', 'dead', 'a', 'b', 'self', 'dangling', 'held']
+    .map(name => makeItem('demo:' + name, name, { author: name }));
+  const fixture = pinnedCatalog(items, {
+    'demo:one': 'demo:two', 'demo:two': 'demo:target',
+    'demo:a': 'demo:b', 'demo:b': 'demo:a',
+    'demo:self': 'demo:self', 'demo:dangling': 'demo:missing',
+    'demo:dead': 'demo:target', 'old:alias': 'demo:dead',
+  }, ['demo:dead'], { moduleOverrides: { 'demo:held': { provenanceStatus: 'converted-hold' } } });
+  fixture.index.legacyAliases = { 'zhiaon:dead': 'demo:dead' };
+  const list = await core.loadCatalog(fixture.get);
+  const restored = core.normalizeExternalModules(JSON.parse(JSON.stringify(list)), { fromCache: true });
+  for (const rows of [list, restored]) {
+    const index = core.createIndex([], rows);
+    for (const id of ['demo:dead', 'old:alias', 'zhiaon:dead']) assert.equal(index.externalById.has(id), false);
+    for (const id of ['one', 'two']) assert.equal(index.externalById.get('demo:' + id).id, 'demo:target');
+    for (const id of ['a', 'b', 'self', 'dangling']) assert.equal(index.externalById.get('demo:' + id).id, 'demo:' + id);
+    assert.equal(index.externalById.get('demo:held').provenanceStatus, 'converted-hold');
+    assert.equal(index.search('held').external.length, 0);
+    assert.equal(index.search('held').authors.length, 0);
+  }
+});
+
+test('从旧收藏进入规范详情有迁移提示，浏览记录写入后仍保留收藏原 ID', async () => {
+  const catalog = pinnedCatalog([makeItem('old:copy', '镜像'), makeItem('new:main', '原作者模块')], { 'old:copy': 'new:main' });
+  const key = 'kola-shelf-v1:10001';
+  const app = runMiniApp({
+    stored: { [key]: JSON.stringify({ v: 1, externalFavs: [{ id: 'old:copy', at: 1 }] }) },
+    fetchApi: catalog.fetchApi,
+  });
+  await flush();
+  await app.host.ensureExternal();
+  await flush();
+  app.global.openExplore({ kind: 'favs' });
+  await flush();
+  const results = app.byId['explore-results'];
+  assert.equal(results.querySelectorAll('[data-explore-ext]').length, 1);
+  assert.match(results.innerHTML, /原作者模块/);
+  app.click(results.querySelector('[data-explore-ext]'));
+  await flush();
+  assert.match(app.byId['ext-detail-body'].innerHTML, /ext-migrated-note.*old:copy.*new:main/);
+  assert.deepEqual(app.global.KolaFlowShelf.ids('externalFavs'), ['new:main']);
+  const persisted = JSON.parse(app.stored.get(key));
+  assert.equal(persisted.externalFavs[0].id, 'old:copy');
+  assert.equal(persisted.history[0].id, 'new:main');
+  assert.equal(app.openCalls.length, 0);
+});
+
+test('Telegram startapp 与浏览器参数可解析同存旧 ID，仅核对规范目标，不自动转交', async () => {
+  const old = 'mirror:old-ID~.0';
+  const catalog = pinnedCatalog([makeItem(old, '镜像'), makeItem('origin:main', '规范条目')], { [old]: 'origin:main' });
+  for (const options of [
+    { startParam: 'ext_' + Buffer.from(old).toString('base64url') },
+    { inTelegram: false, search: '?tgWebAppStartParam=' + encodeURIComponent(old) },
+  ]) {
+    const app = runMiniApp({ ...options, fetchApi: catalog.fetchApi });
+    await flush();
+    await app.host.ensureExternal();
+    await flush();
+    assert.equal(app.byId['ext-detail'].open, true);
+    assert.match(app.byId['ext-detail-body'].innerHTML, /ext-migrated-note.*mirror:old-ID~\.0.*origin:main/);
+    const configs = app.fetchCalls.filter(req => req.url.includes('/ext-config?'));
+    assert.deepEqual(configs.map(req => new URL(req.url, app.location.origin).searchParams.get('id')), ['origin:main']);
+    assert.equal(app.openCalls.length, 0);
+  }
+});
+
+test('外部深链拒绝保留前缀、非法编码、过长值、被撤销 ID 和失效身份', async () => {
+  const catalog = pinnedCatalog([makeItem('old:copy', '镜像'), makeItem('new:main', '规范条目')], { 'old:copy': 'new:main' }, ['old:copy']);
+  const encode = value => 'ext_' + Buffer.from(value).toString('base64url');
+  for (const opts of [
+    { startParam: encode('kolaflow:own') }, { startParam: encode('new:main') + '=' },
+    { startParam: 'ext_!' }, { startParam: 'ext_' + 'a'.repeat(509) },
+    { startParam: encode('old:copy') }, { startParam: encode('new:main'), meStatus: 401 },
+  ]) {
+    const app = runMiniApp({ ...opts, fetchApi: catalog.fetchApi });
+    await flush();
+    assert.equal(app.byId['ext-detail'].open, false);
+    assert.equal(app.fetchCalls.some(req => req.url.includes('/ext-config?')), false);
+    assert.equal(app.openCalls.length, 0);
+  }
+});
+
+test('可选出处文件请求失败时仍应用同代暂缓名单，详情可达且不会进入搜索', async () => {
+  const core = loadCore();
+  const fixture = pinnedCatalog([makeItem('demo:held', '暂缓'), makeItem('demo:ok', '可用')], {});
+  fixture.index.heldModuleIds = ['demo:held'];
+  const list = await core.loadCatalog(url => {
+    if (url.includes('/provenance.json')) throw new Error('offline');
+    return fixture.get(url);
+  });
+  const index = core.createIndex([], list);
+  assert.equal(index.externalById.get('demo:held').provenanceStatus, 'converted-hold');
+  assert.deepEqual(Array.from(index.search('').external, item => item.id), ['demo:ok']);
+  assert.equal(list.catalogMetaUnavailable, undefined);
 });

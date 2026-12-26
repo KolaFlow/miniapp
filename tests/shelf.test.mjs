@@ -257,3 +257,61 @@ test('旧收藏按明确别名读取，保留未迁移记录且不在读取时�
   user.setExternalFav('demo:known', false);
   assert.deepEqual(user.ids('externalFavs'), ['zhiaon:unknown']);
 });
+
+test('旧镜像与规范记录折叠后，无关写入不丢失原 ID、顺序或元数据，撤销后可分别读取', () => {
+  const target = 'canonical:base';
+  const mirror = 'mirror:old';
+  const second = 'mirror:other';
+  const other = 'outside:another';
+  const key = 'kola-shelf-v1:42';
+  for (const ids of [[target, other, mirror], [mirror, other, target], [mirror, other, second]]) {
+    const following = ids.map((id, i) => ({ id, at: 100 - i, author: '作者' + i, version: String(i + 1) }));
+    const original = {
+      v: 1, externalFavs: following.map(({ id, at }) => ({ id, at })), following, history: following, authors: [],
+    };
+    const storage = memoryStorage({ [key]: JSON.stringify(original) });
+    const ks = loadShelf(storage);
+    const shelf = ks.forUser('42', {
+      resolveId: id => id.startsWith('mirror:') ? target : id,
+      versionOf: id => id === target ? '5' : '',
+    });
+    assert.equal(shelf.has(mirror), true);
+    assert.equal(shelf.follows(mirror), true);
+    assert.equal(shelf.followingVersion(mirror), shelf.followingVersion(target));
+    assert.deepEqual(shelf.pendingUpdate(mirror), { from: '1', to: '5' });
+    for (const kind of ['externalFavs', 'following', 'history']) {
+      assert.deepEqual(shelf.ids(kind), [target, other]);
+      assert.equal(shelf.originalId(kind, target), mirror);
+    }
+    assert.equal(shelf.setAuthorFollow('新作者', true), true);
+    const reread = ks.forUser('42').snapshot();
+    for (const kind of ['externalFavs', 'following', 'history']) assert.deepEqual(reread[kind], original[kind]);
+
+    assert.equal(shelf.addHistory(target, { version: '5', author: '规范作者' }), true);
+    const viewed = ks.forUser('42').snapshot();
+    assert.deepEqual(viewed.externalFavs, original.externalFavs);
+    assert.deepEqual(viewed.following, original.following);
+    assert.equal(viewed.history[0].id, target);
+    assert.deepEqual(viewed.history.slice(1), original.history.filter(x => x.id !== target));
+
+    // 用户明确取消整个可见条目后，解除映射不能让镜像重新成为收藏或关注。
+    assert.equal(shelf.setExternalFav(target, false), true);
+    assert.equal(shelf.setModuleFollow(target, false), true);
+    assert.deepEqual(ks.forUser('42').ids('externalFavs'), [other]);
+    assert.deepEqual(ks.forUser('42').ids('following'), [other]);
+  }
+});
+
+test('书架折叠后仍按原记录数检查存储上限，不能静默挤掉末项', () => {
+  const storage = memoryStorage();
+  const ks = loadShelf(storage);
+  const key = 'kola-shelf-v1:42';
+  const records = Array.from({ length: ks.limits.externalFavs }, (_, i) => ({ id: 'mirror:' + i, at: i + 1 }));
+  storage.setItem(key, JSON.stringify({ v: 1, externalFavs: records, following: records }));
+  const before = storage.dump();
+  const shelf = ks.forUser('42', { resolveId: id => id.startsWith('mirror:') ? 'canonical:item' : id });
+  assert.deepEqual(shelf.ids('externalFavs'), ['canonical:item']);
+  assert.equal(shelf.setExternalFav('other:new', true), false);
+  assert.equal(shelf.setModuleFollow('other:new', true), false);
+  assert.deepEqual(storage.dump(), before);
+});

@@ -746,7 +746,7 @@
       body = `<ul class="shelf-updates-list">
         ${visible.map((u) => {
           const info = shelfDisplayModule(u.id);
-          return `<li><button class="shelf-update-row" type="button" data-shelf-open-module="${esc(u.id)}" aria-label="查看有版本更新的 ${esc(info.name)}">
+          return `<li><button class="shelf-update-row" type="button" data-shelf-open-module="${esc(state.originalId?.('following', u.id) || u.id)}" aria-label="查看有版本更新的 ${esc(info.name)}">
             <span class="shelf-update-copy">
               <span class="shelf-update-name">${esc(info.name)}</span>
               <span class="shelf-update-meta">${esc(info.label)} · 上次查看 ${esc(u.from || '未记录')}，当前 ${esc(u.to)}</span>
@@ -813,7 +813,7 @@
         const info = shelfDisplayModule(entry.id);
         const pending = updates.get(entry.id);
         return `<li class="shelf-item">
-          <button class="shelf-item-main" type="button" data-shelf-open-module="${esc(entry.id)}" aria-label="查看 ${esc(info.name)} 详情">
+          <button class="shelf-item-main" type="button" data-shelf-open-module="${esc(state.originalId?.('following', entry.id) || entry.id)}" aria-label="查看 ${esc(info.name)} 详情">
             <span class="shelf-row-icon" aria-hidden="true">${svgIcon(info.kind === 'own' ? 'package' : 'world')}</span>
             <span class="shelf-item-copy">
               <span class="shelf-item-name" data-shelf-module-name="${esc(entry.id)}">${esc(info.name)}</span>
@@ -859,7 +859,7 @@
         const when = shelfDateText(entry.at);
         const version = entry.version || info.version;
         return `<li class="shelf-item">
-          <button class="shelf-item-main" type="button" data-shelf-open-module="${esc(entry.id)}" aria-label="再次查看 ${esc(info.name)}">
+          <button class="shelf-item-main" type="button" data-shelf-open-module="${esc(state.originalId?.('history', entry.id) || entry.id)}" aria-label="再次查看 ${esc(info.name)}">
             <span class="shelf-row-icon" aria-hidden="true">${svgIcon('clock')}</span>
             <span class="shelf-item-copy">
               <span class="shelf-item-name" data-shelf-module-name="${esc(entry.id)}">${esc(info.name)}</span>
@@ -1308,15 +1308,16 @@
   // same = 同 App、同主要功能；related = 签到/解锁/桌面/综合包等相邻功能。
   function externalVersionRefs(m) {
     const refs = Array.isArray(m?.externalVersions) ? m.externalVersions : [];
-    const seenIds = new Set();
-    return refs.filter((ref) => {
-      if (!ref || typeof ref !== 'object') return false;
+    const byId = extLoaded ? getCatalogIndex()?.externalById : null;
+    const links = new Map();
+    for (const ref of refs) {
+      if (!ref || typeof ref !== 'object') continue;
       const id = typeof ref.id === 'string' ? ref.id.trim() : '';
-      if (!EXT_ID_RE.test(id) || seenIds.has(id)) return false;
-      if (ref.relation !== 'same' && ref.relation !== 'related') return false;
-      seenIds.add(id);
-      return true;
-    }).map((ref) => ({ id: ref.id.trim(), relation: ref.relation }));
+      if (!EXT_ID_RE.test(id) || (ref.relation !== 'same' && ref.relation !== 'related')) continue;
+      const target = byId?.get(id)?.id || id;
+      if (!links.has(target) || ref.relation === 'same') links.set(target, ref.relation);
+    }
+    return Array.from(links, ([id, relation]) => ({ id, relation }));
   }
 
   function externalVersionOwners(externalId) {
@@ -1335,7 +1336,7 @@
     if (!byId || typeof byId.get !== 'function') return [];
     return externalVersionRefs(m)
       .map((ref) => ({ ...ref, item: byId.get(ref.id) }))
-      .filter((entry) => entry.item && entry.item.status !== 'removed');
+      .filter((entry) => entry.item && entry.item.status !== 'removed' && !isConvertedHold(entry.item));
   }
 
   function externalVersionCount(m) {
@@ -1702,7 +1703,7 @@
   }
 
   // ---- 外部模块库：会话内读取同源分片目录 ----
-  const EXT_CACHE_KEY = 'ext:catalog:v3';
+  const EXT_CACHE_KEY = 'ext:catalog:v4';
   const EXT_TTL = 24 * 3600 * 1000;
   const EXT_DATE_FORMATTER = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' });
   const EXT_RELATIVE_FORMATTER = new Intl.RelativeTimeFormat('zh-CN', { numeric: 'auto' });
@@ -1876,7 +1877,7 @@
   function normalizeExternalModules(list) {
     const api = (typeof window !== 'undefined' && window.KolaCatalog) || null;
     if (!api || typeof api.normalizeExternalModules !== 'function') return [];
-    return api.normalizeExternalModules(list);
+    return api.normalizeExternalModules(list, { fromCache: true });
   }
 
   // 外部配置地址必须是无凭据的 https 地址；缺失或不可信时禁用安装、复制与读取。
@@ -2062,7 +2063,7 @@
     const stableKey = typeof x.id === 'string' ? x.id.trim() : '';
     const shelfKey = EXT_ID_RE.test(stableKey) ? stableKey : '';
     const lifeKey = shelfKey || stableKey;
-    const previous = x.legacyIds?.find(id => seen[id]);
+    const previous = x.legacyIds?.find(id => seen[id]) || x.moduleAliases?.find(id => seen[id]);
     const lifecycle = moduleLifecycle(x, lifeKey ? seen[lifeKey] || (previous && seen[previous]) : '');
     const originText = extSourceText(x);
     const tags = Array.isArray(x.tags) ? x.tags.filter((tag) => typeof tag === 'string') : [];
@@ -2484,6 +2485,7 @@
       for (const alias of item.moduleAliases || []) shelfAliases.set(alias, item.id);
     }
     shelfStateInstance = null; // 目录变化后重新解析旧收藏、关注与历史。
+    refreshShelfViews();
     if (modal.open) pendingGroupingRender = true;
     else if (view === 'lib') renderList();
     if (!modal.open || !detailModule) return;
@@ -5463,7 +5465,10 @@
         return map && typeof map.get === 'function' ? (map.get(id) || null) : null;
       },
       openSelf: (key, trigger) => openDetail(key, trigger),
-      openExternalItem: (item, trigger) => openExtDetail(item, trigger),
+      openExternalItem: (item, trigger, shelfKind) => {
+        const requestedId = shelfKind && shelfState().originalId?.(shelfKind, item.id);
+        openExtDetail(item, trigger, { requestedId });
+      },
       onExploreRoute: () => syncTgBack(),
       haptic,
       toast,
@@ -5817,7 +5822,8 @@
       extTime = '离线缓存';
     } else if (extLoaded) {
       extState = 'is-ok';
-      extTime = latestDateShort(extAll.map((x) => x?.updatedAt)) || `${extAll.length} 项`;
+      const visible = extDirectoryItems();
+      extTime = latestDateShort(visible.map((x) => x?.updatedAt)) || `${visible.length} 项`;
     }
 
     let surgeState = 'is-loading';
@@ -6568,7 +6574,7 @@
     const version = String(window.APP_VERSION || '?');
     modalTitle.textContent = '关于 KolaFlow';
     modalSub.textContent = `Mini App v${esc(version)} · Tide 潮汐`;
-    const totalModules = activeModules.length + extAll.length;
+    const totalModules = activeModules.length + extDirectoryItems().length;
     modalBody.innerHTML = `
       <div class="modal-section card">
         <p class="modal-desc">KolaFlow 是面向 Surge 用户的统一模块工作台，支持搜索、筛选、收藏与一键转交 Surge。</p>
@@ -6790,16 +6796,45 @@
   clearUnownedLocalData();
   identityReady = loadIdentity();
 
-  // startapp 深链：载荷是 ASCII slug（中文模块名不入链）。TG 内读 start_param，
-  // 普通浏览器读 GET tgWebAppStartParam 兜底；未知 slug 静默停留列表。
+  // Telegram 的 startapp 仅接受字母、数字、_ 和 -。外部稳定 ID 含冒号，
+  // 使用 ext_ 加无填充 base64url，浏览器也接受直接传入的模块 ID。
+  function externalStartId(value) {
+    if (typeof value !== 'string' || value.length > 512) return '';
+    let id = value;
+    if (value.startsWith('ext_')) {
+      const payload = value.slice(4);
+      if (!/^[A-Za-z0-9_-]+$/.test(payload)) return '';
+      try {
+        id = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
+        if (btoa(id).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') !== payload) return '';
+      } catch { return ''; }
+    }
+    return EXT_ID_RE.test(id) && id.indexOf(':') <= 48 ? id : '';
+  }
+
+  async function openExternalStart(id) {
+    await identityReady;
+    if (!hasVerifiedIdentity()) return;
+    const identity = takeIdentity();
+    await (extLoadPromise || ensureExternalLoaded());
+    if (!identityStillValid(identity) || extSnapshotStale || modal.open || extDetailEl.open) return;
+    const item = shelfExternalModule(id);
+    if (item) openExtDetail(item, null, { requestedId: id });
+  }
+
+  // 保留自研 slug 与 Surge 日志入口。外部深链只打开核对详情，不自动转交。
   const startSlug = (inTelegram && tg.initDataUnsafe?.start_param)
     || new URLSearchParams(location.search).get('tgWebAppStartParam') || '';
-  if (startSlug) {
+  if (typeof startSlug === 'string' && startSlug) {
     if (startSlug === 'surge' || startSlug.startsWith('surge-s-') || startSlug.startsWith('surge-b-')) {
       applySurgeDeepLink(startSlug);
     } else {
       const target = data.find((m) => m.slug === startSlug);
       if (target) openDetail(readKey(target));
+      else {
+        const id = externalStartId(startSlug);
+        if (id) void openExternalStart(id);
+      }
     }
   }
 

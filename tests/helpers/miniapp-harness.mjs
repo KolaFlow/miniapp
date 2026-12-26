@@ -291,7 +291,7 @@ export function runMiniApp(options = {}) {
   };
   const tg = {
     initData: inTelegram ? 'synthetic-init-data' : '',
-    initDataUnsafe: {},
+    initDataUnsafe: { start_param: options.startParam },
     colorScheme: 'light',
     themeParams: {},
     isVersionAtLeast: () => true,

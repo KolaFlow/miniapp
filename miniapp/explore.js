@@ -1785,7 +1785,8 @@
           const host = getHost();
           if (item && host && typeof host.openExternalItem === 'function') {
             try { host.haptic?.('light'); } catch { /* 忽略 */ }
-            host.openExternalItem(item, extBtn);
+            const shelfKind = { favs: 'externalFavs', updates: 'following', following: 'following', history: 'history' }[state.kind];
+            host.openExternalItem(item, extBtn, shelfKind);
           }
           return;
         }

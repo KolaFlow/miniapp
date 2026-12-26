@@ -21,6 +21,14 @@
 - 非空 `links.bot` 必须是 `https://t.me/<BotUsername>` 形式（用户名 5–32 位，字母开头、以 `bot` 结尾），由 schema `pattern`、`modulecatalog.Links.Validate` 与 `npm run verify` 共同校验；`http`、其他域名、查询串、路径或锚点一律拒绝。
 - 普通跳转（`data-open` / `data-join="bot"`）直接打开 `links.bot`；`startapp` 深链使用 `<bot>?startapp=`。`app-meta.json` 的 `links` 与 `modules-data.js` 的 `window.LINKS` 归一化（缺省/空串等价于 `null`）后必须一致。
 
+### 外部模块深链与旧 ID
+
+Telegram 的外部模块入口使用 `<bot>?startapp=ext_<payload>`。将完整的 ASCII 模块 ID 按 base64url 编码，去掉末尾的 `=`，再加 `ext_` 前缀。含前缀的参数最长 512 个字符。普通浏览器可用 `?tgWebAppStartParam=` 传同样的参数或原始模块 ID。原有自研模块 slug 和 Surge 日志入口保持不变。
+
+身份与目录版本确认后，深链只打开模块详情。旧 ID 映射到当前规范条目时，详情显示迁移提示，由用户决定是否重新导入。失效、已撤销或不合法的 ID 不启动安装。
+
+版本固定的目录按规范 ID 折叠仍在分片中的镜像，静态目录优先采用同名存活条目。书架按当前目录解析收藏、关注和历史，同时保留原始记录，以便映射撤销后重新匹配。暂缓条目保留阻断详情，退出默认列表与推荐。
+
 ## 资源引用与部署基址
 
 `kolaflow build` 生成的 `miniapp/index.html` 会按部署基址校验全部 `<script src>` 与 `<link rel="stylesheet" href>`：

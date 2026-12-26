@@ -612,7 +612,7 @@
     let found = null;
     let count = 0;
     for (const x of extAll) {
-      if (x && (x.id === id || x.legacyIds?.includes(id))) {
+      if (x && (x.id === id || x.legacyIds?.includes(id) || x.moduleAliases?.includes(id))) {
         found = x;
         count += 1;
         if (count > 1) return null;
@@ -958,11 +958,11 @@
     const own = shelfOwnModule(id);
     if (own) { openDetail(readKey(own)); return true; }
     const ext = shelfExternalModule(id);
-    if (ext) { haptic('light'); openExtDetail(ext); return true; }
+    if (ext) { haptic('light'); openExtDetail(ext, null, { requestedId: id }); return true; }
     if (typeof ensureExternalLoaded === 'function') {
       ensureExternalLoaded().then(() => {
         const found = shelfExternalModule(id);
-        if (found) { haptic('light'); openExtDetail(found); return; }
+        if (found) { haptic('light'); openExtDetail(found, null, { requestedId: id }); return; }
         if (!shelfOpenExplore({ kind: 'updates' })) toast('模块暂时不可用');
       }).catch(() => toast('模块暂时不可用'));
       return true;
@@ -2149,7 +2149,7 @@
         if (m && isModuleActive(m)) pool.push({ ...m, id: `kolaflow:${readKey(m)}`, sourceType: 'official', _selfRef: m });
       }
       for (const ext of Array.isArray(extAll) ? extAll : []) {
-        if (ext) pool.push(ext);
+        if (ext && !isConvertedHold(ext)) pool.push(ext);
       }
       const match = groupFn(pool).find((g) => g.canonicalAppId === selfKey);
       if (!match || !Array.isArray(match.variants) || match.variants.length <= 1) return [];
@@ -2342,8 +2342,12 @@
     return null;
   }
 
+  function isConvertedHold(x) {
+    return Boolean(x && x.provenanceStatus === 'converted-hold');
+  }
+
   function extSourceVerified(x) {
-    if (!x || typeof x !== 'object' || x.status === 'removed') return false;
+    if (!x || typeof x !== 'object' || x.status === 'removed' || isConvertedHold(x)) return false;
     const source = String(x.source || '').trim();
     if (source === 'kolaflow') return false;
     const id = typeof x.id === 'string' ? x.id.trim() : '';
@@ -2475,7 +2479,9 @@
   function syncExternalGrouping() {
     shelfAliases = new Map();
     for (const item of extAll) {
-      if (item.id) for (const alias of item.legacyIds || []) shelfAliases.set(alias, item.id);
+      if (!item.id) continue;
+      for (const alias of item.legacyIds || []) shelfAliases.set(alias, item.id);
+      for (const alias of item.moduleAliases || []) shelfAliases.set(alias, item.id);
     }
     shelfStateInstance = null; // 目录变化后重新解析旧收藏、关注与历史。
     if (modal.open) pendingGroupingRender = true;
@@ -2525,7 +2531,7 @@
     return true;
   }
 
-  function openExtDetail(x, trigger = null) {
+  function openExtDetail(x, trigger = null, opts = null) {
     if (!x || extDetailEl.open) return;
     const cat = extCategory(x);
     const desc = String(x.description ?? '').replace(/\s+/g, ' ').trim();
@@ -2534,6 +2540,14 @@
     const originText = extSourceText(x);
     const stableId = typeof x.id === 'string' ? x.id.trim() : '';
     const verifiedSource = extSourceVerified(x);
+    const convertedHold = isConvertedHold(x);
+    const requestedId = opts && typeof opts.requestedId === 'string' ? opts.requestedId.trim() : '';
+    const migratedFrom = requestedId && requestedId !== x.id && Array.isArray(x.moduleAliases) && x.moduleAliases.includes(requestedId)
+      ? requestedId
+      : '';
+    const migratedMarkup = migratedFrom
+      ? `<div class="ext-risk-note ext-migrated-note" role="status">${svgIcon('info-circle', 'tabler-icon-sm')}<p>该模块已从旧标识 <code>${esc(migratedFrom)}</code> 迁移至当前规范条目 <code>${esc(x.id)}</code>，建议重新导入以保持更新。</p></div>`
+      : '';
     const version = detailVersionText(x.version);
     const vb = extVersionBadge(x);
     const versionFact = version || (vb.text ? `未标注（${vb.text}）` : '未知');
@@ -2573,21 +2587,22 @@
           </label>
           <p class="ext-confirm-note" id="ext-install-gate" role="status"></p>
         </section>`
-      : `<div class="ext-source-blocked" role="note">${svgIcon('alert-circle', 'tabler-icon-sm')}<span>来源未核实：已禁用安装与复制，请勿导入未核实的配置。</span></div>`;
+      : `<div class="ext-source-blocked" role="note">${svgIcon('alert-circle', 'tabler-icon-sm')}<span>${convertedHold ? '该模块因格式转换核验暂缓导入，已暂停转交 Surge' : '来源未核实：已禁用安装与复制，请勿导入未核实的配置。'}</span></div>`;
     const extCopyFooterBtn = verifiedSource
       ? `<button class="sheet-cta-icon" type="button" data-ext-detail-copy aria-label="复制第三方链接" title="复制第三方链接"${hasVerifiedIdentity() ? '' : ' disabled'}>${svgIcon('link')}</button>`
-      : `<button class="sheet-cta-icon" type="button" aria-label="复制第三方链接不可用" title="来源未核实" disabled>${svgIcon('link')}</button>`;
+      : `<button class="sheet-cta-icon" type="button" aria-label="复制第三方链接不可用" title="${convertedHold ? '暂缓导入' : '来源未核实'}" disabled>${svgIcon('link')}</button>`;
     const extFavFooterBtn = stableId
       ? `<button class="sheet-cta-icon" type="button" data-shelf-fav="${esc(stableId)}" aria-pressed="${isFav}" aria-label="${isFav ? '取消收藏' : '收藏'} ${esc(ownName)}" title="${isFav ? '取消收藏' : '收藏'}">${svgIcon('bookmark')}</button>`
       : '';
     const extInstallFooterBtn = verifiedSource
       ? `<button class="btn btn-primary detail-import ext-install" id="ext-install-confirm" data-ext-install-id="${esc(extItemId(x))}" type="button" disabled>${svgIcon('download', 'tabler-icon-sm')}<span id="ext-install-label">正在核对配置…</span></button>`
-      : `<button class="btn btn-primary detail-import ext-install" type="button" disabled>${svgIcon('download', 'tabler-icon-sm')}无可用安装地址</button>`;
+      : `<button class="btn btn-primary detail-import ext-install" type="button" disabled>${svgIcon('download', 'tabler-icon-sm')}${convertedHold ? '已暂停转交' : '无可用安装地址'}</button>`;
     const stickyFooterRowMarkup = `<div class="sheet-cta-row">${extCopyFooterBtn}${extFavFooterBtn}${extInstallFooterBtn}</div>`;
     const extDetailFollowBtn = stableId
       ? `<button class="btn btn-sm btn-outline-secondary tide-ext-action" type="button" data-shelf-follow="${esc(stableId)}" aria-pressed="${isFollow}">${isFollow ? '已关注' : '关注模块'}</button>`
       : '';
     extDetailBodyEl.innerHTML = `
+      ${migratedMarkup}
       <section class="ext-detail-compact-meta" aria-label="作者与关注">
         <div class="ext-byline-row">
           <span class="ext-byline-label">作者</span>
@@ -2696,11 +2711,21 @@
     retry.hidden = true;
     setExtConfigSummary(null, 'loading');
     if (!extSourceVerified(x)) {
-      status.textContent = '来源未核实';
-      text.textContent = '来源未核实，未读取原始配置。';
+      const hold = isConvertedHold(x);
+      status.textContent = hold ? '暂缓导入' : '来源未核实';
+      text.textContent = hold
+        ? '该模块因格式转换核验暂缓导入，未读取原始配置。'
+        : '来源未核实，未读取原始配置。';
       retry.hidden = true;
       extDetailConfigState = 'blocked';
-      setExtConfigSummary(null, 'error', '来源未核实，未获取原始配置，MITM、脚本与参数声明未知，已禁止转交。', false);
+      setExtConfigSummary(
+        null,
+        'error',
+        hold
+          ? '该模块因格式转换核验暂缓导入，已暂停转交 Surge，未获取原始配置。'
+          : '来源未核实，未获取原始配置，MITM、脚本与参数声明未知，已禁止转交。',
+        false
+      );
       syncExtInstallAction();
       return;
     }
@@ -2781,7 +2806,7 @@
   }
 
   function extDirectoryItems() {
-    return extAll.filter((x) => x && x.status !== 'removed');
+    return extAll.filter((x) => x && x.status !== 'removed' && !isConvertedHold(x));
   }
 
   function extFiltered(category = extSelectedCategory, tag = extSelectedTag, query = (extSearchEl.value || '').trim().toLowerCase()) {
@@ -2790,7 +2815,7 @@
       ? index.search(query).external
       : extDirectoryItems();
     return (Array.isArray(source) ? source : []).filter((x) => {
-      if (!x || x.status === 'removed') return false;
+      if (!x || x.status === 'removed' || isConvertedHold(x)) return false;
       if (category && extCategory(x) !== category) return false;
       if (tag && !(Array.isArray(x.tags) && x.tags.includes(tag))) return false;
       return true;

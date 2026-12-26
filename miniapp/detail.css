@@ -1635,6 +1635,22 @@ dialog#ext-detail .ext-detail-body {
   margin-block-start: 10px;
 }
 
+.ext-migrated-note {
+  margin-block-start: 0;
+  border-color: color-mix(in srgb, var(--accent, #006e69) 32%, var(--line, #e3eaec));
+  background: var(--accent-soft, #dbf3ee);
+}
+
+.ext-migrated-note .tabler-icon {
+  color: var(--accent, #006e69);
+}
+
+.ext-migrated-note code {
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 .ext-self-links {
   display: grid;
   gap: 8px;

@@ -86,6 +86,70 @@
     return out;
   }
 
+  const MAX_ALIAS_DEPTH = 8;
+  const OPTIONAL_META_FILES = Object.freeze(['aliases.json', 'provenance.json']);
+  const PROVENANCE_STATUSES = new Set([
+    'verified',
+    'native',
+    'converted-verified',
+    'converted-hold',
+    'unverified',
+    'unknown'
+  ]);
+
+  function normalizeProvenanceStatus(value) {
+    return typeof value === 'string' && PROVENANCE_STATUSES.has(value) ? value : 'unknown';
+  }
+
+  function resolveProvenanceStatus(provenance, item) {
+    if (!provenance || typeof provenance !== 'object' || Array.isArray(provenance)) return 'unknown';
+    const overrides = provenance.moduleOverrides;
+    if (overrides && typeof overrides === 'object' && !Array.isArray(overrides) && hasOwn(overrides, item.id)) {
+      return normalizeProvenanceStatus(readString(overrides[item.id], 'provenanceStatus'));
+    }
+    const sources = provenance.sources;
+    if (sources && typeof sources === 'object' && !Array.isArray(sources) && hasOwn(sources, item.source)) {
+      return normalizeProvenanceStatus(readString(sources[item.source], 'provenanceStatus'));
+    }
+    return 'unknown';
+  }
+
+  // 解析非 zhiaon: 的模块迁移别名，支持有环与深度上限保护；无效或过期别名静默跳过，不阻断目录加载。
+  function attachModuleAliases(rawAliases, byId) {
+    if (!rawAliases || typeof rawAliases !== 'object' || Array.isArray(rawAliases)) return;
+    const aliasMap = new Map();
+    for (const [alias, target] of Object.entries(rawAliases)) {
+      if (typeof alias !== 'string' || typeof target !== 'string') continue;
+      if (alias.startsWith(ID_PREFIX) || !ID_PATTERN.test(alias) || !ID_PATTERN.test(target)) continue;
+      if (alias === target) continue;
+      aliasMap.set(alias, target);
+    }
+    for (const [alias, firstTarget] of aliasMap.entries()) {
+      if (byId.has(alias)) continue;
+      const visited = new Set([alias]);
+      let current = firstTarget;
+      let depth = 0;
+      let resolved = '';
+      while (depth < MAX_ALIAS_DEPTH) {
+        if (visited.has(current)) break;
+        if (byId.has(current)) {
+          resolved = current;
+          break;
+        }
+        const next = aliasMap.get(current);
+        if (!next) break;
+        visited.add(current);
+        current = next;
+        depth += 1;
+      }
+      if (!resolved) continue;
+      const targetItem = byId.get(resolved);
+      if (!targetItem) continue;
+      if (!targetItem.moduleAliases) targetItem.moduleAliases = [];
+      if (!targetItem.moduleAliases.includes(alias)) targetItem.moduleAliases.push(alias);
+    }
+  }
+
   // 仅在进入目录、搜索或读取收藏时加载。各分片按索引顺序合并，失败时不发布半份目录。
   async function loadCatalog(get) {
     const index = await get('/catalog/index');
@@ -131,18 +195,40 @@
       if (!/^zhiaon:[A-Za-z0-9._~-]+$/.test(alias) || !byId.has(id)) throw Error('invalid alias');
       (byId.get(id).legacyIds ||= []).push(alias);
     }
+    attachModuleAliases(index.moduleAliases, byId);
     if (digest) {
       // Optional feed is independently atomic; a failed feed must not veto valid modules.
       const files=['status.json','changelog.json','authors.json','module-notes.json','dead-links.json'];
+      let coreMeta = null;
       try {
         const meta=await Promise.all(files.map(file=>{
           const expected=index.metaFiles?.[file];
           if(!/^[a-f0-9]{64}$/.test(expected||''))throw Error('missing meta digest');
           return get('/catalog/meta/'+file+'?digest='+digest,expected);
         }));
-        Object.defineProperty(list,'catalogMeta',{value:Object.fromEntries(files.map((f,i)=>[f,meta[i]]))});
+        coreMeta = Object.fromEntries(files.map((f,i)=>[f,meta[i]]));
       } catch (_) {
         Object.defineProperty(list,'catalogMetaUnavailable',{value:true});
+      }
+      // aliases.json / provenance.json are strictly optional and must never flip catalogMetaUnavailable.
+      const optionalMeta = {};
+      await Promise.all(OPTIONAL_META_FILES.map(async (file) => {
+        const expected = index.metaFiles?.[file];
+        if (!/^[a-f0-9]{64}$/.test(expected || '')) return;
+        try {
+          optionalMeta[file] = await get('/catalog/meta/' + file + '?digest=' + digest, expected);
+        } catch (_) {
+          /* ignore absent/failed optional metadata */
+        }
+      }));
+      const provenance = optionalMeta['provenance.json'];
+      if (provenance && typeof provenance === 'object' && !Array.isArray(provenance)) {
+        for (const item of list) {
+          item.provenanceStatus = resolveProvenanceStatus(provenance, item);
+        }
+      }
+      if (coreMeta) {
+        Object.defineProperty(list, 'catalogMeta', { value: { ...coreMeta, ...optionalMeta } });
       }
       const latest=await get('/catalog/version');
       if(latest.manifestDigest!==digest||latest.generation!==index.generation)throw Error('catalog generation changed');
@@ -525,7 +611,18 @@
       const id = readString(item, 'id').trim();
       if (!ID_PATTERN.test(id) || externalById.has(id)) continue;
       externalById.set(id, item);
-      for (const alias of item.legacyIds || []) externalById.set(alias, item);
+    }
+    for (const item of extList) {
+      const id = readString(item, 'id').trim();
+      if (!ID_PATTERN.test(id) || externalById.get(id) !== item) continue;
+      for (const alias of Array.isArray(item.legacyIds) ? item.legacyIds : []) {
+        if (!externalById.has(alias)) externalById.set(alias, item);
+      }
+      for (const alias of Array.isArray(item.moduleAliases) ? item.moduleAliases : []) {
+        if (typeof alias === 'string' && !alias.startsWith(ID_PREFIX) && ID_PATTERN.test(alias) && !externalById.has(alias)) {
+          externalById.set(alias, item);
+        }
+      }
     }
 
     const ownerMap = new Map();

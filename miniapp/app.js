@@ -6,26 +6,33 @@
     ? window.Telegram.WebApp
     : null;
 
-  const apiBase = (() => {
-    if (typeof window !== 'undefined' && typeof window.__KOLAFLOW_API_BASE__ === 'string' && window.__KOLAFLOW_API_BASE__.trim()) {
-      return window.__KOLAFLOW_API_BASE__.trim().replace(/\/+$/, '');
-    }
-    return (typeof location !== 'undefined' && typeof location.origin === 'string') ? location.origin : '';
-  })();
-
-  // QA2 预发联调：仅从内存读取短期 QA Bearer token（不写入 localStorage / sessionStorage / URL）。
-  function apiFetchOptions(base = {}) {
-    const qaToken = (typeof window !== 'undefined' && typeof window.__KOLAFLOW_QA_TOKEN__ === 'string')
-      ? window.__KOLAFLOW_QA_TOKEN__.trim()
-      : '';
-    if (!qaToken) return { credentials: 'same-origin', ...base };
-    const headers = new Headers(base.headers || undefined);
-    headers.set('Authorization', `Bearer ${qaToken}`);
-    return { ...base, credentials: 'omit', headers };
-  }
-
   // 官方 SDK 在普通浏览器也会挂载 WebApp 对象；initData 非空才是真实 Telegram 环境。
   const inTelegram = !!(tg && tg.initData);
+  const pageOrigin = typeof location !== 'undefined' && typeof location.origin === 'string' ? location.origin : '';
+  const configuredBase = typeof window.__KOLAFLOW_API_BASE__ === 'string'
+    ? window.__KOLAFLOW_API_BASE__.trim().replace(/\/+$/, '') : '';
+
+  // 仅 Pages QA 或回环演练可以使用短期 bearer。凭据只在内存中传递，不与 TG/正式 Cookie 混用。
+  const qaSession = (() => {
+    const local = /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?$/;
+    if (inTelegram || (pageOrigin !== 'https://kolaflow.github.io' && !local.test(pageOrigin))) return null;
+    const session = window.frameElement?.id === 'qa-app'
+      ? window.parent.__KOLAFLOW_QA_SESSION__?.(window)
+      : { apiBase: configuredBase, token: window.__KOLAFLOW_QA_TOKEN__ };
+    if (typeof session?.token !== 'string' || !/^[a-f0-9]{64}$/.test(session.token)) return null;
+    const staging = /^https:\/\/kolaflow-miniapp-staging\.[a-z0-9-]+\.workers\.dev$/;
+    if (!staging.test(session.apiBase) && !(local.test(pageOrigin) && local.test(session.apiBase))) return null;
+    return session;
+  })();
+  const apiBase = qaSession?.apiBase || (!inTelegram && !window.__KOLAFLOW_QA_TOKEN__ && configuredBase) || pageOrigin;
+
+  function apiFetchOptions(base = {}) {
+    if (!qaSession) return { credentials: 'same-origin', ...base };
+    const headers = new Headers(base.headers || undefined);
+    headers.set('Authorization', `Bearer ${qaSession.token}`);
+    return { ...base, credentials: 'omit', redirect: 'error', headers };
+  }
+
   // 能力门控：按客户端 Bot API 版本判断，替代满屏 try/catch 猜能力。
   const supports = (v) => inTelegram && typeof tg.isVersionAtLeast === 'function' && tg.isVersionAtLeast(v);
 
@@ -124,7 +131,10 @@
   function setVerifiedUid(me) {
     const uid = String(me?.uid ?? '');
     const telegramUid = inTelegram ? String(tg.initDataUnsafe?.user?.id ?? '') : '';
-    const next = /^\d{1,32}$/.test(uid) && (!telegramUid || uid === telegramUid) ? uid : null;
+    const valid = qaSession
+      ? me?.qa === true && /^qa:[a-z0-9_-]{1,64}$/.test(uid)
+      : /^\d{1,32}$/.test(uid) && (!telegramUid || uid === telegramUid);
+    const next = valid ? uid : null;
     if (next === verifiedUid) return false;
     const hadOwner = verifiedUid !== null;
     verifiedUid = next;
@@ -1812,12 +1822,14 @@
     finally{extProbeRunning=false;scheduleCatalogProbe();}
   }
   // /catalog/version 只存在于有后端会话的 Worker API；纯静态托管或身份校验未通过时不发请求，避免静态模式 404。
-  async function fetchCatalogVersion(baseOptions = {}) {
+  async function fetchCatalogStatus(path, baseOptions) {
     await identityReady;
     if (sessionExpired || (identityState !== 'member' && identityState !== 'nonmember')) return null;
-    return fetch(apiBase + '/catalog/version', apiFetchOptions(baseOptions));
+    return fetch(apiBase + path, apiFetchOptions(baseOptions));
   }
+  const fetchCatalogVersion = options => fetchCatalogStatus('/catalog/version', options);
   window.KolaFetchCatalogVersion = fetchCatalogVersion;
+  window.KolaFetchCatalogHealth = () => fetchCatalogStatus('/catalog/health', { cache: 'no-cache' });
   window.KolaCatalogProbe = {
     run: () => probeCatalogVersion(),
     state: () => ({ version: extCatalogVersion, delay: extProbeDelay, etag: extCatalogETag }),
@@ -3064,7 +3076,7 @@
       try {
         const fetchList = async (url, expectedDigest) => {
           if (request !== extLoadRequest || !externalIdentityValid()) throw Error('stale request');
-          const resp = await fetch(apiBase + url, { credentials: 'same-origin', cache: 'no-store' });
+          const resp = await fetch(apiBase + url, apiFetchOptions({ cache: 'no-store' }));
           if (request !== extLoadRequest || !externalIdentityValid()) {
             const err = new Error('stale-identity');
             err.staleIdentity = true;
@@ -4518,7 +4530,7 @@
         if (!EXT_ID_RE.test(job.target)) throw new Error('invalid id');
         const request = new URL('/ext-copy', apiBase);
         request.searchParams.set('id', job.target);
-        const response = await fetch(request.href, { credentials: 'same-origin', cache: 'no-store' });
+        const response = await fetch(request.href, apiFetchOptions({ cache: 'no-store' }));
         if (!identityStillValid(job.snapshot) || copyJob !== job) return;
         if (isAuthExpiredStatus(response.status)) return;
         if (!response.ok) throw new Error('no link');

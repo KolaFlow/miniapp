@@ -9,7 +9,7 @@
     },
     {
       "path": "miniapp/index.html",
-      "sha256": "e1f385dd30b27ce940568a18ab15948ba8f9a976762896c0e2cbbfd55ea5f116",
+      "sha256": "35d3008229e142987b1b95a37f5b666824d0f298d8233cf52cf9f0f658828f56",
       "bytes": 24084
     },
     {
@@ -106,8 +106,8 @@
     },
     {
       "path": "miniapp/app.js",
-      "sha256": "fe1b0e3300bed5630cd11b01e27c752f9a29fd8b7a85b3eb91ec410bf68e941b",
-      "bytes": 331698
+      "sha256": "73332aba22d95a41d3d8f4d59f14064f909866960e590274c62a558bfe47e001",
+      "bytes": 332581
     },
     {
       "path": "miniapp/catalog-core.js",
@@ -121,8 +121,8 @@
     },
     {
       "path": "miniapp/catalog-updates.js",
-      "sha256": "bd69bb15bb591299b0c96ddd60999b8b3b4674289be1a05f5a229ff2f497a362",
-      "bytes": 38207
+      "sha256": "799f2a90d20f28b3d32ddcca9ad44242f1622d425bc6f48f55d23e10e1406326",
+      "bytes": 37402
     },
     {
       "path": "miniapp/console-live.js",
@@ -151,8 +151,8 @@
     },
     {
       "path": "miniapp/shelf.js",
-      "sha256": "14573c20e46354c8acd5f57f1f4cb622d8a4d68a64c22aa546680a4b108451f9",
-      "bytes": 16794
+      "sha256": "67723a7c7792166e7cf5fcf6a48a2b5e3d2ca669c50fa9e0837ffda26df19127",
+      "bytes": 16818
     },
     {
       "path": "miniapp/surge-log.json",

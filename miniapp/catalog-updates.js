@@ -9,22 +9,6 @@
   const RULESETS_URL = 'https://raw.githubusercontent.com/KolaFlow/catalog/main/rulesets/dist/ruleset-index.json';
   const CACHE_MS = 5 * 60 * 1000;
   const PAGE_STEP = 20;
-  const apiBase = (() => {
-    if (typeof window !== 'undefined' && typeof window.__KOLAFLOW_API_BASE__ === 'string' && window.__KOLAFLOW_API_BASE__.trim()) {
-      return window.__KOLAFLOW_API_BASE__.trim().replace(/\/+$/, '');
-    }
-    return (typeof location !== 'undefined' && typeof location.origin === 'string') ? location.origin : '';
-  })();
-
-  function apiFetchOptions(base = {}) {
-    const qaToken = (typeof window !== 'undefined' && typeof window.__KOLAFLOW_QA_TOKEN__ === 'string')
-      ? window.__KOLAFLOW_QA_TOKEN__.trim()
-      : '';
-    if (!qaToken) return { credentials: 'same-origin', ...base };
-    const headers = new Headers(base.headers || undefined);
-    headers.set('Authorization', `Bearer ${qaToken}`);
-    return { ...base, credentials: 'omit', headers };
-  }
   const READ_KEY_PREFIX = 'kolaflow:updates:lastReadAt:';
   const UID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -114,7 +98,7 @@
       const api = window.KolaFlowShelf;
       if (!api || typeof api.uid !== 'function') return null;
       const uid = api.uid();
-      return typeof uid === 'string' && UID_RE.test(uid) ? uid : null;
+      return (window.KolaShelf?.isValidUid(uid) ?? (typeof uid === 'string' && UID_RE.test(uid))) ? uid : null;
     } catch (_) {
       return null;
     }
@@ -610,8 +594,8 @@
     if(!window.KolaCatalogFeed?.version?.manifestDigest)return;
     const requestId=++healthRequestId;
     try{
-      const resp=await fetch(apiBase+'/catalog/health',apiFetchOptions({cache:'no-cache'}));
-      if(!resp.ok)return;
+      const resp=await window.KolaFetchCatalogHealth?.();
+      if(!resp?.ok)return;
       const h=await resp.json();
       if(requestId!==healthRequestId||!h.status?.catalog?.lastCheckedAt)return;
       if(observedHealth&&Date.parse(h.status.catalog.lastCheckedAt)<Date.parse(observedHealth.status.catalog.lastCheckedAt))return;
@@ -674,7 +658,7 @@
     try {
       const version=typeof window.KolaFetchCatalogVersion==='function'
         ?await window.KolaFetchCatalogVersion({cache:'no-cache'})
-        :await fetch(apiBase+'/catalog/version',apiFetchOptions({cache:'no-cache'}));
+        :await fetch('/catalog/version', { cache: 'no-cache' });
       const current=version&&version.ok?await version.json():null;
       if(gen!==loadGeneration)return;
       if(current?.manifestDigest){

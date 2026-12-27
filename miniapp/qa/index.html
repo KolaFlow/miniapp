@@ -172,7 +172,7 @@
         需先在 <code>@BotFather</code> 对 Staging Bot 执行 <code>/setdomain</code> 绑定 <code>kolaflow.github.io</code>。
       </p>
       <label for="qa-api-base">Staging Worker 地址</label>
-      <input id="qa-api-base" type="url" placeholder="https://<staging-worker>.workers.dev" required />
+      <input id="qa-api-base" type="url" placeholder="https://kolaflow-miniapp-staging.<subdomain>.workers.dev" required />
 
       <label for="qa-tg-bot">Staging Bot 用户名（不带 @）</label>
       <input id="qa-tg-bot" type="text" placeholder="例如：KolaFlow_Staging_Bot" />
@@ -260,9 +260,7 @@
       function clearSession() {
         state.token = '';
         state.receipt = null;
-        delete window.__KOLAFLOW_QA_STATE__;
-        delete window.__KOLAFLOW_QA_TOKEN__;
-        appFrame.srcdoc = '';
+        appFrame.src = 'about:blank';
         workspace.hidden = true;
         gate.hidden = false;
       }
@@ -274,37 +272,44 @@
         const resp = await fetch(state.apiBase + pathname, {
           ...init,
           headers,
-          credentials: 'omit',
+          credentials: 'omit', redirect: 'error',
           cache: 'no-store',
         });
         const data = await resp.json().catch(() => null);
         return { status: resp.status, ok: resp.ok, data };
       }
 
-      async function mountTideApp() {
-        const htmlResp = await fetch('../index.html', { cache: 'no-store' });
-        if (!htmlResp.ok) throw new Error(`加载 ../index.html 失败（HTTP ${htmlResp.status}）`);
-        const rawHtml = await htmlResp.text();
-        // 仅从父窗口内存读取 apiBase 与 token，不把 token 写入 HTML/URL/Storage。
-        const bootstrap = '<base href="../">' +
-          '<scr' + 'ipt>(function(){var s=window.parent&&window.parent.__KOLAFLOW_QA_STATE__;' +
-          'if(s){window.__KOLAFLOW_API_BASE__=s.apiBase;window.__KOLAFLOW_QA_TOKEN__=s.token;}})();</scr' + 'ipt>';
-        const injected = rawHtml.replace(/<head[^>]*>/i, (m) => m + '\n  ' + bootstrap);
-        appFrame.srcdoc = injected;
+      function validBase(base) {
+        const local = /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?$/;
+        return /^https:\/\/kolaflow-miniapp-staging\.[a-z0-9-]+\.workers\.dev$/.test(base)
+          || (local.test(location.origin) && local.test(base));
+      }
+
+      // 使用真实同源 URL，以便子页的 history API 正常工作。只向已验证的 QA 子窗口提供内存会话。
+      window.__KOLAFLOW_QA_SESSION__ = child => {
+        if (!state.receipt || child !== appFrame.contentWindow) return null;
+        return { apiBase: state.apiBase, token: state.token };
+      };
+
+      function mountTideApp() {
+        const target = new URL('../', location.href);
+        const param = new URLSearchParams(location.search).get('tgWebAppStartParam');
+        if (/^ext_[A-Za-z0-9_-]{1,508}$/.test(param || '')) target.searchParams.set('tgWebAppStartParam', param);
+        appFrame.src = target.href;
       }
 
       async function enterWithToken(apiBase, token) {
+        if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) throw new Error('QA 会话格式错误');
+        state.receipt = null;
         state.apiBase = apiBase;
         state.token = token;
-        window.__KOLAFLOW_QA_STATE__ = { apiBase, token };
-        window.__KOLAFLOW_API_BASE__ = apiBase;
-        window.__KOLAFLOW_QA_TOKEN__ = token;
-
         const [boot, me] = await Promise.all([
           qaFetch('/qa/bootstrap'),
           qaFetch('/me'),
         ]);
-        if (!boot.ok || !me.ok) {
+        if (!boot.ok || !me.ok || boot.data?.environment !== 'staging' || boot.data?.authMode !== 'qa-bearer'
+            || me.data?.qa !== true || !/^qa:[a-z0-9_-]{1,64}$/.test(me.data.uid)
+            || me.data.uid !== boot.data.principal?.uid) {
           throw new Error(`bootstrap/me 验证失败（${boot.status}/${me.status}）`);
         }
 
@@ -317,7 +322,7 @@
         barMeta.textContent = `${me.data?.uid || 'qa'} (${me.data?.role || 'user'}) · 快照 ${String(boot.data?.snapshot || '').slice(0, 12)}…`;
         outEl.textContent = JSON.stringify(state.receipt, null, 2);
 
-        await mountTideApp();
+        mountTideApp();
         gate.hidden = true;
         workspace.hidden = false;
         setStatus('已连接 Staging', 'ok');
@@ -327,8 +332,8 @@
       async function connect(rawBase, rawTicket) {
         const apiBase = String(rawBase || '').trim().replace(/\/+$/, '');
         const ticket = String(rawTicket || '').trim();
-        if (!apiBase.startsWith('https://') && !apiBase.startsWith('http://127.0.0.1') && !apiBase.startsWith('http://localhost')) {
-          throw new Error('仅允许 https:// 或本地回环地址');
+        if (!validBase(apiBase)) {
+          throw new Error('仅允许 Tide 预发 Worker 地址或本地回环演练');
         }
         if (!ticket) throw new Error('请填写一次性 QA 票据');
 
@@ -341,7 +346,7 @@
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ ticket }),
-            credentials: 'omit',
+            credentials: 'omit', redirect: 'error',
             cache: 'no-store',
           });
           ticketInput.value = '';
@@ -362,7 +367,7 @@
 
       window.__KOLAFLOW_QA_TG_AUTH__ = async (user) => {
         const apiBase = String(apiInput.value || '').trim().replace(/\/+$/, '');
-        if (!apiBase.startsWith('https://') && !apiBase.startsWith('http://127.0.0.1') && !apiBase.startsWith('http://localhost')) {
+        if (!validBase(apiBase)) {
           msgEl.textContent = '请先填写合法的 Staging Worker 地址（https://...）。';
           return;
         }
@@ -373,7 +378,7 @@
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(user),
-            credentials: 'omit',
+            credentials: 'omit', redirect: 'error',
             cache: 'no-store',
           });
           const data = await resp.json().catch(() => null);

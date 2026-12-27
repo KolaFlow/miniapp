@@ -163,7 +163,7 @@ function buildFixture({ digest = 'a'.repeat(64), generation = 7, snapshotVersion
   return { digest, generation, snapshotVersion, index, indexText: JSON.stringify(index), shardText, meta };
 }
 
-function createHarness({ routes = {}, apiBase = '', qaToken = '', uid = 'userA' } = {}) {
+function createHarness({ routes = {}, apiBase = '', qaToken = '', uid = 'userA', pageOrigin = 'https://app.test', telegramUid = '' } = {}) {
   const els = new Map();
   const document = {
     readyState: 'loading',
@@ -230,7 +230,7 @@ function createHarness({ routes = {}, apiBase = '', qaToken = '', uid = 'userA' 
     clearInterval: noop,
     requestAnimationFrame: () => 0,
     cancelAnimationFrame: noop,
-    location: { origin: 'https://app.test', href: 'https://app.test/', search: '', pathname: '/', hash: '' },
+    location: { origin: pageOrigin, href: pageOrigin + '/', search: '', pathname: '/', hash: '' },
     document,
     localStorage: {
       getItem: (k) => (storage.has(k) ? storage.get(k) : null),
@@ -263,16 +263,22 @@ function createHarness({ routes = {}, apiBase = '', qaToken = '', uid = 'userA' 
   };
   if (apiBase) sandbox.__KOLAFLOW_API_BASE__ = apiBase;
   if (qaToken) sandbox.__KOLAFLOW_QA_TOKEN__ = qaToken;
+  if (telegramUid) sandbox.Telegram = { WebApp: {
+    initData: 'synthetic-init-data', initDataUnsafe: { user: { id: telegramUid } },
+    ready: noop, expand: noop, onEvent: noop,
+  } };
   sandbox.window = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(sources.core, sandbox, { filename: 'catalog-core.js' });
   vm.runInContext(sources.app, sandbox, { filename: 'app.js' });
   // 隔离 shelf 依赖，只保留可控的已验证身份。
+  const appShelf = sandbox.KolaFlowShelf;
   sandbox.KolaFlowShelf = { uid: () => currentUid, ids: () => [] };
   vm.runInContext(sources.updates, sandbox, { filename: 'catalog-updates.js' });
 
   return {
     window: sandbox,
+    appShelf,
     document,
     timers,
     fetchCalls,
@@ -606,21 +612,67 @@ test('身份切换清空旧账号 observedHealth 覆盖并重新拉取，健康�
   assert.ok(!h.document.getElementById('catalog-updates-panel').innerHTML.includes('999'));
 });
 
-test('catalog-updates 的 /catalog/version 与 /catalog/health 遵循 __KOLAFLOW_API_BASE__ 与 QA Bearer token', async () => {
-  const fx = buildFixture();
-  const { routes } = activeRoutes(fx);
+const qa = {
+  pageOrigin: 'https://kolaflow.github.io',
+  apiBase: 'https://kolaflow-miniapp-staging.example.workers.dev',
+  qaToken: 'bc'.repeat(32),
+};
+
+test('QA 预发身份与目录 API 共用内存凭据，目录各层均不带 Cookie', async () => {
+  const { routes } = activeRoutes(buildFixture());
+  routes['/me'] = () => response({ uid: 'qa:ci_member', qa: true, whitelisted: true });
   routes['/catalog/health'] = () => response({ status: { catalog: { lastCheckedAt: '2026-12-26T00:00:00Z' } } });
-  const h = createHarness({ routes, apiBase: 'https://api.staging.example/base/', qaToken: 'qa-secret-token' });
-
+  const h = createHarness({ ...qa, routes });
   await h.window.KolaFlowHomeFeed.loadIfNeeded();
-  await waitFor(() => h.fetchCalls.some((c) => c.rawPathname === '/base/catalog/health'));
+  await waitFor(() => h.fetchCalls.some((c) => c.pathname === '/catalog/health'));
+  assert.equal(h.appShelf.uid(), 'qa:ci_member');
+  for (const path of ['/me', '/catalog/version', '/catalog/health', '/catalog/index', '/catalog/sources/src1', '/catalog/meta/status.json']) {
+    assert.ok(h.fetchCalls.some(c => c.pathname === path), path);
+  }
+  for (const c of h.fetchCalls) {
+    const header = new Headers(c.opts.headers).get('Authorization');
+    if (c.origin !== qa.apiBase) {
+      assert.equal(header, null);
+      continue;
+    }
+    assert.equal(header, 'Bearer ' + qa.qaToken);
+    assert.equal(c.opts.credentials, 'omit');
+    assert.equal(c.opts.redirect, 'error');
+    assert.ok(!c.url.includes(qa.qaToken));
+  }
+});
 
-  const verCalls = h.fetchCalls.filter((c) => c.rawPathname === '/base/catalog/version');
-  const healthCalls = h.fetchCalls.filter((c) => c.rawPathname === '/base/catalog/health');
-  assert.ok(verCalls.length >= 1 && healthCalls.length >= 1);
-  assert.ok(verCalls.every((c) => c.origin === 'https://api.staging.example'));
-  assert.ok(healthCalls.every((c) => c.origin === 'https://api.staging.example'));
-  assert.ok(healthCalls.every((c) => new Headers(c.opts.headers).get('Authorization') === 'Bearer qa-secret-token'));
+test('QA 凭据、预发域名、账号标识和 /me 身份必须同时匹配', async () => {
+  for (const variant of [
+    { qaToken: '' }, { qaToken: 'invalid' }, { pageOrigin: 'https://elsewhere.example' },
+    { apiBase: qa.apiBase + '.example.org' }, { apiBase: qa.apiBase + '@elsewhere.example' },
+    { apiBase: 'https://t.me' }, { apiBase: 'https://kolaflow-miniapp.example.workers.dev' },
+    { apiBase: 'http://localhost:9000' }, { apiBase: '' },
+    { me: { qa: false } }, { me: { uid: '123456' } }, { me: { uid: 'qa:Upper' } },
+    { me: { uid: 'qa:' + 'a'.repeat(65) } },
+  ]) {
+    const { routes } = activeRoutes(buildFixture());
+    routes['/me'] = () => response({ uid: 'qa:ci_member', qa: true, whitelisted: true, ...variant.me });
+    const h = createHarness({ ...qa, ...variant, routes });
+    await h.window.KolaFlowHomeFeed.loadIfNeeded();
+    assert.equal(h.appShelf.uid(), null, JSON.stringify(variant));
+    assert.ok(!h.fetchCalls.some(c => c.pathname.startsWith('/catalog/')));
+    if (!variant.me) assert.ok(h.fetchCalls.every(c => !new Headers(c.opts.headers).has('Authorization')));
+  }
+});
+
+test('Telegram 启动时忽略 QA 会话，仍使用同源账号与 Cookie', async () => {
+  const { routes } = activeRoutes(buildFixture());
+  const h = createHarness({ ...qa, routes, telegramUid: '123456' });
+  await h.window.KolaFlowHomeFeed.loadIfNeeded();
+  assert.equal(h.appShelf.uid(), '123456');
+  for (const c of h.fetchCalls) {
+    assert.ok(!new Headers(c.opts.headers).has('Authorization'));
+    if (c.pathname === '/me' || c.pathname.startsWith('/catalog/')) {
+      assert.equal(c.origin, qa.pageOrigin);
+      assert.equal(c.opts.credentials, 'same-origin');
+    }
+  }
 });
 
 test('静态更新源在途时 live feed 后到的竞态：静态响应不得覆盖已到达的实时 feed', async () => {

@@ -29,6 +29,18 @@ function loadShelf(storage) {
   }
 }
 
+test('QA 书架保留独立的 qa: 命名空间并拒绝畸形标识', () => {
+  const storage = memoryStorage();
+  const KS = loadShelf(storage);
+  const qa = KS.forUser('qa:1001');
+  assert.equal(qa.setExternalFav('mirror:old', true), true);
+  assert.deepEqual(KS.forUser('1001').ids('externalFavs'), []);
+  assert.deepEqual(Object.keys(storage.dump()), ['kola-shelf-v1:qa:1001']);
+  for (const uid of ['qa:', 'qa:Admin', 'qa:a:b', 'qa:../1001', 'qa:' + 'a'.repeat(65)]) {
+    assert.equal(KS.forUser(uid).enabled, false);
+  }
+});
+
 test('UID 校验与账号隔离：切换/退出不串号，禁用态同形且不写存储', () => {
   const storage = memoryStorage();
   const KS = loadShelf(storage);

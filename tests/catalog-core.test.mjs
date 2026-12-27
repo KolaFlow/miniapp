@@ -447,3 +447,21 @@ test('live catalog pins shards and feed to one manifest and rejects a generation
   assert.equal(degraded.length,1);assert.equal(degraded.catalogMetaUnavailable,true);assert.equal(degraded.catalogMeta,undefined);
   await assert.rejects(catalog.loadCatalog(async (url,v)=>url==='/catalog/version'?{manifestDigest:digest,generation:5}:get(url,v)),/generation changed/);
 });
+
+test('完整 ID 和别名可查，标识中的单词不作为能力或作者检索依据', () => {
+  const light = {
+    id: 'demo:no-mitm', name: '轻量模块', description: '未含 MITM', author: '甲',
+    moduleAliases: ['mirror:script-mitm'], legacyIds: ['zhiaon:MITM'],
+  };
+  const enabled = { id: 'demo:enabled', name: '需要模块', description: '需要 MITM', author: '乙' };
+  const held = { id: 'demo:hold', name: '暂缓', provenanceStatus: 'converted-hold', moduleAliases: ['mirror:held'] };
+  const mini = catalog.createIndex([], [light, enabled, held]);
+  assert.deepEqual(Array.from(mini.search('MITM').external, x => x.id), [enabled.id]);
+  assert.deepEqual(Array.from(mini.search('MITM').authors, x => x.name), ['乙']);
+  for (const id of ['demo:no-mitm', 'mirror:script-mitm', 'zhiaon:MITM']) {
+    assert.deepEqual(Array.from(mini.search(' ' + id + ' ').external, x => x.id), [light.id]);
+    assert.deepEqual(Array.from(mini.search(id).authors, x => x.name), ['甲']);
+  }
+  assert.equal(mini.search('mirror:held').external.length, 0);
+  assert.equal(mini.search('demo:hold').external.length, 0);
+});

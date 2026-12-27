@@ -586,10 +586,7 @@
       readString(item, 'description'),
       readString(item, 'author'),
       readString(item, 'category'),
-      joinField(readField(item, 'tags')),
-      readString(item, 'id'),
-      joinField(readField(item, 'moduleAliases')),
-      joinField(readField(item, 'legacyIds'))
+      joinField(readField(item, 'tags'))
     ].join(' ').replace(/kolaflow\s*自研(?:版)?/gi, ' ');
     const parts = [rawText];
     for (const ref of ownerRefs || []) {
@@ -842,6 +839,15 @@
     }
 
     function search(query) {
+      // 完整标识走同一份别名表，避免 no-mitm 等文件名影响普通能力搜索。
+      const key = typeof query === 'string' ? query.trim() : '';
+      const exact = ID_PATTERN.test(key) && externalById.get(key);
+      if (exact) {
+        const external = visible(exact) ? [exact] : [];
+        const authors = authorGroups.filter(group => group.modules.includes(exact))
+          .map(group => ({ name: group.name, modules: [exact] }));
+        return { own: [], external, apps: [], authors };
+      }
       const parsed = parseQuery(query);
       const tokens = parsed.tokens;
       const hasCondition = parsed.mitmFree || parsed.scriptFree;

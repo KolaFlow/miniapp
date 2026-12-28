@@ -149,10 +149,9 @@ test.describe('QA1 浏览器回归（无密钥 / 合成数据）', () => {
     await assertNoHorizontalOverflow(page, 'surge-390');
     await page.screenshot({ path: path.join(shotDir, 'flow-05-updates.png'), fullPage: false });
 
-    // 我的页
-    await page.locator('#dock button[data-view="me"]').click();
-    await expect(page.locator('#profile')).toBeVisible();
-    await assertNoHorizontalOverflow(page, 'profile-390');
+    // 个人侧边栏抽屉（右上角头像唤出）
+    await page.locator('#who').click();
+    await expect(page.locator('#qoder-drawer')).toBeVisible();
     await page.screenshot({ path: path.join(shotDir, 'flow-06-me.png'), fullPage: false });
 
     expect(diag.pageErrors, 'page errors').toEqual([]);

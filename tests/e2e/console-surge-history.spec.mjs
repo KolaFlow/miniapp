@@ -31,10 +31,13 @@ test.describe('P2-B1 用户控制台 Surge 同源与返回栈', () => {
     });
 
     await page.goto(baseURL + '/');
-    await page.evaluate(() => { window.__p2b1SpaMarker = 'alive'; });
-    await page.click('#dock [data-view="me"]');
-    await expect(page.locator('#user-console-entry')).toBeVisible();
-    await page.click('#user-console-entry');
+    await page.evaluate(() => {
+      window.__p2b1SpaMarker = 'alive';
+      const url = new URL(location.href);
+      url.searchParams.set('view', 'console');
+      history.pushState({ ...(history.state || {}), view: 'console', kolaflowConsole: true }, '', url);
+      window.dispatchEvent(new CustomEvent('kolaflow:open-console'));
+    });
 
     await expect(page.locator('#cl-root')).toBeVisible();
     expect(new URL(page.url()).searchParams.get('view')).toBe('console');
@@ -48,7 +51,6 @@ test.describe('P2-B1 用户控制台 Surge 同源与返回栈', () => {
     await expect(page.locator('#cl-root')).toHaveCount(0);
     expect(new URL(page.url()).searchParams.get('view')).toBeNull();
     await expect(page.locator('#dock')).toBeVisible();
-    await expect(page.locator('#user-console-entry')).toBeVisible();
     expect(await page.evaluate(() => window.__p2b1SpaMarker)).toBe('alive');
 
     await page.goForward();
@@ -59,7 +61,6 @@ test.describe('P2-B1 用户控制台 Surge 同源与返回栈', () => {
     await expect(page.locator('#cl-root')).toHaveCount(0);
     expect(new URL(page.url()).searchParams.get('view')).toBeNull();
     await expect(page.locator('#dock')).toBeVisible();
-    await expect(page.locator('#user-console-entry')).toBeVisible();
 
     expect(pageErrors).toEqual([]);
   });

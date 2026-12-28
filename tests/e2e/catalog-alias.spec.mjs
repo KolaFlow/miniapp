@@ -31,9 +31,9 @@ test('固定版本目录里旧深链与收藏只打开规范条目，撤销后�
   await expect.poll(() => configs.slice()).toEqual([target]);
   await detail.locator('#ext-detail-close').click();
 
-  await page.click('#dock [data-view="me"]');
-  await expect(page.locator('[data-entry="favs"] [data-shelf-count]')).toHaveText('1');
-  await page.click('[data-entry="favs"]');
+  await page.click('#who');
+  await expect(page.locator('#qoder-drawer [data-drawer-entry="favs"] .qoder-item-meta')).toHaveText('1');
+  await page.click('#qoder-drawer [data-drawer-entry="favs"]');
   const favorites = page.locator('#explore-results [data-explore-ext]');
   await expect(favorites).toHaveCount(1);
   await expect(favorites).toContainText('原作者模块');

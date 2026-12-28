@@ -115,9 +115,9 @@ test.describe('QA1 浏览器回归（无密钥 / 合成数据）', () => {
     const searchInput = page.locator('#explore-search');
     await searchInput.fill('广告');
     await page.waitForTimeout(200);
-    await page.locator('#explore-kinds button[data-explore-kind="modules"]').click();
+    await page.locator('#explore-kinds button[data-explore-kind="all"]').click();
     await page.waitForTimeout(150);
-    await expect(page.locator('#explore-kinds button[data-explore-kind="modules"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#explore-kinds button[data-explore-kind="all"]')).toHaveAttribute('aria-pressed', 'true');
     await page.screenshot({ path: path.join(shotDir, 'flow-03-search.png'), fullPage: false });
 
     // 如果有结果按钮/卡片，验证可以打开详情 Sheet 再关闭
@@ -149,10 +149,9 @@ test.describe('QA1 浏览器回归（无密钥 / 合成数据）', () => {
     await assertNoHorizontalOverflow(page, 'surge-390');
     await page.screenshot({ path: path.join(shotDir, 'flow-05-updates.png'), fullPage: false });
 
-    // 我的页
-    await page.locator('#dock button[data-view="me"]').click();
-    await expect(page.locator('#profile')).toBeVisible();
-    await assertNoHorizontalOverflow(page, 'profile-390');
+    // 个人侧边栏抽屉（右上角头像唤出）
+    await page.locator('#who').click();
+    await expect(page.locator('#qoder-drawer')).toBeVisible();
     await page.screenshot({ path: path.join(shotDir, 'flow-06-me.png'), fullPage: false });
 
     expect(diag.pageErrors, 'page errors').toEqual([]);

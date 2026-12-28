@@ -13,11 +13,12 @@
     history: '最近查看', updates: '有更新的关注模块',
   };
   const KIND_TAB_LABELS = [
-    ['all', '全部'], ['apps', '应用'], ['modules', '模块'], ['authors', '作者'],
+    ['all', '全部'], ['apps', '应用'], ['authors', '作者'],
   ];
 
   const exploreEl = document.getElementById('explore');
   const searchEl = document.getElementById('explore-search');
+  const searchClearEl = document.getElementById('explore-search-clear');
   const kindsEl = document.getElementById('explore-kinds');
   const resultsEl = document.getElementById('explore-results');
 
@@ -30,8 +31,10 @@
     author: '',
     limit: PAGE_SIZE,
     showAll: false,
+    sortMode: 'latest', // 'latest' | 'az'
     searchFocused: false,
     expandedGroups: new Set(),
+    expandedApps: new Set(),
     stack: [],
   };
   let composing = false;
@@ -600,14 +603,57 @@
     return score;
   }
 
-  function foldModuleGroups(entries) {
+  function buildFeedFreshnessMap() {
+    const map = new Map();
+    try {
+      const events = window.KolaFlowHomeFeed?.getState?.()?.events;
+      if (!Array.isArray(events)) return map;
+      for (const ev of events) {
+        if (!ev || !ev.id) continue;
+        const iso = ev.kind === 'added'
+          ? (ev.detectedAt || ev.commitDate || ev.updatedAt || '')
+          : (ev.commitDate || ev.updatedAt || ev.detectedAt || '');
+        const ms = Date.parse(iso);
+        if (Number.isFinite(ms) && ms > (map.get(ev.id) || 0)) map.set(ev.id, ms);
+      }
+    } catch { /* ignore */ }
+    return map;
+  }
+
+  function moduleFreshnessMs(entry, feedMap) {
+    const item = entry?.item || {};
+    let best = 0;
+    const id = entry?.type === 'own' ? stableOwnId(item) : stableExtId(item);
+    if (id && feedMap && feedMap.has(id)) best = Math.max(best, feedMap.get(id));
+    for (const raw of [item.detectedAt, item.updatedAt, item.commitDate, item.updated]) {
+      if (!raw) continue;
+      const ms = Date.parse(String(raw));
+      if (Number.isFinite(ms) && ms > best) best = ms;
+    }
+    return best;
+  }
+
+  function formatShortDate(ms, fallbackItem) {
+    if (ms > 0) {
+      const d = new Date(ms);
+      if (!Number.isNaN(d.getTime())) {
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      }
+    }
+    const raw = String(fallbackItem?.updated || fallbackItem?.updatedAt || '').slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : '';
+  }
+
+  function foldModuleGroups(entries, sortMode = 'latest', feedMap = null) {
+    const fmap = feedMap || buildFeedFreshnessMap();
     const buckets = new Map();
     const groups = [];
     for (const entry of entries) {
       const name = String(entry?.item?.name || '').trim();
       const k = foldKey(name);
       if (!k) {
-        groups.push({ key: `solo:${entry.order}`, letter: initialLetter(name), name, primary: entry, rest: [] });
+        groups.push({ key: `solo:${entry.order}`, letter: initialLetter(name), name, primary: entry, rest: [], freshness: moduleFreshnessMs(entry, fmap) });
         continue;
       }
       if (!buckets.has(k)) {
@@ -621,6 +667,9 @@
     for (const g of groups) {
       if (!g.items) continue;
       g.items.sort((a, b) => {
+        const fa = moduleFreshnessMs(a, fmap);
+        const fb = moduleFreshnessMs(b, fmap);
+        if (fb !== fa) return fb - fa;
         const diff = moduleWeight(b) - moduleWeight(a);
         if (diff !== 0) return diff;
         if (a.type !== b.type) return a.type === 'own' ? -1 : 1;
@@ -628,28 +677,76 @@
       });
       g.primary = g.items[0];
       g.rest = g.items.slice(1);
+      g.freshness = moduleFreshnessMs(g.primary, fmap);
       g.name = String(g.primary?.item?.name || g.name || '');
       g.letter = initialLetter(g.name);
       delete g.items;
     }
-    groups.sort((a, b) => {
-      if (a.letter !== b.letter) {
-        if (a.letter === '#') return 1;
-        if (b.letter === '#') return -1;
-        return a.letter.localeCompare(b.letter);
-      }
-      return a.name.localeCompare(b.name, 'zh-Hans-CN');
-    });
+    if (sortMode === 'az') {
+      groups.sort((a, b) => {
+        if (a.letter !== b.letter) {
+          if (a.letter === '#') return 1;
+          if (b.letter === '#') return -1;
+          return a.letter.localeCompare(b.letter);
+        }
+        return a.name.localeCompare(b.name, 'zh-Hans-CN');
+      });
+    } else {
+      groups.sort((a, b) => {
+        if (b.freshness !== a.freshness) return b.freshness - a.freshness;
+        const wdiff = moduleWeight(b.primary) - moduleWeight(a.primary);
+        if (wdiff !== 0) return wdiff;
+        return a.name.localeCompare(b.name, 'zh-Hans-CN');
+      });
+    }
     return groups;
   }
 
-  function renderFoldedGroup(g, index) {
-    const primaryHtml = renderUnifiedRow(g.primary, index);
+  function renderXingCard(entry, index, feedMap = null) {
+    const item = entry?.item;
+    if (!item || typeof item !== 'object') return '';
+    const isOwn = entry.type === 'own';
+    const key = isOwn ? '' : extKeyFor(item);
+    const id = isOwn ? stableOwnId(item) : stableExtId(item);
+    const name = String(item.name || '模块');
+    const ver = versionLabel(item.version, true);
+    const cat = isOwn ? String(item.category || 'KolaFlow') : extCategory(item);
+    const author = String(item.author || item.sourceName || (isOwn ? 'KolaFlow' : '')).trim();
+    const authorInitial = author ? Array.from(author.replace(/^@+/, ''))[0]?.toUpperCase() || 'K' : 'K';
+    const desc = String(item.description || item.summary || item.subtitle || `${cat}模块`).trim();
+    const dateStr = formatShortDate(moduleFreshnessMs(entry, feedMap), item);
+    const dataAttr = isOwn ? `data-explore-own="${esc(id)}"` : `data-explore-ext="${esc(key)}"`;
+    const pic = isOwn ? ownPic(item) : extPic(item);
+    const actions = `${followButton(id, name)}${favButton(isOwn ? 'own' : 'ext', id, name)}`;
+    return `<article class="tide-xing-card">
+      <div class="tide-xing-top">
+        <button class="tide-xing-hit" type="button" ${dataAttr} aria-label="查看 ${esc(name)} 详情">
+          ${pic}
+          <span class="tide-xing-title-wrap">
+            <span class="tide-xing-name">${esc(name)}</span>
+            <span class="tide-xing-sub">${ver ? `<span class="ver">${esc(ver)}</span>` : ''}<span class="tide-pill">${esc(cat)}</span></span>
+          </span>
+        </button>
+        <span class="tide-xing-actions">${actions}</span>
+      </div>
+      ${desc ? `<p class="tide-xing-desc">${esc(desc)}</p>` : ''}
+      <div class="tide-xing-foot">
+        <span class="tide-xing-author"><span class="tide-xing-author-dot" aria-hidden="true">${esc(authorInitial)}</span><span>${esc(author || '社区作者')}</span></span>
+        ${dateStr ? `<span class="tide-xing-date">${esc(dateStr)}</span>` : ''}
+      </div>
+    </article>`;
+  }
+
+  function renderFoldedGroup(g, index, xingStyle = false, feedMap = null) {
+    const primaryHtml = xingStyle ? renderXingCard(g.primary, index, feedMap) : renderUnifiedRow(g.primary, index);
     if (!g.rest || !g.rest.length) return primaryHtml;
     const expanded = state.expandedGroups.has(g.key);
-    const toggle = `<button class="tide-fold-toggle" type="button" data-explore-toggle-group="${esc(g.key)}" aria-expanded="${expanded}">${expanded ? '收起其他版本 ▴' : `还有 ${g.rest.length} 个版本 ▾`}</button>`;
-    const children = expanded ? `<div class="tide-fold-children">${g.rest.map((e) => renderUnifiedRow(e, index)).join('')}</div>` : '';
-    return `<div class="tide-fold-group">${primaryHtml}${toggle}${children}</div>`;
+    const stackClass = g.rest.length === 1 ? 'tide-fold-stack is-single' : 'tide-fold-stack';
+    const toggle = expanded
+      ? `<button class="tide-fold-toggle" type="button" data-explore-toggle-group="${esc(g.key)}" aria-expanded="true">收起其他版本 ▴</button>`
+      : `<div class="${stackClass}"><button class="tide-fold-toggle" type="button" data-explore-toggle-group="${esc(g.key)}" aria-expanded="false">另有 ${g.rest.length} 个版本 · 点击展开 ▾</button></div>`;
+    const children = expanded ? `<div class="tide-fold-children">${g.rest.map((e) => (xingStyle ? renderXingCard(e, index, feedMap) : renderUnifiedRow(e, index))).join('')}</div>` : '';
+    return `<div class="tide-fold-group">${primaryHtml}${children}${toggle}</div>`;
   }
 
   function ownersLabel(index, id) {
@@ -814,26 +911,38 @@
         <p class="tide-app-scope">${esc(collectedText)} · 完整同类与相关功能请进入应用查看</p>
       </article>`;
     }
-    const group = (label, title, rows, renderer, limit, hint = '') => {
-      if (!rows.length) return '';
-      const visible = rows.slice(0, limit);
-      const rest = rows.length - visible.length;
-      return `<div class="tide-subgroup">
-        <h4>${esc(title)} <span>${rows.length}</span></h4>
-        ${hint ? `<p class="tide-note">${esc(hint)}</p>` : ''}
-        <div class="tide-items">${visible.map(renderer).join('')}</div>
-        ${rest > 0 ? `<p class="tide-note">另有 ${rest} 个${esc(label)}，进入应用查看全部</p>` : ''}
-      </div>`;
-    };
-    return `<article class="tide-app-card">
+    const feedMap = buildFeedFreshnessMap();
+    const combined = [
+      ...own.map((item, i) => ({ type: 'own', item, order: i })),
+      ...same.map((item, i) => ({ type: 'ext', item, order: own.length + i })),
+      ...related.map((item, i) => ({ type: 'ext', item, order: own.length + same.length + i })),
+    ];
+    combined.sort((a, b) => {
+      const fa = moduleFreshnessMs(a, feedMap);
+      const fb = moduleFreshnessMs(b, feedMap);
+      if (fb !== fa) return fb - fa;
+      if (a.type !== b.type) return a.type === 'own' ? -1 : 1;
+      return a.order - b.order;
+    });
+    const primary = combined[0];
+    const rest = combined.slice(1);
+    const expanded = state.expandedApps.has(appId);
+    const renderEntry = (e) => (e.type === 'own' ? ownRow(e.item) : extRow(e.item, index, { hideOwners: true }));
+    const stackClass = rest.length === 1 ? 'tide-fold-stack is-single' : 'tide-fold-stack';
+    const restHtml = rest.length
+      ? (expanded
+        ? `<div class="tide-fold-children">${rest.map(renderEntry).join('')}</div>
+           <button class="tide-fold-toggle" type="button" data-explore-toggle-app="${esc(appId)}" aria-expanded="true">收起其他 ${rest.length} 个模块 ▴</button>`
+        : `<div class="${stackClass}"><button class="tide-fold-toggle" type="button" data-explore-toggle-app="${esc(appId)}" aria-expanded="false">其余 ${rest.length} 个同类/相关模块 · 点击展开 ▾</button></div>`)
+      : '';
+    return `<article class="tide-app-card tide-app-compact">
       <button class="tide-app-head" type="button" data-explore-app="${esc(appId)}" aria-label="查看应用 ${esc(name)}">
         <span class="tide-app-name">${esc(name)}</span>
         <span class="meta">${esc(counts || '暂无已核定模块')}</span>
         ${icon('chevron-right')}
       </button>
-      ${group('KolaFlow 模块', 'KolaFlow', own, ownRow, APP_CHILD_LIMIT)}
-      ${group('同类模块', '同类模块', same, (x) => extRow(x, index, { hideOwners: true }), APP_CHILD_LIMIT, '同 App、同主要功能；仅作对照。')}
-      ${group('相关模块', '相关功能（非替代）', related, (x) => extRow(x, index, { hideOwners: true }), APP_CHILD_LIMIT, '功能相关但不是直接替代品。')}
+      ${primary ? `<div class="tide-items">${renderEntry(primary)}</div>` : ''}
+      ${restHtml}
     </article>`;
   }
 
@@ -864,7 +973,12 @@
     if (!pool.length) return '';
     const st = externalStatus();
     const loading = Boolean(st.pending && !st.loaded);
+    const allBtn = `<button class="tide-cat-pill${!state.cat ? ' is-active' : ''}" type="button" data-explore-cat-clear aria-pressed="${!state.cat}"${loading ? ' disabled' : ''}>
+      <span class="tide-cat-label">全部</span>
+      <span class="tide-cat-count">${pool.length}</span>
+    </button>`;
     return `<section class="tide-cat-grid" aria-label="快捷分类"${loading ? ' aria-busy="true"' : ''}>
+      ${allBtn}
       ${BROWSE_CATS.map((cat) => {
         const count = pool.filter((x) => cat.match(x)).length;
         const active = state.cat === cat.id;
@@ -1015,14 +1129,8 @@
     if (state.kind === 'topics') {
       return statusNote() + renderTopicsList(TOPICS, all);
     }
-    if (state.kind === 'modules') {
-      if (!all.own.length && !all.external.length) {
-        if (!st.loaded && st.pending) return statusNote();
-        return statusNote() + emptyMarkup('暂时没有可展示的模块', '当前目录中没有处于启用状态的模块。');
-      }
-      return statusNote() + renderModulesSection(all.own, all.external, index, state.limit, '模块');
-    }
-    // 全部视图：点击搜索框后展示独立搜索建议面板；浏览时按首字母 A-Z 排序 + 同名折叠（无专题/推荐平铺噪音）。
+    if (state.kind === 'modules') state.kind = 'all';
+    // 全部视图：点击搜索框后展示独立搜索建议面板；默认按最新收录/最近更新排序，支持一键切换杏九风格 A-Z 索引。
     if (state.searchFocused && !state.q.trim()) {
       return `<div class="tide-search-panel">
         <div class="tide-search-panel-head"><button class="link tide-link" type="button" data-explore-close-search>完成</button></div>
@@ -1033,35 +1141,39 @@
     const filteredOwn = activeCat ? (all.own || []).filter((x) => activeCat.match(x)) : (all.own || []);
     const filteredExternal = activeCat ? (all.external || []).filter((x) => activeCat.match(x)) : (all.external || []);
     const merged = mergeUnifiedModules(filteredOwn, filteredExternal, index);
-    const groups = foldModuleGroups(merged);
+    const feedMap = buildFeedFreshnessMap();
+    const xingMode = state.showAll || state.sortMode === 'az';
+    const effectiveSort = xingMode ? (state.sortMode === 'az' ? 'az' : 'az') : 'latest';
+    const groups = foldModuleGroups(merged, state.sortMode, feedMap);
     const showAll = state.showAll;
     const visible = showAll ? groups : groups.slice(0, state.limit);
     const remaining = showAll ? 0 : groups.length - visible.length;
-    const summaryText = `共 ${merged.length} 条 · 折叠为 ${groups.length} 组`;
+    const summaryText = `共 ${merged.length} 条 · ${groups.length} 组`;
     const sectionTitle = activeCat ? `${activeCat.label}` : '全部模块';
-    const sectionExtra = activeCat
-      ? `<span class="meta">${esc(summaryText)}</span><button class="link tide-link" type="button" data-explore-cat-clear>清除分类</button>`
-      : `<span class="meta">${esc(summaryText)}</span>`;
+    const sortLabel = state.sortMode === 'az' ? 'A–Z 索引' : '按最新 ↓';
+    const sectionExtra = `<span class="meta">${esc(summaryText)}</span><button class="tide-sort-pill" type="button" data-explore-sort aria-pressed="${state.sortMode === 'az'}">${sortLabel}</button>`;
     let bodyHtml = '';
-    if (showAll && groups.length) {
+    if (xingMode && state.sortMode === 'az' && visible.length) {
       const letters = [];
       const letterSeen = new Set();
       const chunks = [];
-      for (const g of groups) {
+      for (const g of visible) {
         if (!letterSeen.has(g.letter)) {
           letterSeen.add(g.letter);
           letters.push(g.letter);
           chunks.push(`<div class="tide-az-head" id="tide-az-${esc(g.letter === '#' ? 'num' : g.letter)}">${esc(g.letter)}</div>`);
         }
-        chunks.push(renderFoldedGroup(g, index));
+        chunks.push(renderFoldedGroup(g, index, true, feedMap));
       }
-      const azBar = `<nav class="tide-az-bar" aria-label="首字母快速定位">${letters.map((l) => `<button class="tide-az-btn" type="button" data-explore-az="${esc(l === '#' ? 'num' : l)}">${esc(l)}</button>`).join('')}</nav>`;
-      bodyHtml = `${azBar}<div class="tide-items">${chunks.join('')}</div>`;
+      const azRail = `<nav class="tide-az-rail" aria-label="首字母快速定位">${letters.map((l, idx) => `<button class="tide-az-rail-btn${idx === 0 ? ' is-active' : ''}" type="button" data-explore-az="${esc(l === '#' ? 'num' : l)}">${esc(l)}</button>`).join('')}</nav>`;
+      bodyHtml = `${azRail}<div class="tide-xing-list tide-has-rail">${chunks.join('')}</div>`;
+    } else if (xingMode) {
+      bodyHtml = `<div class="tide-xing-list">${visible.map((g) => renderFoldedGroup(g, index, true, feedMap)).join('')}</div>`;
     } else {
-      bodyHtml = `<div class="tide-items">${visible.map((g) => renderFoldedGroup(g, index)).join('')}</div>`;
+      bodyHtml = `<div class="tide-xing-list">${visible.map((g) => renderFoldedGroup(g, index, true, feedMap)).join('')}</div>`;
     }
     const expandBtn = remaining > 0
-      ? `<button class="primary tide-more" type="button" data-explore-more>展开全部（共 ${groups.length} 组，A–Z 索引）</button>`
+      ? `<button class="primary tide-more" type="button" data-explore-more>展开全部（共 ${groups.length} 组）</button>`
       : '';
     return `${statusNote()}
       ${renderCategoryGrid(all)}
@@ -1577,8 +1689,13 @@
     syncURL(false);
   }
 
+  function syncSearchClear() {
+    if (searchClearEl) searchClearEl.hidden = !(searchEl && searchEl.value);
+  }
+
   function applySearchInput() {
     cancelPendingSearch();
+    syncSearchClear();
     const next = searchEl ? searchEl.value || '' : '';
     if (next === state.q) return;
     state.q = next;
@@ -1615,8 +1732,20 @@
   function bindListeners() {
     if (listenersBound) return;
     listenersBound = true;
+    if (searchClearEl) {
+      searchClearEl.addEventListener('click', (e) => {
+        e.preventDefault?.();
+        if (searchEl) {
+          searchEl.value = '';
+          searchEl.focus?.();
+        }
+        syncSearchClear();
+        applySearchInput();
+      });
+    }
     if (searchEl) {
       searchEl.addEventListener('focus', () => {
+        syncSearchClear();
         if (!state.searchFocused && !state.q.trim() && state.kind === 'all') {
           state.searchFocused = true;
           render();
@@ -1678,8 +1807,30 @@
         if (azBtn) {
           e.preventDefault?.();
           const key = azBtn.getAttribute('data-explore-az');
+          for (const b of resultsEl.querySelectorAll('.tide-az-rail-btn')) b.classList.remove('is-active');
+          azBtn.classList.add('is-active');
           const target = document.getElementById(`tide-az-${key}`);
           if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+        if (e.target?.closest?.('[data-explore-sort]')) {
+          e.preventDefault?.();
+          state.sortMode = state.sortMode === 'az' ? 'latest' : 'az';
+          if (state.sortMode === 'az') state.showAll = true;
+          const y = currentScroll();
+          render();
+          restoreScrollTo(y);
+          return;
+        }
+        const foldAppBtn = e.target?.closest?.('[data-explore-toggle-app]');
+        if (foldAppBtn) {
+          e.preventDefault?.();
+          const key = foldAppBtn.getAttribute('data-explore-toggle-app') || '';
+          if (state.expandedApps.has(key)) state.expandedApps.delete(key);
+          else state.expandedApps.add(key);
+          const y = currentScroll();
+          render();
+          restoreScrollTo(y);
           return;
         }
         const foldBtn = e.target?.closest?.('[data-explore-toggle-group]');

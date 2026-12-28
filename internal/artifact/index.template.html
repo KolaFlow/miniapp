@@ -31,6 +31,9 @@
   </script>
 </head>
 <body>
+  <div id="qoder-backdrop" class="qoder-backdrop" hidden></div>
+  <aside id="qoder-drawer" class="qoder-drawer" aria-label="个人菜单" aria-hidden="true"></aside>
+  <div class="app-stage" id="app-stage">
   <a class="skip-link" id="skip-link" href="#discover">跳到主要内容</a>
   <header class="hero appbar">
     <div class="hero-top">
@@ -42,9 +45,10 @@
       <div class="tide-actions">
         <button class="tide-icon-btn" id="tide-favs" type="button" aria-label="我的收藏">
           <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-bookmark"></use></svg>
+          <span class="tide-favs-badge" id="tide-favs-badge" hidden></span>
         </button>
-        <button class="who btn btn-ghost-secondary" id="who" type="button" aria-label="进入我的" hidden>
-          <span class="who-initial" id="who-initial" hidden></span>
+        <button class="who btn btn-ghost-secondary" id="who" type="button" aria-label="打开个人菜单" aria-expanded="false" aria-controls="qoder-drawer">
+          <span class="who-initial" id="who-initial">U</span>
           <img class="who-avatar" id="who-avatar" alt="" hidden>
           <span class="who-name" id="who-name"></span>
           <svg class="tabler-icon who-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-chevron-right"></use></svg>
@@ -65,11 +69,13 @@
     <label class="lookup tide-lookup">
       <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-search"></use></svg>
       <input id="explore-search" type="search" placeholder="搜索模块、作者或功能" aria-label="搜索模块、作者或功能" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+      <button class="lookup-clear" id="explore-search-clear" type="button" aria-label="清空搜索" hidden>
+        <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-x"></use></svg>
+      </button>
     </label>
     <div class="tide-kinds" id="explore-kinds" role="group" aria-label="结果分类">
       <button class="tide-kind" data-explore-kind="all" type="button" aria-pressed="true">全部</button>
       <button class="tide-kind" data-explore-kind="apps" type="button" aria-pressed="false">应用</button>
-      <button class="tide-kind" data-explore-kind="modules" type="button" aria-pressed="false">模块</button>
       <button class="tide-kind" data-explore-kind="authors" type="button" aria-pressed="false">作者</button>
     </div>
     <div id="explore-results" class="tide-results"></div>
@@ -266,11 +272,10 @@
     </button>
     <button class="nav-link dock-btn" data-view="surge" type="button">
       <svg class="tabler-icon dock-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-activity"></use></svg><span>更新</span>
-    </button>
-    <button class="nav-link dock-btn" data-view="me" type="button">
-      <svg class="tabler-icon dock-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-user"></use></svg><span>我的</span>
+      <span class="dock-update-dot" id="dock-update-dot" hidden aria-hidden="true"></span>
     </button>
   </nav>
+  </div><!-- /.app-stage -->
 
   <template id="tide-art">
 <svg class="tide-coast" viewBox="0 0 720 340" preserveAspectRatio="xMaxYMax slice" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">

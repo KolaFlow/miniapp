@@ -115,6 +115,33 @@
   color: var(--accent, #006e69);
 }
 
+/* v4.3.2：五色宝石图标菜单组 */
+.shelf-gem-list .shelf-row[data-entry="favs"] .shelf-row-icon,
+.qoder-gem-icon[data-gem="favs"] {
+  background: color-mix(in srgb, var(--accent, #00756e) 14%, transparent);
+  color: var(--accent, #00756e);
+}
+.shelf-gem-list .shelf-row[data-entry="following"] .shelf-row-icon,
+.qoder-gem-icon[data-gem="following"] {
+  background: color-mix(in srgb, #e55373 14%, transparent);
+  color: #e55373;
+}
+.shelf-gem-list .shelf-row[data-entry="authorsFollowed"] .shelf-row-icon,
+.qoder-gem-icon[data-gem="authorsFollowed"] {
+  background: color-mix(in srgb, var(--blue, #3d7bd4) 14%, transparent);
+  color: var(--blue, #3d7bd4);
+}
+.shelf-gem-list .shelf-row[data-entry="updates"] .shelf-row-icon,
+.qoder-gem-icon[data-gem="updates"] {
+  background: color-mix(in srgb, #1f9d6b 14%, transparent);
+  color: #1f9d6b;
+}
+.shelf-gem-list .shelf-row[data-entry="history"] .shelf-row-icon,
+.qoder-gem-icon[data-gem="history"] {
+  background: color-mix(in srgb, var(--plum, #8d5fa3) 14%, transparent);
+  color: var(--plum, #8d5fa3);
+}
+
 .shelf-row-icon .tabler-icon {
   width: 20px;
   height: 20px;

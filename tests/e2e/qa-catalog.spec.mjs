@@ -62,8 +62,8 @@ test('QA 窗口凭短期会话读取目录，旧深链与收藏均保留迁移�
   await expect(readyToast).toBeVisible();
   await expect(readyToast).toContainText('链接已就绪，请再点一次复制');
   await detail.locator('#ext-detail-close').click();
-  await app.locator('#dock [data-view="me"]').click();
-  await app.locator('[data-entry="favs"]').click();
+  await app.locator('#who').click();
+  await app.locator('#qoder-drawer [data-drawer-entry="favs"]').click();
   const favorites = app.locator('#explore-results [data-explore-ext]');
   await expect(favorites).toHaveCount(1);
   await expect(favorites).toContainText('规范条目');

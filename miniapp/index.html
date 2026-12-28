@@ -13,13 +13,13 @@
   <script src="telegram-web-app.js" defer fetchpriority="low"></script>
   <!-- Tabler 1.7.5（Bootstrap 5 兼容组件底座）+ Tide · 潮汐令牌与组件层 -->
   <link rel="stylesheet" href="vendor/tabler.css?v=c32f647f8107">
-  <link rel="stylesheet" href="tokens.css?v=576bd9521eb6">
-  <link rel="stylesheet" href="tabler-luma.css?v=a5dfec56111b">
+  <link rel="stylesheet" href="tokens.css?v=cee87dd72b73">
+  <link rel="stylesheet" href="tabler-luma.css?v=2b0a41a75784">
   <link rel="stylesheet" href="app.css?v=386253e35c43">
-  <link rel="stylesheet" href="tide.css?v=51ea91484ddc">
-  <link rel="stylesheet" href="detail.css?v=0ff8cafbb0c5">
-  <link rel="stylesheet" href="shelf.css?v=901a1a2f3ca0">
-  <link rel="stylesheet" href="catalog-updates.css?v=4103b8b93fb4">
+  <link rel="stylesheet" href="tide.css?v=ec3f29b7e447">
+  <link rel="stylesheet" href="detail.css?v=0a074e630874">
+  <link rel="stylesheet" href="shelf.css?v=7a84ac426d65">
+  <link rel="stylesheet" href="catalog-updates.css?v=51f072d1b5ee">
   <script>
     // 首帧前同步明暗标记，避免深色模式闪白；Telegram 内由 app.js 校正。
     (() => {
@@ -31,6 +31,9 @@
   </script>
 </head>
 <body>
+  <div id="qoder-backdrop" class="qoder-backdrop" hidden></div>
+  <aside id="qoder-drawer" class="qoder-drawer" aria-label="个人菜单" aria-hidden="true"></aside>
+  <div class="app-stage" id="app-stage">
   <a class="skip-link" id="skip-link" href="#discover">跳到主要内容</a>
   <header class="hero appbar">
     <div class="hero-top">
@@ -42,9 +45,10 @@
       <div class="tide-actions">
         <button class="tide-icon-btn" id="tide-favs" type="button" aria-label="我的收藏">
           <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-bookmark"></use></svg>
+          <span class="tide-favs-badge" id="tide-favs-badge" hidden></span>
         </button>
-        <button class="who btn btn-ghost-secondary" id="who" type="button" aria-label="进入我的" hidden>
-          <span class="who-initial" id="who-initial" hidden></span>
+        <button class="who btn btn-ghost-secondary" id="who" type="button" aria-label="打开个人菜单" aria-expanded="false" aria-controls="qoder-drawer">
+          <span class="who-initial" id="who-initial">U</span>
           <img class="who-avatar" id="who-avatar" alt="" hidden>
           <span class="who-name" id="who-name"></span>
           <svg class="tabler-icon who-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-chevron-right"></use></svg>
@@ -65,11 +69,13 @@
     <label class="lookup tide-lookup">
       <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-search"></use></svg>
       <input id="explore-search" type="search" placeholder="搜索模块、作者或功能" aria-label="搜索模块、作者或功能" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+      <button class="lookup-clear" id="explore-search-clear" type="button" aria-label="清空搜索" hidden>
+        <svg class="tabler-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-x"></use></svg>
+      </button>
     </label>
     <div class="tide-kinds" id="explore-kinds" role="group" aria-label="结果分类">
       <button class="tide-kind" data-explore-kind="all" type="button" aria-pressed="true">全部</button>
       <button class="tide-kind" data-explore-kind="apps" type="button" aria-pressed="false">应用</button>
-      <button class="tide-kind" data-explore-kind="modules" type="button" aria-pressed="false">模块</button>
       <button class="tide-kind" data-explore-kind="authors" type="button" aria-pressed="false">作者</button>
     </div>
     <div id="explore-results" class="tide-results"></div>
@@ -266,11 +272,10 @@
     </button>
     <button class="nav-link dock-btn" data-view="surge" type="button">
       <svg class="tabler-icon dock-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-activity"></use></svg><span>更新</span>
-    </button>
-    <button class="nav-link dock-btn" data-view="me" type="button">
-      <svg class="tabler-icon dock-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="tabler-icons.svg#ti-user"></use></svg><span>我的</span>
+      <span class="dock-update-dot" id="dock-update-dot" hidden aria-hidden="true"></span>
     </button>
   </nav>
+  </div><!-- /.app-stage -->
 
   <template id="tide-art">
 <svg class="tide-coast" viewBox="0 0 720 340" preserveAspectRatio="xMaxYMax slice" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -359,9 +364,9 @@
   <script src="modules-data.js?v=0e6943671b2e" defer></script>
   <script src="catalog-core.js?v=4041e0ca9568" defer></script>
   <script src="shelf.js?v=67723a7c7792" defer></script>
-  <script src="explore.js?v=440dbc59a4db" defer></script>
+  <script src="explore.js?v=90fce5197e3f" defer></script>
   <script src="console-live.js?v=31713454114f" defer></script>
-  <script src="app.js?v=df1d83da36b5" defer></script>
-  <script src="catalog-updates.js?v=3072463e21e9" defer></script>
+  <script src="app.js?v=1a8e8b0a263d" defer></script>
+  <script src="catalog-updates.js?v=7325895dd1d9" defer></script>
 </body>
 </html>

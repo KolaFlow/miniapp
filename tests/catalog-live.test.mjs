@@ -379,19 +379,14 @@ test('active 冷启动 loadIfNeeded 触发外部目录加载并最终渲染事�
   const html = h.document.getElementById('catalog-updates-panel').innerHTML;
   assert.ok(html.includes('Alpha') && html.includes('Beta'));
   assert.ok(!html.includes('正在读取目录同步状态'));
-  assert.ok(html.includes('脚本链接检查'));
-  assert.ok(!html.includes('规则集索引'), '规则集索引应已移至规则集 Tab');
+  assert.ok(html.includes('链接检查'));
+  assert.ok(!html.includes('规则集索引'), '规则集入口已隐藏');
   assert.ok(!html.includes('仅看失联'), 'deadCount 为 0 时不展示无效失联筛选按钮');
-  assert.equal(h.document.getElementById('home-hero-title').textContent, '2 模块 · 42 规则集');
   assert.ok(h.document.getElementById('home-recent-list').innerHTML.includes('Alpha'));
 
-  // 切到规则集 Tab 后，规则集索引卡片出现在顶部；关注更新面板仅在关注 Tab 可见。
+  // 规则集 Tab 已隐藏，仅保留 模块 | 关注 | Surge；关注更新面板仅在关注 Tab 可见。
   const tabButtons = () => h.document.getElementById('catalog-updates-panel').querySelectorAll('[data-cu-tab]');
-  const rsTab = tabButtons().find((b) => b.getAttribute('data-cu-tab') === 'rulesets');
-  assert.ok(rsTab);
-  rsTab.click();
-  assert.ok(h.document.getElementById('catalog-updates-panel').innerHTML.includes('规则集索引'));
-  assert.equal(h.document.getElementById('shelf-updates').hidden, true);
+  assert.equal(tabButtons().find((b) => b.getAttribute('data-cu-tab') === 'rulesets'), undefined);
   const followTab = tabButtons().find((b) => b.getAttribute('data-cu-tab') === 'following');
   followTab.click();
   assert.equal(h.document.getElementById('shelf-updates').hidden, false);
@@ -603,9 +598,8 @@ test('applyCatalogFeed 合并保护：精简或显式 null 的 status.json 保�
   assert.equal(state.status.catalog.lastSuccessAt, '2026-12-25T00:00:00Z');
   assert.equal(state.deadUrls.size, 1, '缺 dead-links.json 时保留已有死链集合');
 
-  assert.equal(h.document.getElementById('home-hero-title').textContent, '2 模块 · 42 规则集');
   const html = h.document.getElementById('catalog-updates-panel').innerHTML;
-  assert.ok(html.includes('脚本链接检查') && !html.includes('规则集索引'));
+  assert.ok(html.includes('链接检查') && !html.includes('规则集索引'));
   assert.ok(html.includes('失联 2'));
 });
 
@@ -973,7 +967,7 @@ test('脚本链接检查状态点：近期成功且 ok > 0 即使有失联仍为
     stale: false,
   });
   let html = h.document.getElementById('catalog-updates-panel').innerHTML;
-  const recentCard = html.slice(html.indexOf('脚本链接检查'), html.indexOf('脚本链接检查') + 220);
+  const recentCard = html.slice(html.indexOf('<span>链接检查</span>'), html.indexOf('<span>链接检查</span>') + 220);
   assert.ok(recentCard.includes('cu-dot"') && !recentCard.includes('is-warn'), '近期有可达脚本时应为绿点');
 
   h.window.KolaFlowHomeFeed.applyCatalogFeed({
@@ -982,7 +976,7 @@ test('脚本链接检查状态点：近期成功且 ok > 0 即使有失联仍为
     stale: false,
   });
   html = h.document.getElementById('catalog-updates-panel').innerHTML;
-  const staleCard = html.slice(html.indexOf('脚本链接检查'), html.indexOf('脚本链接检查') + 220);
+  const staleCard = html.slice(html.indexOf('<span>链接检查</span>'), html.indexOf('<span>链接检查</span>') + 220);
   assert.ok(staleCard.includes('cu-dot is-warn'), '过期时应亮黄');
 });
 

@@ -122,10 +122,10 @@
   margin-bottom: 6px;
 }
 
-/* 模块页右侧竖向 A–Z 快速导航轨（对标杏九 / iOS 通讯录，真正悬浮在视口右侧） */
+/* 模块页右侧竖向 A–Z 快速导航轨（强制覆盖全局 button min-height:44px，保持紧凑不遮挡） */
 .tide-az-rail {
   position: fixed;
-  right: 2px;
+  right: 3px;
   top: 50%;
   transform: translateY(-50%);
   z-index: 30;
@@ -133,7 +133,12 @@
   flex-direction: column;
   align-items: center;
   gap: 0;
-  padding: 4px 1px;
+  padding: 5px 1px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-elev, #fff) 64%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--glass-line, rgba(13, 48, 58, 0.06));
   touch-action: none;
   user-select: none;
 }
@@ -142,16 +147,21 @@
 .tide-az-rail-btn {
   display: grid;
   place-items: center;
-  width: 19px;
-  height: 16px;
-  padding: 0;
+  min-width: 0 !important;
+  min-inline-size: 0 !important;
+  min-height: 0 !important;
+  min-block-size: 0 !important;
+  width: 18px !important;
+  height: 14px !important;
+  padding: 0 !important;
+  margin: 0 !important;
   border: 0;
   border-radius: 50%;
   background: transparent;
   color: var(--text, #0d2430);
-  font-size: 9.5px;
+  font-size: 9.5px !important;
   font-weight: 700;
-  line-height: 1;
+  line-height: 14px !important;
   cursor: pointer;
 }
 .tide-az-rail-btn.is-search .tabler-icon {
@@ -167,8 +177,9 @@
 .tide-az-rail-btn.is-active {
   background: var(--text, #0d2430);
   color: var(--bg-elev, #fff);
-  width: 18px;
-  height: 18px;
+  width: 16px !important;
+  height: 16px !important;
+  line-height: 16px !important;
 }
 
 .tide-az-head {
@@ -329,9 +340,11 @@
 }
 
 .tide-xing-author-dot {
+  position: relative;
+  overflow: hidden;
   flex: none;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -339,6 +352,14 @@
   font-weight: 700;
   background: var(--accent-soft, #d7f4ee);
   color: var(--accent, #00756e);
+}
+.tide-xing-author-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
 }
 
 .tide-xing-date {

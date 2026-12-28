@@ -719,6 +719,13 @@
     const dataAttr = isOwn ? `data-explore-own="${esc(id)}"` : `data-explore-ext="${esc(key)}"`;
     const pic = isOwn ? ownPic(item) : extPic(item);
     const actions = `${followButton(id, name)}${favButton(isOwn ? 'own' : 'ext', id, name)}`;
+    const avatarFromFeed = item.sourceId
+      ? (window.KolaFlowHomeFeed?.getState?.()?.authorsBySource?.get?.(item.sourceId)?.avatar || '')
+      : '';
+    const avatarUrl = avatarFromFeed || resolveAuthorAvatar({ name: author }, [item]);
+    const avatarImg = avatarUrl
+      ? `<img class="tide-xing-author-img" src="${esc(avatarUrl)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">`
+      : '';
     return `<article class="tide-xing-card">
       <div class="tide-xing-top">
         <button class="tide-xing-hit" type="button" ${dataAttr} aria-label="查看 ${esc(name)} 详情">
@@ -732,7 +739,7 @@
       </div>
       ${desc ? `<p class="tide-xing-desc">${esc(desc)}</p>` : ''}
       <div class="tide-xing-foot">
-        <span class="tide-xing-author"><span class="tide-xing-author-dot" aria-hidden="true">${esc(authorInitial)}</span><span>${esc(author || '社区作者')}</span></span>
+        <span class="tide-xing-author"><span class="tide-xing-author-dot" aria-hidden="true">${esc(authorInitial)}${avatarImg}</span><span>${esc(author || '社区作者')}</span></span>
         ${dateStr ? `<span class="tide-xing-date">${esc(dateStr)}</span>` : ''}
       </div>
     </article>`;
@@ -1114,7 +1121,7 @@
     const all = directory(index);
     const st = externalStatus();
     if (state.kind === 'apps') {
-      const apps = all.apps;
+      const apps = buildMergedApps(all, index);
       if (!apps.length) {
         return statusNote() + `<div class="empty tide-empty">${icon('search')}<h3>还没有可浏览的应用</h3><p class="intro">${st.pending && !st.loaded ? '模块目录加载中，稍候会自动出现。' : '目录中暂无已核定的应用分组。'}</p></div>`;
       }
@@ -1279,8 +1286,63 @@
     }) || null;
   }
 
+  function cleanExternalAppLabel(rawName) {
+    let s = String(rawName || '').trim();
+    s = s.replace(/\s*\bv?\d+(?:\.\d+){0,3}\b/g, '');
+    s = s.replace(/[\s\-_·]*(?:去广告|去廣告|去开屏|去開屏|广告拦截|廣告攔截|应用净化|界面净化|净化|解锁|解鎖|增强|增強|脚本|模块|rmad|adblock|removeads|remove\s*ads)\s*$/ig, '');
+    s = s.replace(/[\s\-_·【】\[\]()（）]+$/g, '').trim();
+    return s || String(rawName || '').trim();
+  }
+
+  function buildMergedApps(all, index) {
+    const curated = Array.isArray(all?.apps) ? all.apps : [];
+    const seenExtIds = new Set();
+    const curatedKeys = new Set();
+    for (const app of curated) {
+      if (app?.name) {
+        const k = foldKey(app.name);
+        if (k) curatedKeys.add(k);
+      }
+      for (const list of [app?.same, app?.related]) {
+        if (!Array.isArray(list)) continue;
+        for (const x of list) {
+          const eid = stableExtId(x);
+          if (eid) seenExtIds.add(eid);
+        }
+      }
+    }
+    const extBuckets = new Map();
+    for (const x of (all?.external || [])) {
+      if (!x || typeof x !== 'object') continue;
+      const eid = stableExtId(x);
+      if (eid && seenExtIds.has(eid)) continue;
+      const k = foldKey(x.name);
+      if (!k || curatedKeys.has(k)) continue;
+      if (!extBuckets.has(k)) {
+        extBuckets.set(k, {
+          id: `extapp:${k}`,
+          name: cleanExternalAppLabel(x.name),
+          modules: [],
+          same: [],
+          related: [],
+          isExternalOnly: true,
+        });
+      }
+      extBuckets.get(k).same.push(x);
+    }
+    const feedMap = buildFeedFreshnessMap();
+    const extApps = [...extBuckets.values()].sort((a, b) => {
+      if (b.same.length !== a.same.length) return b.same.length - a.same.length;
+      const fa = Math.max(0, ...a.same.map((x) => moduleFreshnessMs({ type: 'ext', item: x }, feedMap)));
+      const fb = Math.max(0, ...b.same.map((x) => moduleFreshnessMs({ type: 'ext', item: x }, feedMap)));
+      if (fb !== fa) return fb - fa;
+      return a.name.localeCompare(b.name, 'zh-Hans-CN');
+    });
+    return [...curated, ...extApps];
+  }
+
   function renderAppDetail(index, key) {
-    const app = findApp(index, key);
+    const app = findApp(index, key) || buildMergedApps(directory(index), index).find((a) => a && (String(a.id || '') === String(key || '') || a.name === key)) || null;
     const st = externalStatus();
     if (!app) {
       if (!st.loaded && st.pending) return backMarkup('返回') + statusNote();

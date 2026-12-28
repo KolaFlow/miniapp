@@ -693,6 +693,7 @@
     }
     if (!force && state.loadedAt && Date.now() - state.loadedAt < CACHE_MS && !window.KolaCatalogFeed?.stale) {
       render();
+      renderHomeRecentFromFeed();
       return;
     }
 
@@ -824,7 +825,7 @@
   function renderHomeRecentFromFeed() {
     renderHomeHeroFromStatus();
     const list = document.getElementById('home-recent-list');
-    if (!list || !state.events.length) return;
+    if (!list) return;
     const seenIds = new Set();
     const seenSources = new Set();
     const picks = [];
@@ -843,7 +844,12 @@
     };
     pickPass(true);
     if (picks.length < 6) pickPass(false);
-    if (!picks.length) return;
+    if (!picks.length) {
+      if (!state.loading && typeof window.KolaFlowRenderHomeRecentFallback === 'function') {
+        window.KolaFlowRenderHomeRecentFallback();
+      }
+      return;
+    }
     const recentIconMarkup = (ev) => {
       const api = typeof window !== 'undefined' ? window.KolaCatalog : null;
       const icons = window.__KolaFlowModuleIcons ||
@@ -860,6 +866,7 @@
         : '';
       return `<span class="pic tide-pic tide-extpic" data-tone="${esc(tone)}" aria-hidden="true"><svg class="tabler-icon tide-extpic-svg" aria-hidden="true" focusable="false"><use href="tabler-icons.svg#ti-${esc(iconId)}"></use></svg>${img}</span>`;
     };
+    list.removeAttribute('aria-busy');
     list.innerHTML = picks.map((ev) => {
       const author = ev.sourceId ? state.authorsBySource.get(ev.sourceId) : null;
       const authorName = author ? (author.displayName || author.github) : (ev.sourceName || '');

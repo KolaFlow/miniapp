@@ -204,7 +204,7 @@ function createMemoryIndexedDB(initial = new Map()) {
   };
 }
 
-function createHarness({ routes = {}, apiBase = '', qaToken = '', uid = 'userA', pageOrigin = 'https://app.test', telegramUid = '', indexedDB = undefined } = {}) {
+function createHarness({ routes = {}, apiBase = '', qaToken = '', uid = 'userA', pageOrigin = 'https://app.test', telegramUid = '', indexedDB = undefined, modules = undefined } = {}) {
   const els = new Map();
   const document = {
     readyState: 'loading',
@@ -311,6 +311,7 @@ function createHarness({ routes = {}, apiBase = '', qaToken = '', uid = 'userA',
   if (indexedDB) sandbox.indexedDB = indexedDB;
   sandbox.window = sandbox;
   vm.createContext(sandbox);
+  if (modules) sandbox.MODULES = modules;
   vm.runInContext(sources.core, sandbox, { filename: 'catalog-core.js' });
   vm.runInContext(sources.app, sandbox, { filename: 'app.js' });
   // 隔离 shelf 依赖，只保留可控的已验证身份。
@@ -1085,4 +1086,73 @@ test('首页最近更新紧凑徽章、added 时间口径与 tide.css 三层溢�
   assert.match(css, /\.tide-row,\s*\.tide-item\s*\{[^}]*min-inline-size:\s*0;/);
   assert.match(css, /\.tide-item\s+\.meta\.tide-pills,\s*\.tide-row\s+\.meta\.tide-pills\s*\{[^}]*min-inline-size:\s*0;[^}]*max-inline-size:\s*100%;/);
   assert.match(css, /\.tide-pill\s*\{[^}]*max-inline-size:\s*100%;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;/);
+});
+
+const builtinHomeModules = [
+  { id: 'builtin-a', name: 'BuiltInAlpha', status: 'active', updated: '2026-11-30', category: 'Rule', abilities: ['Rule'], mitm: '不需要' },
+  { id: 'builtin-b', name: 'BuiltInBeta', status: 'active', updated: '2026-11-29', category: 'Rule', abilities: ['Rule'], mitm: '不需要' },
+];
+
+test('首页最近更新首屏先渲染骨架而非自研 top6，feed 就绪后替换为跨源事件', async () => {
+  const fx = buildFixture();
+  const { routes } = activeRoutes(fx);
+  let releaseVersion;
+  const gate = new Promise((resolve) => { releaseVersion = resolve; });
+  routes['/catalog/version'] = async () => {
+    await gate;
+    return response({ schemaVersion: 1, snapshotVersion: fx.snapshotVersion, manifestDigest: fx.digest, generation: fx.generation });
+  };
+  const h = createHarness({ routes, modules: builtinHomeModules });
+
+  const homeHtml = h.document.getElementById('home-content').innerHTML;
+  assert.ok(homeHtml.includes('id="home-recent-list" aria-busy="true"'));
+  assert.ok(homeHtml.includes('tide-skeleton'));
+  assert.ok(!homeHtml.includes('BuiltInAlpha'), '首屏骨架不应拿自研模块冒充最近更新');
+
+  const list = h.document.getElementById('home-recent-list');
+  list.setAttribute('aria-busy', 'true');
+  h.window.KolaFlowHomeFeed.mount();
+  await waitFor(() => h.fetchCalls.some((c) => c.pathname === '/catalog/version'));
+  assert.ok(!list.innerHTML.includes('BuiltInAlpha'), 'feed 请求在途期间不得闪现自研模块');
+
+  releaseVersion();
+  await waitFor(() => list.innerHTML.includes('Alpha'));
+  assert.ok(list.innerHTML.includes('Alpha'));
+  assert.ok(!list.innerHTML.includes('BuiltInAlpha'));
+  assert.equal(list.getAttribute('aria-busy'), null);
+});
+
+test('feed 加载失败且无可展示事件时回退内置自研列表，不残留骨架', async () => {
+  const fx = buildFixture();
+  const { routes } = activeRoutes(fx);
+  routes['/catalog/version'] = () => response({ error: 'unavailable' }, 503);
+  const h = createHarness({ routes, modules: builtinHomeModules });
+  const list = h.document.getElementById('home-recent-list');
+  list.innerHTML = '<div class="tide-skeleton">loading</div>';
+  list.setAttribute('aria-busy', 'true');
+
+  await h.window.KolaFlowHomeFeed.loadIfNeeded();
+
+  assert.equal(h.window.KolaFlowHomeFeed.getState().error, true);
+  assert.ok(list.innerHTML.includes('BuiltInAlpha') && list.innerHTML.includes('BuiltInBeta'));
+  assert.ok(!list.innerHTML.includes('tide-skeleton'));
+  assert.equal(list.getAttribute('aria-busy'), null);
+});
+
+test('feed 事件过滤后为空（如全为 removed）时同样回退内置列表而非空骨架', () => {
+  const fx = buildFixture();
+  const { routes } = activeRoutes(fx);
+  const h = createHarness({ routes, modules: builtinHomeModules });
+  const list = h.document.getElementById('home-recent-list');
+  list.setAttribute('aria-busy', 'true');
+
+  const baseFiles = Object.fromEntries(Object.entries(fx.meta).map(([k, v]) => [k, JSON.parse(v)]));
+  h.window.KolaFlowHomeFeed.applyCatalogFeed({
+    version: { manifestDigest: 'b'.repeat(64) },
+    files: { ...baseFiles, 'changelog.json': { events: [{ id: 'src1:gone', name: 'Gone', kind: 'removed', commitDate: '2026-12-24T00:00:00Z' }] } },
+    stale: false,
+  });
+
+  assert.ok(list.innerHTML.includes('BuiltInAlpha'));
+  assert.equal(list.getAttribute('aria-busy'), null);
 });

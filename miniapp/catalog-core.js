@@ -154,6 +154,9 @@
     const labels = new Map((index.categories || []).map(c => [c.id, c.label]));
     const entries = index.shards.filter(s => s.sourceType !== 'official' && s.count !== 0);
     const HEX64 = /^[a-f0-9]{64}$/;
+    if (index.bundleSha256 != null && index.bundleSha256 !== '' && !HEX64.test(index.bundleSha256)) {
+      throw Error('invalid bundle digest');
+    }
     const hasBundle = Boolean(digest && HEX64.test(index.bundleSha256 || ''));
     const hasMetaBundle = Boolean(hasBundle && HEX64.test(index.metaBundleSha256 || ''));
     let metaBundlePromise = null;

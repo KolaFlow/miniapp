@@ -913,3 +913,34 @@ test('IndexedDB 热启动检测到新一代或回滚到 shadow 时拉取全量�
   assert.equal(idb.data.get('ext:catalog:v5').version.generation, 0);
   assert.equal(idb.data.get('ext:catalog:v5').meta, null);
 });
+
+test('IndexedDB 热启动保留 converted-hold 与 moduleAliases（fromCache: true）', async () => {
+  const base = buildBundleFixture({ digest: 'd'.repeat(64), generation: 9, snapshotVersion: 'snap-hold' });
+  const shardObj = JSON.parse(base.shardText);
+  // 增加一个被 aliases 折叠的旧条目，并把 src1:mod-b 标记为 converted-hold
+  const aliasRow = ['src1:old-a', 'src1', 'approved', 'active', 'OldA', 'https://raw.githubusercontent.com/o/r/main/old-a.sgmodule', 'old alias', 'AuthorA', 'Rule'];
+  shardObj.rows.push(aliasRow);
+  const bundleText = JSON.stringify({ v: 1, shards: [shardObj] });
+  const index = {
+    ...base.index,
+    shards: [{ ...base.index.shards[0], count: shardObj.rows.length }],
+    moduleAliases: { 'src1:old-a': 'src1:mod-a' },
+    heldModuleIds: ['src1:mod-b'],
+    bundleSha256: sha256hex(bundleText),
+  };
+  const fx = { ...base, index, indexText: JSON.stringify(index), bundleText };
+  const idb = createMemoryIndexedDB();
+
+  const cold = createHarness({ routes: bundleRoutes(fx), indexedDB: idb.api });
+  const coldList = await cold.window.KolaEnsureExternal();
+  await flushAsync(8);
+  assert.equal(coldList.find((x) => x.id === 'src1:mod-b')?.provenanceStatus, 'converted-hold');
+  assert.deepEqual(Array.from(coldList.find((x) => x.id === 'src1:mod-a')?.moduleAliases || []), ['src1:old-a']);
+
+  const warm = createHarness({ routes: bundleRoutes(fx), indexedDB: idb.api });
+  const warmList = await warm.window.KolaEnsureExternal();
+  assert.equal(warmList.find((x) => x.id === 'src1:mod-b')?.provenanceStatus, 'converted-hold');
+  assert.deepEqual(Array.from(warmList.find((x) => x.id === 'src1:mod-a')?.moduleAliases || []), ['src1:old-a']);
+  assert.equal(warm.fetchCalls.filter((c) => c.pathname === '/catalog/index').length, 0);
+  assert.equal(warm.fetchCalls.filter((c) => c.pathname === '/catalog/bundle').length, 0);
+});

@@ -1942,7 +1942,13 @@
             db.createObjectStore(EXT_IDB_STORE);
           }
         };
-        req.onsuccess = () => done(req.result);
+        req.onsuccess = () => {
+          if (settled) {
+            try { req.result?.close?.(); } catch (_) {}
+            return;
+          }
+          done(req.result);
+        };
         req.onerror = () => done(null);
         req.onblocked = () => done(null);
       } catch (_) {

@@ -673,4 +673,15 @@ test('缺少 bundleSha256 时保持原有 /catalog/sources/* 并发分片回退�
   assert.equal(list.length, 1);
   assert.ok(calls.includes('/catalog/sources/demo?digest=' + digest));
   assert.ok(calls.every(u => !u.startsWith('/catalog/bundle')));
+
+  for (const badDigest of ['not-a-sha256', 'A'.repeat(64), '1234', 42]) {
+    await assert.rejects(
+      catalog.loadCatalog(async (url) => {
+        if (url === '/catalog/index') return { ...index, bundleSha256: badDigest };
+        if (url.startsWith('/catalog/sources/')) throw Error('must not fallback');
+        return {};
+      }),
+      /invalid bundle digest/,
+    );
+  }
 });

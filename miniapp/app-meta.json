@@ -1,7 +1,14 @@
 {
   "schemaVersion": 1,
-  "version": "4.2.8",
+  "version": "4.2.9",
   "changelog": [
+    {
+      "version": "4.2.9",
+      "date": "2026-12-28",
+      "items": [
+        "修复外部目录单包分片结构校验导致加载失败的问题"
+      ]
+    },
     {
       "version": "4.2.8",
       "date": "2026-12-28",

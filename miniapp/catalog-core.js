@@ -177,7 +177,7 @@
         const page = bundle.shards[i];
         const fields = page?.fields;
         const rows = page?.rows;
-        if (page?.v !== 1 || page.sourceId !== sourceId || (page.part ?? null) !== (part ?? null) ||
+        if (!page || (page.v != null && page.v !== 1) || page.sourceId !== sourceId || (page.part ?? null) !== (part ?? null) ||
             !Array.isArray(fields) || !Array.isArray(rows) || rows.length !== count ||
             new Set(fields).size !== fields.length) {
           throw Error('invalid shard');

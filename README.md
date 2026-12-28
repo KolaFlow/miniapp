@@ -18,6 +18,7 @@ KolaFlow Telegram Mini App（Tide · 潮汐）的**开源前端与构建工具**
 - **确定性构建**：`go run ./cmd/kolaflow build` 从合成输入生成 `miniapp/` 下的 JSON、兼容 JS、`index.html` 与 `release-manifest.json`，所有脚本与 CSS 引用按内容哈希刷新版本。
 - **合成样例数据**：`modules/` 下的 4 个示例模块、6 条外部目录样例、Surge 更新日志样例、示例链接配置，全部为 `.invalid` / `example.invalid` 等保留域名或虚构内容。
 - **本地演示服务器**：`node demo/server.mjs` 提供静态托管与模拟 API（`/auth`、`/me`、`/detail`、`/install`、`/ext-config`、`/ext-copy`、`/share-message`、`/share-surge`），可切换 **会员 / 非会员 / 会话过期 / 服务错误** 四种状态；演示模式禁用外部库的源站实时兜底，不发起任何真实外网请求。
+- **GitHub Pages 公开预览**：`https://kolaflow.github.io/miniapp/` 直接只读加载公开 [`KolaFlow/catalog`](https://github.com/KolaFlow/catalog) 仓的外部目录分片（逐分片校验 SHA-256），不混入上述合成示例模块，也不请求私有身份与目录接口；自研模块、导入与转交 Surge 仍引导到 Telegram 小程序内完成。
 - **边界清晰**：`admin-console.js` 及管理控制台入口、样式、脚本标签已从公开版本剥离；权限判断仍由部署方服务端负责。
 
 ## 目录结构

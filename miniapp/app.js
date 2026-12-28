@@ -26,6 +26,101 @@
   })();
   const apiBase = qaSession?.apiBase || (!inTelegram && !window.__KOLAFLOW_QA_TOKEN__ && configuredBase) || pageOrigin;
 
+  // Pages 公开预览（#288 边界内）：只读公开 catalog 仓分片展示外部目录；自研内容与导入仍回 TG。
+  const PUBLIC_CATALOG_DIST = 'https://raw.githubusercontent.com/KolaFlow/catalog/main/catalog/dist/';
+  const publicCatalogDemo = !inTelegram && !qaSession && !window.__KOLAFLOW_QA_TOKEN__ && (
+    pageOrigin === 'https://kolaflow.github.io' || window.__KOLAFLOW_PUBLIC_CATALOG_DEMO__ === true
+  );
+
+  async function fetchPublicCatalogListUrl(url) {
+    const indexPromise = () => fetch(PUBLIC_CATALOG_DIST + 'catalog-index.json', {
+      cache: 'no-cache', mode: 'cors', credentials: 'omit',
+    }).then(resp => {
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      return resp.json();
+    });
+    if (url === '/catalog/index') {
+      const doc = await indexPromise();
+      if (doc?.schemaVersion !== 1 || !Array.isArray(doc.shards)) throw new Error('invalid public index');
+      publicCatalogIndexDoc = doc;
+      return doc;
+    }
+    const match = /^\/catalog\/sources\/([a-z0-9][a-z0-9-]{0,47})(?:\?(.*))?$/.exec(url);
+    if (!match) throw new Error('unsupported public catalog url');
+    const partRaw = new URLSearchParams(match[2] || '').get('part');
+    const part = partRaw === null ? null : Number(partRaw);
+    if (part !== null && (!Number.isSafeInteger(part) || part < 1)) throw new Error('invalid part');
+    const index = publicCatalogIndexDoc || await indexPromise();
+    const entry = (index.shards || []).find(s =>
+      s && s.sourceType !== 'official' && s.sourceId === match[1] && (s.part ?? null) === part
+    );
+    if (!entry || typeof entry.file !== 'string' || !/^catalog-[a-z0-9-]+\.json$/.test(entry.file)) {
+      throw new Error('missing public shard');
+    }
+    const resp = await fetch(PUBLIC_CATALOG_DIST + entry.file, {
+      cache: 'default', mode: 'cors', credentials: 'omit',
+    });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const bytes = await resp.arrayBuffer();
+    if (entry.sha256 && globalThis.crypto?.subtle) {
+      const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('');
+      if (hash !== String(entry.sha256).toLowerCase()) throw new Error('public shard digest mismatch');
+    }
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+  let publicCatalogIndexDoc = null;
+
+  function publicBotBase() {
+    const raw = typeof links?.bot === 'string' && links.bot.startsWith('https://t.me/') ? links.bot : '';
+    return raw ? raw.split('?')[0].replace(/\/+$/, '') : '';
+  }
+
+  function externalTelegramLink(item) {
+    const botBase = publicBotBase();
+    if (!botBase) return '';
+    const id = typeof item?.id === 'string' ? item.id.trim() : '';
+    if (!id) return botBase + '?startapp=';
+    try {
+      const bytes = new TextEncoder().encode(id);
+      let bin = '';
+      for (const b of bytes) bin += String.fromCharCode(b);
+      const start = 'ext_' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      return start.length <= 64 ? botBase + '?startapp=' + start : botBase + '?startapp=';
+    } catch {
+      return botBase + '?startapp=';
+    }
+  }
+
+  function ownTelegramLink(slug) {
+    const botBase = publicBotBase();
+    if (!botBase) return '';
+    const value = typeof slug === 'string' ? slug.trim() : '';
+    return /^[A-Za-z0-9_-]{1,64}$/.test(value) ? botBase + '?startapp=' + value : botBase + '?startapp=';
+  }
+
+  function mountPublicDemoBanner() {
+    if (!publicCatalogDemo || document.getElementById('public-demo-banner')) return;
+    const anchor = document.querySelector('header.app-header') || document.querySelector('header') || document.body.firstElementChild;
+    const banner = document.createElement('div');
+    banner.id = 'public-demo-banner';
+    banner.setAttribute('role', 'note');
+    banner.style.cssText = 'margin:8px 16px 0;padding:8px 12px;border:1px solid var(--tblr-border-color,rgba(20,80,90,.16));border-radius:10px;font-size:12.5px;line-height:1.5;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--tblr-card-bg,rgba(255,255,255,.85));';
+    const text = document.createElement('span');
+    text.textContent = '公开目录预览（数据来自公开 catalog 仓）· 自研模块与导入请在小程序内使用';
+    banner.append(text);
+    const botBase = publicBotBase();
+    if (botBase) {
+      const link = document.createElement('a');
+      link.href = botBase + '?startapp=';
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = '去 Telegram 打开 ↗';
+      link.style.cssText = 'flex-shrink:0;font-weight:600;text-decoration:none;';
+      banner.append(link);
+    }
+    anchor?.insertAdjacentElement('afterend', banner);
+  }
+
   function apiFetchOptions(base = {}) {
     if (!qaSession) return { credentials: 'same-origin', ...base };
     const headers = new Headers(base.headers || undefined);
@@ -36,8 +131,9 @@
   // 能力门控：按客户端 Bot API 版本判断，替代满屏 try/catch 猜能力。
   const supports = (v) => inTelegram && typeof tg.isVersionAtLeast === 'function' && tg.isVersionAtLeast(v);
 
-  const data = (typeof window.MODULES !== 'undefined') ? window.MODULES : [];
   const links = (typeof window.LINKS !== 'undefined') ? window.LINKS : {};
+  // Pages 公开预览只展示真实外部目录，不混入构建用的 4 个合成自研示例模块。
+  const data = publicCatalogDemo ? [] : ((typeof window.MODULES !== 'undefined') ? window.MODULES : []);
   // 一键安装的 Cloudflare Worker 基地址（由 modules-data.js 回填）；为空则按钮禁用。
   const installBase = (typeof window !== 'undefined' && window.INSTALL_BASE) || null;
 
@@ -2156,6 +2252,11 @@
       text = '无可用安装地址';
       noteText = '当前状态不允许转交。';
     }
+    if (publicCatalogDemo && !ctx.insideTelegram && ctx.sourceOk && ctx.raw && publicBotBase()) {
+      text = '在 Telegram 小程序中打开';
+      disabled = false;
+      noteText = '公开预览不直接转交 Surge；点击下方按钮前往 Telegram 小程序查看与导入。';
+    }
     btn.disabled = disabled;
     if (label) label.textContent = text;
     if (note) note.textContent = noteText;
@@ -2164,6 +2265,11 @@
   }
 
   function openExternalInstall(item, button) {
+    if (publicCatalogDemo && !inTelegram) {
+      const href = externalTelegramLink(item);
+      if (href && !button?.disabled) window.open(href, '_blank', 'noopener');
+      return;
+    }
     // 只允许从已打开的核对详情内转交，且必须已完成静态核对或主动确认“未核实”。
     if (!item || item !== extDetailModule || !extDetailEl || !extDetailEl.open) return;
     const ctx = extInstallContext(item);
@@ -2739,8 +2845,11 @@
         </section>`
       : `<div class="ext-source-blocked" role="note">${svgIcon('alert-circle', 'tabler-icon-sm')}<span>${convertedHold ? '该模块因格式转换核验暂缓导入，已暂停转交 Surge' : '来源未核实：已禁用安装与复制，请勿导入未核实的配置。'}</span></div>`;
     const extCopyFooterBtn = verifiedSource
-      ? `<button class="sheet-cta-icon" type="button" data-ext-detail-copy aria-label="复制第三方链接" title="复制第三方链接"${hasVerifiedIdentity() ? '' : ' disabled'}>${svgIcon('link')}</button>`
-      : `<button class="sheet-cta-icon" type="button" aria-label="复制第三方链接不可用" title="${convertedHold ? '暂缓导入' : '来源未核实'}" disabled>${svgIcon('link')}</button>`;
+      ? `<button class="sheet-cta-icon" type="button" data-ext-detail-copy aria-label="复制 Surge 安装链接" title="复制第三方 Surge 安装链接（粘贴到 Surge 导入）"${hasVerifiedIdentity() ? '' : ' disabled'}>${svgIcon('link')}</button>`
+      : `<button class="sheet-cta-icon" type="button" aria-label="复制 Surge 安装链接不可用" title="${convertedHold ? '暂缓导入' : '来源未核实'}" disabled>${svgIcon('link')}</button>`;
+    const extShareMiniappBtn = externalTelegramLink(x)
+      ? `<button class="btn btn-sm btn-outline-secondary tide-ext-action" type="button" data-ext-share-miniapp aria-label="复制模块小程序链接" title="复制小程序链接发给好友，打开直达本模块核对页（非 Surge 安装直链）">复制小程序链接</button>`
+      : '';
     const extFavFooterBtn = stableId
       ? `<button class="sheet-cta-icon" type="button" data-shelf-fav="${esc(stableId)}" aria-pressed="${isFav}" aria-label="${isFav ? '取消收藏' : '收藏'} ${esc(ownName)}" title="${isFav ? '取消收藏' : '收藏'}">${svgIcon('bookmark')}</button>`
       : '';
@@ -2758,7 +2867,7 @@
           <span class="ext-byline-label">作者</span>
           ${authorMarkup}
         </div>
-        <div class="ext-compact-actions">${extDetailFollowBtn}${author ? `<button class="btn btn-sm btn-outline-secondary tide-ext-action" type="button" data-shelf-author="${esc(author)}" aria-pressed="${followsAuthor}">${followsAuthor ? '已关注作者' : '关注作者'}</button>` : ''}</div>
+        <div class="ext-compact-actions">${extShareMiniappBtn}${extDetailFollowBtn}${author ? `<button class="btn btn-sm btn-outline-secondary tide-ext-action" type="button" data-shelf-author="${esc(author)}" aria-pressed="${followsAuthor}">${followsAuthor ? '已关注作者' : '关注作者'}</button>` : ''}</div>
       </section>
       <p class="detail-lede ext-detail-desc${descLong ? ' is-clamped' : ''}" id="ext-detail-lede">${esc(desc || '暂无简介，请以原始配置为准。')}</p>
       ${descLong ? '<button class="detail-lede-toggle" type="button" data-desc-toggle aria-expanded="false" aria-controls="ext-detail-lede">展开完整说明</button>' : ''}
@@ -2880,9 +2989,11 @@
       return;
     }
     try {
-      const resp = await fetch(`${apiBase}/ext-config?id=${encodeURIComponent(x.id)}`, apiFetchOptions({
-        cache: 'no-store',
-      }));
+      const resp = publicCatalogDemo
+        ? await fetch(raw, { cache: 'force-cache', mode: 'cors', credentials: 'omit' })
+        : await fetch(`${apiBase}/ext-config?id=${encodeURIComponent(x.id)}`, apiFetchOptions({
+            cache: 'no-store',
+          }));
       if (!identityStillValid(snapshot)) return;
       if (isAuthExpiredStatus(resp.status)) {
         extDetailConfigState = 'blocked';
@@ -2916,8 +3027,10 @@
       if (!identityStillValid(snapshot) || request !== extDetailRequest || !extDetailEl.open || extDetailModule !== x) return;
       extDetailConfig = '';
       extDetailConfigState = 'unverified';
-      status.textContent = '加载失败';
-      text.textContent = '配置加载失败，请重试。';
+      status.textContent = publicCatalogDemo ? '读取受限' : '加载失败';
+      text.textContent = publicCatalogDemo
+        ? '浏览器直连原始配置失败（源站可能限制跨域），可在 Telegram 小程序内查看完整配置。'
+        : '配置加载失败，请重试。';
       retry.hidden = false;
       setExtConfigSummary(null, 'error', '原始配置读取失败，MITM、脚本与参数声明未知；可重新读取或主动确认未核实后继续。', true);
       syncExtInstallAction();
@@ -3191,14 +3304,25 @@
     const wasLoaded = extLoaded;
     const snapshot = takeIdentity();
     const initialIdentity = !snapshot.uid && snapshot.request <= 1;
-    const externalIdentityValid = () => identityStillValid(snapshot) || Boolean(
-      initialIdentity && !sessionExpired && identityRequest <= 1 &&
-      (ownerEpoch === snapshot.epoch || ownerEpoch === snapshot.epoch + 1)
-    );
+    const externalIdentityValid = () => publicCatalogDemo
+      ? !sessionExpired
+      : (identityStillValid(snapshot) || Boolean(
+          initialIdentity && !sessionExpired && identityRequest <= 1 &&
+          (ownerEpoch === snapshot.epoch || ownerEpoch === snapshot.epoch + 1)
+        ));
     const request = ++extLoadRequest;
     const promise = (async () => {
       const fetchList = async (url, expectedDigest) => {
         if (request !== extLoadRequest || !externalIdentityValid()) throw Error('stale request');
+        if (publicCatalogDemo) {
+          const parsed = await fetchPublicCatalogListUrl(url);
+          if (!externalIdentityValid()) {
+            const err = new Error('stale-identity');
+            err.staleIdentity = true;
+            throw err;
+          }
+          return parsed;
+        }
         const resp = await fetch(apiBase + url, apiFetchOptions({ cache: expectedDigest ? 'default' : 'no-store' }));
         if (request !== extLoadRequest || !externalIdentityValid()) {
           const err = new Error('stale-identity');
@@ -3549,6 +3673,11 @@
     const install = e.target.closest('[data-ext-install-id]');
     if (install) {
       openExternalInstall(extDetailModule, install);
+      return;
+    }
+    const extShareMiniapp = e.target.closest('[data-ext-share-miniapp]');
+    if (extShareMiniapp) {
+      if (extDetailModule) void shareMiniappLink(externalTelegramLink(extDetailModule));
       return;
     }
     const copyLink = e.target.closest('[data-ext-detail-copy]');
@@ -4733,6 +4862,17 @@
     return !sessionExpired && hasVerifiedIdentity() && (kind !== 'own' || whitelisted);
   }
 
+  async function shareMiniappLink(href) {
+    if (!href) { toast('暂未配置小程序入口'); return; }
+    const ok = await execCopy(href);
+    if (ok) {
+      haptic('notify');
+      toast('小程序链接已复制，可直接发给好友');
+    } else {
+      toast('自动复制失败，请重试');
+    }
+  }
+
   function copyPrepared(url, onDone, onManual) {
     // 仅在用户的第二次点击中直接调用一次剪贴板；拒绝时改手选，不做异步重试。
     try {
@@ -5081,8 +5221,14 @@
     else if (!installBase) nextStepText = '当前环境缺少导入入口，暂不可转交 Surge。';
     else nextStepText = `${installDisabledLabel}；请确认身份与配置后再导入。`;
     const copyFooterBtn = canCopy
-      ? `<button class="sheet-cta-icon" data-copy="${esc(moduleName)}" aria-label="复制模块链接" title="复制模块链接" type="button">${svgIcon('link')}</button>`
-      : `<button class="sheet-cta-icon" aria-label="复制链接不可用" title="${esc(copyDisabledTitle)}" type="button" disabled>${svgIcon('link')}</button>`;
+      ? `<button class="sheet-cta-icon" data-copy="${esc(moduleName)}" aria-label="复制 Surge 安装链接" title="复制 Surge 安装链接（粘贴到 Surge 导入）" type="button">${svgIcon('link')}</button>`
+      : `<button class="sheet-cta-icon" aria-label="复制 Surge 安装链接不可用" title="${esc(copyDisabledTitle)}" type="button" disabled>${svgIcon('link')}</button>`;
+    const ownSlug = typeof meta.slug === 'string' ? meta.slug.trim() : '';
+    const miniappShareAction = ownSlug && ownTelegramLink(ownSlug)
+      ? `<button class="btn btn-outline-secondary" type="button" data-share-miniapp="${esc(ownSlug)}" aria-label="分享小程序模块页" title="复制小程序链接发给好友，打开直达本模块（非 Surge 安装链接）">${svgIcon('share-3')}<span>分享小程序</span></button>`
+      : '';
+    const sheetActionCount = (miniappShareAction ? 1 : 0) + (canShare ? 0 : 1) + 1;
+    const sheetActionsClass = sheetActionCount === 1 ? 'sheet-actions sheet-actions--one' : sheetActionCount === 2 ? 'sheet-actions sheet-actions--two' : 'sheet-actions';
     const favFooterBtn = moduleKey
       ? `<button class="sheet-cta-icon" data-self-fav="${esc(moduleKey)}" aria-pressed="${isFav}" aria-label="${isFav ? '取消收藏' : '收藏'} ${esc(moduleName)}" title="${isFav ? '取消收藏' : '收藏'}" type="button">${svgIcon('bookmark')}</button>`
       : '';
@@ -5099,12 +5245,13 @@
       </section>
       ${riskMarkup}
       <div class="detail-next-step" role="status"><b>下一步</b><span>${esc(nextStepText)}</span></div>
-      <div class="sheet-actions${canShare ? ' sheet-actions--one' : ' sheet-actions--two'}">
+      <div class="${sheetActionsClass}">
+        ${miniappShareAction}
         ${shareAction}
         ${configAction}
       </div>
       ${shelfActions}
-      ${canShare ? '' : '<div class="sheet-hint">当前 Telegram 版本或会话暂不支持分享卡片。</div>'}
+      ${canShare ? '' : `<div class="sheet-hint">${miniappShareAction ? '当前环境不支持直接发送分享卡片，可用「分享小程序」复制链接发给好友。' : '当前 Telegram 版本或会话暂不支持分享卡片。'}</div>`}
       ${sharePreview}
       ${features ? `<details class="detail-more detail-features"><summary>功能要点 <span>${featureItems.length}</span></summary><ul class="feature-list">${features}</ul></details>` : ''}
       <details class="detail-more detail-evidence">
@@ -5340,6 +5487,11 @@
     const install = e.target.closest('[data-install]');
     if (install) {
       installFromButton(install);
+      return;
+    }
+    const shareMiniappBtn = e.target.closest('[data-share-miniapp]');
+    if (shareMiniappBtn) {
+      void shareMiniappLink(ownTelegramLink(shareMiniappBtn.getAttribute('data-share-miniapp')));
       return;
     }
     const copy = e.target.closest('[data-copy]');
@@ -6490,6 +6642,9 @@
   document.addEventListener('focusin', syncTypingState);
   document.addEventListener('focusout', () => requestAnimationFrame(syncTypingState));
 
+  let profileExtensionContext = null;
+  let profileExtensionMounted = [];
+
   // 深链：?view=explore&kind=topic... / ?view=surge&channel=beta 直接落到指定视图与通道（非法值忽略）
   {
     const q = new URLSearchParams(location.search);
@@ -6583,8 +6738,6 @@
   // 每次 Profile 重绘前先卸载旧挂载并清空 slot，再调用 mount；离开「我的」或身份变化
   // 重绘同样触发卸载。重复渲染不会重复挂载，扩展异常不得影响主导航。
   const profileExtensions = [];
-  let profileExtensionContext = null;
-  let profileExtensionMounted = [];
 
   function unmountProfileExtensions() {
     if (!profileExtensionMounted.length) return;
@@ -6973,6 +7126,12 @@
 
   async function loadIdentity(refresh = false) {
     if (sessionExpired) return 'expired';
+    if (publicCatalogDemo) {
+      await Promise.resolve();
+      applyIdentityState('unknown');
+      mountPublicDemoBanner();
+      return 'unknown';
+    }
     const request = ++identityRequest;
     applyIdentityState('checking');
     try {

@@ -122,66 +122,107 @@
   margin-bottom: 6px;
 }
 
-/* 模块页右侧竖向 A–Z 快速导航轨（对标杏九 / iOS 通讯录） */
+/* 模块页右侧竖向 A–Z 快速导航轨（对标杏九 / iOS 通讯录，真正悬浮在视口右侧） */
 .tide-az-rail {
   position: fixed;
-  right: 3px;
+  right: 2px;
   top: 50%;
   transform: translateY(-50%);
-  z-index: 28;
+  z-index: 30;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1px;
-  padding: 5px 2px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--bg-elev, #fff) 68%, transparent);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  border: 1px solid var(--glass-line, rgba(15, 23, 42, 0.06));
+  gap: 0;
+  padding: 4px 1px;
   touch-action: none;
   user-select: none;
 }
+.tide-az-rail[hidden] { display: none; }
 
 .tide-az-rail-btn {
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 15px;
+  width: 19px;
+  height: 16px;
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--ink-muted, var(--hint, #64748b));
+  color: var(--text, #0d2430);
   font-size: 9.5px;
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
 }
-
+.tide-az-rail-btn.is-search .tabler-icon {
+  width: 11px;
+  height: 11px;
+  stroke-width: 2.4;
+}
+.tide-az-rail-btn.is-disabled {
+  color: var(--hint, #94a3b8);
+  opacity: 0.34;
+  cursor: default;
+}
 .tide-az-rail-btn.is-active {
-  background: var(--accent, #00756e);
-  color: var(--on-accent, #fff);
+  background: var(--text, #0d2430);
+  color: var(--bg-elev, #fff);
+  width: 18px;
+  height: 18px;
 }
 
 .tide-az-head {
-  margin: 14px 4px 6px;
+  margin: 12px 4px 6px;
   font-size: 13px;
   font-weight: 750;
-  color: var(--ink-muted, var(--hint, #64748b));
+  color: var(--hint, #64748b);
   letter-spacing: 0.04em;
-  scroll-margin-top: 84px;
+  scroll-margin-top: 80px;
 }
 
 .tide-has-rail {
-  padding-right: 22px;
+  padding-right: 18px;
 }
 
-/* 杏九风格：独立圆角白卡列表 */
+/* 模块页分段 Tabs（全部 | 应用 | 作者）精修为 iOS 轻分段轨 */
+#explore .tide-kinds {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  margin: 10px 0 0 !important;
+  padding: 3px !important;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--line, #cbd5e1) 52%, transparent);
+}
+#explore .tide-kind {
+  min-height: 32px !important;
+  height: 32px;
+  padding: 0 8px !important;
+  border-radius: 9px !important;
+  background: transparent !important;
+  color: var(--hint, #526a77) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+#explore .tide-kind[aria-pressed="true"] {
+  background: var(--bg-elev, #ffffff) !important;
+  color: var(--text, #0d2430) !important;
+  font-weight: 700 !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08) !important;
+}
+
+.tide-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 杏九风格：独立圆角白卡列表（精致紧凑） */
 .tide-xing-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 9px;
   background: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
@@ -189,11 +230,11 @@
 }
 
 .tide-xing-card {
-  border-radius: 18px;
+  border-radius: 16px;
   background: var(--bg-elev, #ffffff);
-  border: 1px solid var(--glass-line, rgba(13, 48, 58, 0.085));
-  box-shadow: var(--card-shadow, 0 2px 8px rgba(15, 23, 42, 0.05)), var(--card-specular, none);
-  padding: 13px 14px 11px;
+  border: 1px solid var(--glass-line, rgba(13, 48, 58, 0.08));
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), 0 6px 16px -6px rgba(15, 23, 42, 0.07);
+  padding: 12px 13px 10px;
   transition: transform 0.14s var(--ease-emphasized, ease);
 }
 
@@ -204,7 +245,7 @@
 .tide-xing-top {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
 }
 
 .tide-xing-hit {
@@ -212,7 +253,7 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -230,8 +271,9 @@
 }
 
 .tide-xing-name {
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 700;
+  line-height: 1.25;
   color: var(--text, #0d2430);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -241,8 +283,8 @@
 .tide-xing-sub {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
+  gap: 5px;
+  font-size: 11px;
   color: var(--hint, #526a77);
 }
 
@@ -250,13 +292,13 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
 }
 
 .tide-xing-desc {
-  margin: 9px 0 0;
-  font-size: 12.5px;
-  line-height: 1.5;
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.48;
   color: var(--hint, #526a77);
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -265,21 +307,21 @@
 }
 
 .tide-xing-foot {
-  margin-top: 10px;
-  padding-top: 8px;
-  border-top: 1px solid color-mix(in srgb, var(--glass-line, rgba(13, 48, 58, 0.08)) 75%, transparent);
+  margin-top: 9px;
+  padding-top: 7px;
+  border-top: 1px solid color-mix(in srgb, var(--glass-line, rgba(13, 48, 58, 0.07)) 75%, transparent);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--hint, #526a77);
 }
 
 .tide-xing-author {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -288,12 +330,12 @@
 
 .tide-xing-author-dot {
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
   background: var(--accent-soft, #d7f4ee);
   color: var(--accent, #00756e);
@@ -306,7 +348,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 同名多版本 & 应用折叠：X Save Bot 叠卡露边样式 */
+/* 同名多版本 & 应用折叠：紧贴主卡的叠卡露边样式 */
 .tide-fold-group {
   display: flex;
   flex-direction: column;
@@ -315,7 +357,7 @@
 
 .tide-fold-stack {
   position: relative;
-  margin: 0 8px 6px;
+  margin: -2px 10px 2px;
   padding-top: 0;
 }
 
@@ -323,22 +365,22 @@
 .tide-fold-stack::after {
   content: "";
   display: block;
-  height: 5px;
-  border-radius: 0 0 12px 12px;
-  border: 1px solid var(--glass-line, rgba(13, 48, 58, 0.085));
+  height: 4px;
+  border-radius: 0 0 10px 10px;
+  border: 1px solid var(--glass-line, rgba(13, 48, 58, 0.07));
   border-top: 0;
-  background: color-mix(in srgb, var(--bg-elev, #fff) 92%, var(--soft, #e4eef1));
+  background: color-mix(in srgb, var(--bg-elev, #fff) 94%, var(--soft, #e4eef1));
   pointer-events: none;
 }
 
 .tide-fold-stack::before {
-  margin: 0 6px;
+  margin: 0 8px;
 }
 
 .tide-fold-stack::after {
-  margin: 0 14px;
-  height: 4px;
-  opacity: 0.72;
+  margin: 0 16px;
+  height: 3px;
+  opacity: 0.6;
 }
 
 .tide-fold-stack.is-single::after {
@@ -351,11 +393,11 @@
   justify-content: center;
   gap: 4px;
   width: 100%;
-  padding: 5px 10px;
-  border: 1px solid var(--glass-line, rgba(13, 48, 58, 0.09));
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--accent, #00756e) 16%, transparent);
   border-top: 0;
-  border-radius: 0 0 14px 14px;
-  background: color-mix(in srgb, var(--accent-soft, #d7f4ee) 45%, var(--bg-elev, #fff));
+  border-radius: 0 0 12px 12px;
+  background: color-mix(in srgb, var(--accent-soft, #d7f4ee) 36%, var(--bg-elev, #fff));
   color: var(--accent, #00756e);
   font-size: 11.5px;
   font-weight: 600;
@@ -363,9 +405,9 @@
 }
 
 .tide-fold-children {
-  margin: 6px 0 8px 12px;
+  margin: 6px 0 6px 10px;
   padding-left: 10px;
-  border-left: 2px solid color-mix(in srgb, var(--accent, #00756e) 26%, transparent);
+  border-left: 2px solid color-mix(in srgb, var(--accent, #00756e) 22%, transparent);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -374,16 +416,23 @@
 .tide-sort-pill {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 3px;
-  padding: 4px 10px;
+  height: 26px;
+  padding: 0 10px;
   border-radius: 999px;
   border: 1px solid var(--glass-line, rgba(13, 48, 58, 0.1));
   background: var(--bg-elev, #fff);
-  color: var(--accent, #00756e);
+  color: var(--hint, #526a77);
   font-size: 11.5px;
   font-weight: 650;
   cursor: pointer;
   white-space: nowrap;
+}
+.tide-sort-pill.is-az {
+  border-color: color-mix(in srgb, var(--accent, #00756e) 32%, transparent);
+  background: var(--accent-soft, #d7f4ee);
+  color: var(--accent, #00756e);
 }
 
 .tide-sort-pill:active {
@@ -411,16 +460,16 @@
   overflow: hidden;
 }
 
-/* 单行横向滚动分类胶囊条（替代九宫格） */
+/* 单行横向滚动分类胶囊条（更轻巧协调） */
 .tide-cat-grid {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   overflow-x: auto;
   scrollbar-width: none;
-  margin: 6px -18px 10px;
-  padding: 2px 18px 6px;
+  margin: 8px -18px 8px;
+  padding: 2px 18px 4px;
   -webkit-overflow-scrolling: touch;
   -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 26px), transparent 100%);
   mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 26px), transparent 100%);
@@ -434,14 +483,14 @@
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 34px;
-  padding: 0 12px;
+  gap: 4px;
+  height: 30px;
+  padding: 0 11px;
   border-radius: 999px;
-  border: 1px solid var(--glass-line, rgba(13, 48, 58, 0.09));
-  background: var(--bg-elev, rgba(255, 255, 255, 0.9));
-  color: var(--text, #0d2430);
-  font-size: 12.5px;
+  border: 1px solid var(--glass-line, rgba(13, 48, 58, 0.08));
+  background: color-mix(in srgb, var(--bg-elev, #fff) 88%, transparent);
+  color: var(--hint, #526a77);
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
@@ -453,14 +502,15 @@
 }
 
 .tide-cat-pill.is-active {
-  border-color: var(--accent, #00756e);
-  background: var(--accent, #00756e);
-  color: var(--on-accent, #fff);
+  border-color: color-mix(in srgb, var(--accent, #00756e) 35%, transparent);
+  background: var(--accent-soft, #d7f4ee);
+  color: var(--accent, #00756e);
+  font-weight: 700;
 }
 
 .tide-cat-pill.is-active .tide-cat-count {
   color: inherit;
-  opacity: 0.85;
+  opacity: 0.78;
 }
 
 .tide-cat-label {
@@ -469,9 +519,10 @@
 
 .tide-cat-count {
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   color: var(--hint, #64748b);
+  opacity: 0.72;
   font-variant-numeric: tabular-nums;
 }
 

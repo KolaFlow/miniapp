@@ -1466,36 +1466,51 @@ html[data-theme="dark"] .xstack-card {
   font-weight: 650;
 }
 
-/* ---- Qoder 风格右推侧边栏抽屉 ---- */
+/* ---- 首页主视觉双行 Slogan 排版优化 ---- */
+.tide-topic-copy strong#home-hero-title {
+  font-size: 21.5px;
+  line-height: 1.28;
+  letter-spacing: -0.02em;
+}
+
+/* ---- Qoder 风格右侧滑出侧边栏抽屉（从右上角头像唤出） ---- */
 .app-stage {
   position: relative;
   min-height: 100svh;
-  background: var(--bg);
-  transition: transform .3s cubic-bezier(.22, 1, .36, 1), border-radius .3s ease, box-shadow .3s ease;
-  transform-origin: left center;
-  will-change: transform;
+  background: transparent;
+  transition: transform .3s cubic-bezier(.22, 1, .36, 1), border-radius .3s ease, box-shadow .3s ease, background-color .2s ease;
+  transform-origin: right center;
 }
 body.is-drawer-open {
   overflow: hidden;
 }
 body.is-drawer-open .app-stage {
-  transform: translateX(min(82vw, 306px)) scale(0.95);
+  background: var(--bg);
+  transform: translateX(calc(-1 * min(82vw, 306px))) scale(0.94);
   border-radius: 26px;
-  box-shadow: -14px 0 42px rgba(15, 23, 42, 0.18);
+  box-shadow: 14px 0 42px rgba(15, 23, 42, 0.18);
   overflow: hidden;
   pointer-events: none;
+}
+body.is-drawer-open .dock,
+body.is-drawer-open .scroll-jumps,
+body.is-drawer-open .tide-az-rail {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .18s ease;
 }
 .qoder-backdrop {
   position: fixed;
   inset: 0;
   z-index: 48;
-  background: rgba(8, 24, 34, 0.14);
+  background: rgba(8, 24, 34, 0.18);
 }
 .qoder-backdrop[hidden] { display: none; }
 .qoder-drawer {
   position: fixed;
   inset-block: 0;
-  inset-inline-start: 0;
+  inset-inline-end: 0;
+  inset-inline-start: auto;
   z-index: 49;
   display: flex;
   flex-direction: column;
@@ -1504,9 +1519,10 @@ body.is-drawer-open .app-stage {
   background: var(--bg, #eef4f6);
   color: var(--text);
   overflow-y: auto;
-  transform: translateX(-100%);
+  transform: translateX(100%);
   visibility: hidden;
   transition: transform .3s cubic-bezier(.22, 1, .36, 1), visibility .3s ease;
+  box-shadow: -8px 0 32px rgba(15, 23, 42, 0.08);
 }
 body.is-drawer-open .qoder-drawer {
   transform: translateX(0);

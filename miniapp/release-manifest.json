@@ -9,8 +9,8 @@
     },
     {
       "path": "miniapp/index.html",
-      "sha256": "33948bdb3bdc2e3c5d85035d09d06610cd9f0283368726171cbcefe4ee671323",
-      "bytes": 24479
+      "sha256": "d6d3dfb64089ab669bf7338201b11fc9aa956bd9196826b4ed3cd62bb65fe419",
+      "bytes": 24576
     },
     {
       "path": "miniapp/module-catalog.json",
@@ -76,8 +76,8 @@
     },
     {
       "path": "internal/artifact/index.template.html",
-      "sha256": "e5dd81003db791fbeead96d17f1424a9f4523d71ce5ac819af3bb74c972510d4",
-      "bytes": 24291
+      "sha256": "9ba070fe6f049bf4c3b766c86d77aff41f38fc3fd6b241507c105eec1353f21b",
+      "bytes": 24388
     },
     {
       "path": "internal/artifact/schema.go",
@@ -106,8 +106,8 @@
     },
     {
       "path": "miniapp/app.js",
-      "sha256": "1a8e8b0a263d661fbddd762062f29522fcffeedb82426446428e3e6bff4bf3d8",
-      "bytes": 361999
+      "sha256": "f9cfe772ae5c5df8afd85914d2b95e62a73c3583255f6a0723ef1ff1735110fd",
+      "bytes": 361977
     },
     {
       "path": "miniapp/catalog-core.js",
@@ -116,8 +116,8 @@
     },
     {
       "path": "miniapp/catalog-updates.css",
-      "sha256": "51f072d1b5ee0af51d63feb76cf4b1d085360e10864764adf5da1823afea10ff",
-      "bytes": 16363
+      "sha256": "bf06f86688f3751719abd1d91398aa7cb7869e9fe53b66d545993f2d8223923e",
+      "bytes": 17725
     },
     {
       "path": "miniapp/catalog-updates.js",
@@ -136,8 +136,8 @@
     },
     {
       "path": "miniapp/explore.js",
-      "sha256": "90fce5197e3f948219f2e20bfbe11c197f026e290b36427821e01ca8b49515ea",
-      "bytes": 89860
+      "sha256": "105fd1337d861fd4370aac0d40cf6de1bc5892dd8445954f91a13128a385154d",
+      "bytes": 92777
     },
     {
       "path": "miniapp/links.json",
@@ -166,8 +166,8 @@
     },
     {
       "path": "miniapp/tide.css",
-      "sha256": "ec3f29b7e447f42788c6a82160f3daa9bab6b5513aad4768b2c42099093a39b3",
-      "bytes": 62407
+      "sha256": "b872e508fe44ca70d2962dd0530896f63db7aa7f179a1757169e9f7e0bc1669e",
+      "bytes": 62900
     },
     {
       "path": "miniapp/tokens.css",

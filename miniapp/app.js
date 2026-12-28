@@ -1707,7 +1707,7 @@
         ${art}
         <span class="tide-topic-copy">
           <span class="tagline">${svgIcon('sparkles')} TIDE · 潮汐</span>
-          <strong id="home-hero-title">潮起潮落，好模块自会靠岸</strong>
+          <strong id="home-hero-title">潮起潮落，<br>好模块自会靠岸</strong>
           <span class="dek" id="home-hero-sub">精选 Surge 模块与持续同步目录</span>
           <span class="button">查看动态 ${svgIcon('arrow-right')}</span>
         </span>
@@ -5806,14 +5806,14 @@
         else if (kind === 'about') openAbout();
       }
     });
-    // 仅允许抽屉内左滑关闭，避免与 iOS Telegram 左缘返回手势冲突
+    // 抽屉从右侧展开：仅允许抽屉内右滑关闭
     let dStartX = 0;
     qoderDrawerEl.addEventListener('touchstart', (e) => {
       dStartX = e.touches?.[0]?.clientX || 0;
     }, { passive: true });
     qoderDrawerEl.addEventListener('touchend', (e) => {
       const endX = e.changedTouches?.[0]?.clientX || 0;
-      if (dStartX - endX > 56) closeDrawer();
+      if (endX - dStartX > 56) closeDrawer();
     }, { passive: true });
   }
   document.addEventListener('keydown', (e) => {

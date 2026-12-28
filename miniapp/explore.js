@@ -713,7 +713,8 @@
     const cat = isOwn ? String(item.category || 'KolaFlow') : extCategory(item);
     const author = String(item.author || item.sourceName || (isOwn ? 'KolaFlow' : '')).trim();
     const authorInitial = author ? Array.from(author.replace(/^@+/, ''))[0]?.toUpperCase() || 'K' : 'K';
-    const desc = String(item.description || item.summary || item.subtitle || `${cat}模块`).trim();
+    const rawDesc = String(item.description || item.summary || item.subtitle || `${cat}模块`);
+    const desc = rawDesc.replace(/\\n|\\r/g, ' ').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
     const dateStr = formatShortDate(moduleFreshnessMs(entry, feedMap), item);
     const dataAttr = isOwn ? `data-explore-own="${esc(id)}"` : `data-explore-ext="${esc(key)}"`;
     const pic = isOwn ? ownPic(item) : extPic(item);
@@ -1148,10 +1149,10 @@
     const showAll = state.showAll;
     const visible = showAll ? groups : groups.slice(0, state.limit);
     const remaining = showAll ? 0 : groups.length - visible.length;
-    const summaryText = `共 ${merged.length} 条 · ${groups.length} 组`;
+    const summaryText = `${groups.length} 组`;
     const sectionTitle = activeCat ? `${activeCat.label}` : '全部模块';
-    const sortLabel = state.sortMode === 'az' ? 'A–Z 索引' : '按最新 ↓';
-    const sectionExtra = `<span class="meta">${esc(summaryText)}</span><button class="tide-sort-pill" type="button" data-explore-sort aria-pressed="${state.sortMode === 'az'}">${sortLabel}</button>`;
+    const sortLabel = state.sortMode === 'az' ? 'A–Z' : '按最新';
+    const sectionExtra = `<div class="tide-head-right"><span class="meta">${esc(summaryText)}</span><button class="tide-sort-pill${state.sortMode === 'az' ? ' is-az' : ''}" type="button" data-explore-sort aria-pressed="${state.sortMode === 'az'}">${sortLabel}</button></div>`;
     let bodyHtml = '';
     if (xingMode && state.sortMode === 'az' && visible.length) {
       const letters = [];
@@ -1165,11 +1166,10 @@
         }
         chunks.push(renderFoldedGroup(g, index, true, feedMap));
       }
-      const azRail = `<nav class="tide-az-rail" aria-label="首字母快速定位">${letters.map((l, idx) => `<button class="tide-az-rail-btn${idx === 0 ? ' is-active' : ''}" type="button" data-explore-az="${esc(l === '#' ? 'num' : l)}">${esc(l)}</button>`).join('')}</nav>`;
-      bodyHtml = `${azRail}<div class="tide-xing-list tide-has-rail">${chunks.join('')}</div>`;
-    } else if (xingMode) {
-      bodyHtml = `<div class="tide-xing-list">${visible.map((g) => renderFoldedGroup(g, index, true, feedMap)).join('')}</div>`;
+      syncAzRail(new Set(letters));
+      bodyHtml = `<div class="tide-xing-list tide-has-rail">${chunks.join('')}</div>`;
     } else {
+      syncAzRail(null);
       bodyHtml = `<div class="tide-xing-list">${visible.map((g) => renderFoldedGroup(g, index, true, feedMap)).join('')}</div>`;
     }
     const expandBtn = remaining > 0
@@ -1461,8 +1461,81 @@
     }
   }
 
+  const azRailEl = document.getElementById('tide-az-rail');
+  const FULL_AZ = ['A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','#'];
+  let azRailBound = false;
+
+  function updateAzRailActive() {
+    if (!azRailEl || azRailEl.hidden) return;
+    const heads = [...document.querySelectorAll('.tide-az-head')];
+    if (!heads.length) return;
+    let activeId = heads[0].id;
+    for (const h of heads) {
+      if (h.getBoundingClientRect().top <= 140) activeId = h.id;
+      else break;
+    }
+    const activeKey = activeId.replace(/^tide-az-/, '');
+    for (const btn of azRailEl.querySelectorAll('.tide-az-rail-btn')) {
+      btn.classList.toggle('is-active', btn.getAttribute('data-explore-az') === activeKey);
+    }
+  }
+
+  function bindAzRailOnce() {
+    if (azRailBound || !azRailEl) return;
+    azRailBound = true;
+    const jumpToBtn = (btn) => {
+      if (!btn || btn.disabled) return;
+      if (btn.hasAttribute('data-az-search')) {
+        try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch { /* ignore */ }
+        setTimeout(() => { searchEl?.focus?.(); }, 180);
+        return;
+      }
+      const key = btn.getAttribute('data-explore-az');
+      if (!key) return;
+      for (const b of azRailEl.querySelectorAll('.tide-az-rail-btn')) b.classList.remove('is-active');
+      btn.classList.add('is-active');
+      const target = document.getElementById(`tide-az-${key}`);
+      if (target) target.scrollIntoView({ behavior: 'auto', block: 'start' });
+    };
+    azRailEl.addEventListener('click', (e) => {
+      const btn = e.target?.closest?.('.tide-az-rail-btn');
+      if (btn) { e.preventDefault?.(); jumpToBtn(btn); }
+    });
+    azRailEl.addEventListener('touchmove', (e) => {
+      const t = e.touches?.[0];
+      if (!t || typeof document.elementFromPoint !== 'function') return;
+      const el = document.elementFromPoint(t.clientX, t.clientY);
+      const btn = el?.closest?.('.tide-az-rail-btn');
+      if (btn && !btn.disabled) jumpToBtn(btn);
+    }, { passive: true });
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('scroll', () => {
+        if (!azRailEl.hidden && isExploreActive()) updateAzRailActive();
+      }, { passive: true });
+    }
+  }
+
+  function syncAzRail(availableSet) {
+    if (!azRailEl) return;
+    bindAzRailOnce();
+    if (!availableSet || !availableSet.size || !isExploreActive()) {
+      azRailEl.hidden = true;
+      return;
+    }
+    const searchBtn = `<button class="tide-az-rail-btn is-search" type="button" data-az-search aria-label="回到顶部搜索">${icon('search', 'tabler-icon-sm')}</button>`;
+    const lettersHtml = FULL_AZ.map((l) => {
+      const key = l === '#' ? 'num' : l;
+      const has = availableSet.has(l);
+      return `<button class="tide-az-rail-btn${has ? '' : ' is-disabled'}" type="button" data-explore-az="${esc(key)}"${has ? '' : ' disabled'}>${esc(l)}</button>`;
+    }).join('');
+    azRailEl.innerHTML = searchBtn + lettersHtml;
+    azRailEl.hidden = false;
+    updateAzRailActive();
+  }
+
   function render() {
     ensureExternalIfNeeded();
+    syncAzRail(null);
     if (searchEl && !composing && !inputTimer && document.activeElement !== searchEl && searchEl.value !== state.q) {
       searchEl.value = state.q;
     }
@@ -1999,7 +2072,8 @@
   }
 
   function onViewChange(v) {
-    if (v === 'explore') { ensureExternalIfNeeded(); return; }
+    if (v === 'explore') { ensureExternalIfNeeded(); render(); return; }
+    syncAzRail(null);
     cancelPendingSearch();
     if (scrollTimer) { clearTimeout(scrollTimer); scrollTimer = 0; }
   }

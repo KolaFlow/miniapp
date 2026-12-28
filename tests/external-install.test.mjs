@@ -311,6 +311,45 @@ test('复制第三方链接：首次点击准备，第二次写入剪贴板', as
   assert.deepEqual(clipboard, [RAW_A]);
 });
 
+test('详情纯图标复制按钮：验证中不亮就绪态，就绪后显示再点复制与醒目提示，复制后复位', async () => {
+  let releaseCopy;
+  const copyGate = new Promise((resolve) => { releaseCopy = resolve; });
+  const { app, pending, clipboard } = setup({
+    copy: (id) => copyGate.then(() => {
+      const rawUrl = id === 'fixture:ext-verify' ? RAW_A : RAW_B;
+      return { ok: true, status: 200, json: async () => ({ url: rawUrl }) };
+    }),
+  });
+  await openCatalog(app);
+  clickCard(app);
+  await flush();
+  pending.shift().resolve({ ok: true, status: 200, text: async () => CONFIG_OK });
+  await flush();
+
+  const copyButton = app.byId['ext-detail'].querySelector('[data-ext-detail-copy]');
+  copyButton.setAttribute('class', 'sheet-cta-icon');
+  app.click(copyButton);
+  assert.equal(copyButton.disabled, true);
+  assert.equal(copyButton.getAttribute('aria-label'), '正在验证…');
+  assert.equal(copyButton.classList.contains('is-ready'), false, '请求在途时不得进入就绪态');
+
+  releaseCopy();
+  await flush();
+  assert.equal(copyButton.disabled, false);
+  assert.equal(copyButton.classList.contains('is-ready'), true);
+  assert.equal(copyButton.getAttribute('aria-label'), '链接已就绪，点击复制');
+  assert.deepEqual(clipboard, [], '首次点击不写入剪贴板');
+  const toastEl = app.byId['toast'];
+  assert.equal(toastEl.textContent, '链接已就绪，请再点一次复制');
+
+  app.click(copyButton);
+  await flush();
+  assert.deepEqual(clipboard, [RAW_A]);
+  assert.equal(copyButton.classList.contains('is-ready'), false, '复制成功后退出就绪态');
+  assert.equal(copyButton.getAttribute('aria-label'), '复制链接');
+  assert.equal(toastEl.textContent, '链接已复制');
+});
+
 test('移动按钮或新增无关监听后仍通过，破坏事件委托时失败', async () => {
   const { app, pending } = setup();
   await openCatalog(app);

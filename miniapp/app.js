@@ -1217,13 +1217,15 @@
   }
 
   let toastTimer = 0;
-  function toast(msg) {
+  function toast(msg, opts = {}) {
     toastEl.textContent = msg;
+    toastEl.classList.toggle('toast-strong', Boolean(opts.strong));
     if (!toastEl.matches(':popover-open')) toastEl.showPopover();
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
+      toastEl.classList.remove('toast-strong');
       if (toastEl.matches(':popover-open')) toastEl.hidePopover();
-    }, 1800);
+    }, opts.duration || 1800);
   }
 
   function moduleIconMarkup(m) {
@@ -2861,7 +2863,7 @@
         </section>`
       : `<div class="ext-source-blocked" role="note">${svgIcon('alert-circle', 'tabler-icon-sm')}<span>${convertedHold ? '该模块因格式转换核验暂缓导入，已暂停转交 Surge' : '来源未核实：已禁用安装与复制，请勿导入未核实的配置。'}</span></div>`;
     const extCopyFooterBtn = verifiedSource
-      ? `<button class="sheet-cta-icon" type="button" data-ext-detail-copy aria-label="复制 Surge 安装链接" title="复制第三方 Surge 安装链接（粘贴到 Surge 导入）"${hasVerifiedIdentity() ? '' : ' disabled'}>${svgIcon('link')}</button>`
+      ? `<button class="sheet-cta-icon" type="button" data-ext-detail-copy aria-label="复制 Surge 安装链接" title="复制第三方 Surge 安装链接（粘贴到 Surge 导入）"${hasVerifiedIdentity() ? '' : ' disabled'}>${svgIcon('link')}<span class="sheet-cta-copy-text" aria-hidden="true"></span></button>`
       : `<button class="sheet-cta-icon" type="button" aria-label="复制 Surge 安装链接不可用" title="${convertedHold ? '暂缓导入' : '来源未核实'}" disabled>${svgIcon('link')}</button>`;
     const extShareMiniappBtn = externalTelegramLink(x)
       ? `<button class="btn btn-sm btn-outline-secondary tide-ext-action" type="button" data-ext-share-miniapp aria-label="复制模块小程序链接" title="复制小程序链接发给好友，打开直达本模块核对页（非 Surge 安装直链）">复制小程序链接</button>`
@@ -4803,7 +4805,10 @@
     btn.setAttribute('aria-label', label);
     btn.setAttribute('title', label);
     if (btn.classList?.contains('sheet-cta-icon')) {
-      btn.classList.toggle('is-ready', label !== '复制链接');
+      const ready = label === '链接已就绪，点击复制';
+      btn.classList.toggle('is-ready', ready);
+      const tag = btn.querySelector('.sheet-cta-copy-text');
+      if (tag) tag.textContent = ready ? '再点复制' : '';
       return;
     }
     const span = btn.querySelector('span');
@@ -4925,7 +4930,7 @@
       job.readyAt = Date.now();
       job.button.disabled = false;
       setCopyLabel(job.button, '链接已就绪，点击复制');
-      toast('链接已就绪，请再点一次复制');
+      toast('链接已就绪，请再点一次复制', { strong: true, duration: 3600 });
       job.timer = setTimeout(() => { if (copyJob === job) invalidateLinkCopy(); }, COPY_TTL);
     } catch {
       if (copyJob !== job) return;

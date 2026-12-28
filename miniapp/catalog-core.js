@@ -325,7 +325,7 @@
       out.version = cleanText(readField(raw, 'version'), 100);
       out.updatedAt = cleanText(readField(raw, 'updatedAt'), 64);
       out.sourceCommittedAt = cleanText(readField(raw, 'sourceCommittedAt'), 64);
-      out.blobSha = cleanText(readField(raw, 'blobSha'), 64);
+      out.blobSha = cleanText(readField(raw, 'blobSha'), 80);
       out.tags = normalizeTags(readField(raw, 'tags'));
       const rawRiskFlags = normalizeRiskFlags(readField(raw, 'riskFlags'));
       if (rawRiskFlags.length) out.riskFlags = rawRiskFlags;
@@ -1085,7 +1085,7 @@
     if (updated) return { kind: 'updated', text: '更新 ' + updated, title: '上游未标注版本，显示上游自报更新日期' };
     const committed = String(item && item.sourceCommittedAt != null ? item.sourceCommittedAt : '').trim().slice(0, 10);
     if (committed) return { kind: 'committed', text: '提交 ' + committed, title: '上游未标注版本与日期，显示文件最近提交日期' };
-    const sha = String(item && item.blobSha != null ? item.blobSha : '').trim().slice(0, 7);
+    const sha = String(item && item.blobSha != null ? item.blobSha : '').trim().replace(/^sha256:/i, '').slice(0, 7);
     if (sha) return { kind: 'fingerprint', text: '指纹 ' + sha, title: '上游未标注版本与日期，显示内容指纹（不影响版本检测）' };
     return { kind: 'none', text: '', title: '' };
   }

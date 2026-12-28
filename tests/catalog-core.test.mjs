@@ -212,16 +212,28 @@ test('moduleVersionBadge 按版本→更新日期→提交日期→指纹兜底�
   assert.equal(b3.kind, 'fingerprint');
   assert.equal(b3.text, '指纹 abcdef1');
 
+  const sha256Full = 'sha256:946a9c6be52e8dd2910af5586dcc168c322021ecd87f899197e4ccc649de0740';
+  assert.equal(sha256Full.length, 71);
+  const b4 = catalog.moduleVersionBadge({ blobSha: sha256Full });
+  assert.equal(b4.kind, 'fingerprint');
+  assert.equal(b4.text, '指纹 946a9c6');
+
   assert.equal(catalog.moduleVersionBadge({}).kind, 'none');
 
   const normalized = catalog.normalizeExternalModules([
     { id: 'ext:meta', name: '无版本模块', version: '', updatedAt: '', sourceCommittedAt: '2025-03-08', blobSha: '1234567890abcdef' },
+    { id: 'ext:sha256', name: 'SHA256 指纹模块', version: '', updatedAt: '', sourceCommittedAt: '', blobSha: sha256Full },
   ]);
   assert.equal(normalized[0].sourceCommittedAt, '2025-03-08');
   assert.equal(normalized[0].blobSha, '1234567890abcdef');
   const badge = catalog.moduleVersionBadge(normalized[0]);
   assert.equal(badge.kind, 'committed');
   assert.equal(normalized[0].version, '');
+
+  assert.equal(normalized[1].blobSha, sha256Full);
+  const sha256Badge = catalog.moduleVersionBadge(normalized[1]);
+  assert.equal(sha256Badge.kind, 'fingerprint');
+  assert.equal(sha256Badge.text, '指纹 946a9c6');
 });
 
 test('搜索：自研与外部目录均可命中，返回结构与来源引用一致', () => {

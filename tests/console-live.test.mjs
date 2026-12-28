@@ -152,6 +152,7 @@ test('console：离线切换分区和返回只使用已有会话与本地数据'
     });
     await tick();
     const rootEl = captured.body.children[0];
+    assert.equal(rootEl.className.includes('cl-native-back'), Boolean(native), '原生返回可用时标记避让类，非原生保留自研返回键');
     for (const [tab, expected] of [
       ['modules', '暂无自管模块数据'],
       ['logs', '暂无更新日志'],
@@ -189,6 +190,12 @@ test('控制台：/me 未成功时不接管页面', () => {
   const src = fs.readFileSync(path.join(miniappDir, 'console-live.js'), 'utf8');
   assert.match(src, /const me = await waitMe\(\);\s*if \(!me\) return;/);
   assert.doesNotMatch(src, /admin-console/);
+});
+
+test('控制台顶部避让 Telegram 原生返回栏安全区', () => {
+  const src = fs.readFileSync(path.join(miniappDir, 'console-live.js'), 'utf8');
+  assert.match(src, /max\(16px, env\(safe-area-inset-top\), var\(--tg-content-safe-area-inset-top, 0px\)\)/);
+  assert.match(src, /\.cl-root\.cl-native-back \.cl-back \{ display: none; \}/);
 });
 
 test('控制台返回：删除 view 但保留其它查询参数与 hash', () => {

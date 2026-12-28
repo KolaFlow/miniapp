@@ -50,7 +50,7 @@ type Module struct {
 
 // appVersion 是 Mini App 的展示版本，由维护者手动递增。
 // 与 BuildID（数据内容哈希）分工：BuildID 管缓存刷新，appVersion 管给用户看的版本更迭。
-const appVersion = "4.2.12"
+const appVersion = "4.2.13"
 
 // changelogEntry 是一条版本变更记录。
 type changelogEntry struct {
@@ -164,6 +164,9 @@ func ParseReleaseMeta(data []byte) (*ReleaseMeta, error) {
 // appChangelog 按版本倒序（新在前），供「我的 → 版本更新日志」展示。
 // 公开仓库仅保留合成示例条目。
 var appChangelog = []changelogEntry{
+	{"4.2.13", "2026-12-28", []string{
+		"小程序主题图标更换为 Tide 潮汐新标识，页头徽标底色同步深青并补齐浏览器 favicon",
+	}},
 	{"4.2.12", "2026-12-28", []string{
 		"外部模块支持展示原生 #!icon= 图标与离线智能语义图标，统一覆盖发现页、模块列表、详情与收藏页",
 		"首页最近更新接入模块图标，图片加载失败或缺失时自动降级为语义 SVG，告别单字字母占位",

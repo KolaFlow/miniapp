@@ -1,26 +1,26 @@
 {
   "schemaVersion": 1,
-  "build": "9674c796ce00",
+  "build": "0e6943671b2e",
   "artifacts": [
     {
       "path": "miniapp/app-meta.json",
-      "sha256": "c06e8e566c187f4e3fb5f705102a0385c1a38485feb6915332bb726d3f477fac",
-      "bytes": 9241
+      "sha256": "bbf56a1d1f4bdec7d90c46374be248bec7a97377c72f9faa6208d88751d0442d",
+      "bytes": 9455
     },
     {
       "path": "miniapp/index.html",
-      "sha256": "7db5b90c6000252003ff31490c976cc327cfd21dc638adce87a80fdcbff47939",
-      "bytes": 24084
+      "sha256": "8f5862139e877ce4e6ca93e3fe179333c0f9270875e90f7f60086782a82e7727",
+      "bytes": 24129
     },
     {
       "path": "miniapp/module-catalog.json",
-      "sha256": "34e9e98e2f294ddfddbb1aa0ca7bce69ed7d838bbbe8f511583fb0c8bb9b1746",
+      "sha256": "1208a6d4047da29325b217c47064a1664b794efdf500b10266eded32157ec1eb",
       "bytes": 3939
     },
     {
       "path": "miniapp/modules-data.js",
-      "sha256": "9fb97819503a09e97398fed70c988ca392f12a8a57dc51cf0d75831ce9f5731f",
-      "bytes": 12008
+      "sha256": "24dd0a6496cd9f8e98232fe8c355c0814574bf46c11e4d9028326c94b6320883",
+      "bytes": 12172
     },
     {
       "path": "miniapp/surge-log.json",
@@ -76,8 +76,8 @@
     },
     {
       "path": "internal/artifact/index.template.html",
-      "sha256": "ba9e64561e0c3fe04eff3f388768687bce863cd02ea1b356a7906a745a2a7d03",
-      "bytes": 23896
+      "sha256": "a8e1ee37215b79dc3cfc28ec7a58fad43c2682c25dfacb80d59df0a97cebdca7",
+      "bytes": 23941
     },
     {
       "path": "internal/artifact/schema.go",
@@ -86,8 +86,8 @@
     },
     {
       "path": "internal/modulecatalog/modulecatalog.go",
-      "sha256": "631f2b397150cb14ac105d33a496a1de5fd8a3ae35f9dc383ce8f008b0ae2942",
-      "bytes": 45913
+      "sha256": "677222085f787bd688c42507ea63ccd52f7ef71b2a841245fda48a5986cb5835",
+      "bytes": 46070
     },
     {
       "path": "internal/modulecatalog/tabler.template.css",
@@ -101,7 +101,7 @@
     },
     {
       "path": "miniapp/app.css",
-      "sha256": "bc8e58d5e62d7dc7f01b9cbd58b88448d43115498e016f56d1ad83ffcc321623",
+      "sha256": "f66411c1e2a57080c4b2c44489eca40e5a1534caa99f64833bd4ef94fde81162",
       "bytes": 94081
     },
     {

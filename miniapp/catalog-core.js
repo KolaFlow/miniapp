@@ -835,13 +835,19 @@
     appEntries.sort((a, b) => compareName(a.value, b.value));
 
     // 多人署名按逗号拆为单人组，组内按模块引用去重；不改写原始 author 字段。
+    const VERSION_AUTHOR_RE = /^v?\d+(?:\.\d+)+(?:[-._a-z0-9]*)?$/i;
+    const EDITION_AUTHOR_RE = /(?:综合优化版|完整版|定制版|稳定版|适配版|加速版|纯净[^,，]*版|流量触发版|增强版|优化版|精简版|去广告版|测试版|正式版)/;
+    const isVersionLikeAuthor = (name) => VERSION_AUTHOR_RE.test(name) || EDITION_AUTHOR_RE.test(name);
     const authorMap = new Map();
     const authorSeen = new Map();
     const addAuthorModule = (item) => {
       const rawAuthor = cleanText(readString(item, 'author'), 500);
-      const names = rawAuthor
-        ? [...new Set(rawAuthor.split(/\s*[,，]\s*/).map((part) => cleanText(part, 80)).filter(Boolean))]
+      let names = rawAuthor
+        ? [...new Set(rawAuthor.split(/\s*[,，]\s*/).map((part) => cleanText(part, 80)).filter((part) => part && !isVersionLikeAuthor(part)))]
         : [];
+      if (!names.length) {
+        names = [cleanText(readString(item, 'avatarOwner'), 80)].filter(Boolean);
+      }
       for (const name of (names.length ? names : ['未知作者'])) {
         let group = authorMap.get(name);
         if (!group) {
@@ -863,7 +869,7 @@
       group.modules.sort((a, b) => compareName(a, b));
       group.nameText = normalizeText(group.name);
     }
-    authorGroups.sort((a, b) => compareName(a, b));
+    authorGroups.sort((a, b) => (b.modules.length - a.modules.length) || compareName(a, b));
 
     function cloneApp(value) {
       return {

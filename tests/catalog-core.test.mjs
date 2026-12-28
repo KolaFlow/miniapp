@@ -193,6 +193,37 @@ test('多人署名拆分为单人作者组且组内去重，不改写原始 auth
   assert.equal(multi.author, 'Alpha, Beta');
 });
 
+test('版本与版本描述类伪作者回退至 avatarOwner，真实作者保留且按模块数降序排列', () => {
+  const extRows = [
+    { name: '优化模块A', author: '综合优化版 v7 纯净稳定版', avatarOwner: 'ty7817', rawUrl: 'https://son.zhiaon.top/m/opt-a.sgmodule' },
+    { name: '定制模块B', author: '定制版 v1.3', avatarOwner: 'ty7817', rawUrl: 'https://son.zhiaon.top/m/custom-b.sgmodule' },
+    { name: '纯版本模块C', author: 'v8.1', avatarOwner: 'ty7817', rawUrl: 'https://son.zhiaon.top/m/ver-c.sgmodule' },
+    { name: '真作者模块1', author: 'vfelix7', avatarOwner: 'other1', rawUrl: 'https://son.zhiaon.top/m/real-1.sgmodule' },
+    { name: '真作者模块2', author: '001', avatarOwner: 'other2', rawUrl: 'https://son.zhiaon.top/m/real-2.sgmodule' },
+    { name: '真作者模块3', author: '奶思', avatarOwner: 'other3', rawUrl: 'https://son.zhiaon.top/m/real-3.sgmodule' },
+    { name: '无归属伪作者', author: 'v2.0.1', rawUrl: 'https://son.zhiaon.top/m/no-owner.sgmodule' },
+  ];
+  const extNorm = catalog.normalizeExternalModules(extRows);
+  const indexed = catalog.createIndex([], extNorm);
+  const authors = indexed.search('').authors;
+  const byName = new Map(authors.map((g) => [g.name, g]));
+
+  assert.equal(byName.has('综合优化版 v7 纯净稳定版'), false);
+  assert.equal(byName.has('定制版 v1.3'), false);
+  assert.equal(byName.has('v8.1'), false);
+  assert.equal(byName.has('v2.0.1'), false);
+  assert.equal(byName.get('ty7817').modules.length, 3);
+  assert.equal(byName.get('vfelix7').modules.length, 1);
+  assert.equal(byName.get('001').modules.length, 1);
+  assert.equal(byName.get('奶思').modules.length, 1);
+  assert.equal(byName.get('未知作者').modules.length, 1);
+  assert.equal(authors[0].name, 'ty7817');
+  assert.equal(authors[0].modules.length, 3);
+  for (let i = 1; i < authors.length; i += 1) {
+    assert.ok(authors[i - 1].modules.length >= authors[i].modules.length);
+  }
+});
+
 test('moduleVersionBadge 按版本→更新日期→提交日期→指纹兜底且不污染 version', () => {
   const full = { version: 'v2.1.0', updatedAt: '2026-11-01', sourceCommittedAt: '2026-10-01', blobSha: 'abcdef123456' };
   assert.deepEqual({ ...catalog.moduleVersionBadge(full) }, { kind: 'version', text: 'v2.1.0', title: '上游版本号' });

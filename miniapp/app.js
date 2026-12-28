@@ -825,21 +825,63 @@
     const enabled = state.enabled !== false;
     const updates = enabled ? state.updatesDetail() : [];
     const followCount = enabled ? state.ids('following').length : 0;
-    const recent = [...activeModules]
-      .filter((m) => m && m.version)
-      .sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')))
-      .slice(0, 3);
-    const recentMarkup = recent.length ? `
+    const feedEvents = window.KolaFlowHomeFeed?.getState?.()?.events;
+    const feedDead = window.KolaFlowHomeFeed?.getState?.()?.deadUrls;
+    const recentFeed = [];
+    if (Array.isArray(feedEvents) && feedEvents.length) {
+      const seen = new Set();
+      for (const ev of feedEvents) {
+        if (!ev || ev.kind === 'removed' || !ev.id || seen.has(ev.id)) continue;
+        if (feedDead && ev.rawUrl && feedDead.has(ev.rawUrl)) continue;
+        seen.add(ev.id);
+        recentFeed.push(ev);
+        if (recentFeed.length >= 5) break;
+      }
+    }
+    const fmtRelShort = (ev) => {
+      const iso = ev?.kind === 'added'
+        ? (ev.detectedAt || ev.commitDate || ev.updatedAt || '')
+        : (ev.commitDate || ev.updatedAt || ev.detectedAt || '');
+      const ms = Date.now() - Date.parse(iso);
+      if (!Number.isFinite(ms) || ms < 0) return '';
+      const min = Math.floor(ms / 60000);
+      if (min < 1) return '刚刚';
+      if (min < 60) return `${min} 分钟前`;
+      const hr = Math.floor(min / 60);
+      if (hr < 24) return `${hr} 小时前`;
+      return `${Math.floor(hr / 24)} 天前`;
+    };
+    const recentFallback = !recentFeed.length
+      ? [...activeModules]
+        .filter((m) => m && m.version)
+        .sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')))
+        .slice(0, 3)
+      : [];
+    const recentMarkup = recentFeed.length ? `
         <div class="shelf-recent">
-          <p class="shelf-recent-title">最近版本</p>
+          <p class="shelf-recent-title">全库最新变动</p>
           <ul class="shelf-recent-list">
-            ${recent.map((m) => `
+            ${recentFeed.map((ev) => {
+              const badge = ev.kind === 'added' ? '新增' : '更新';
+              const rel = fmtRelShort(ev);
+              const meta = [badge, ev.sourceName || '', rel].filter(Boolean).join(' · ');
+              return `<li><button class="shelf-recent-item" type="button" data-shelf-open-module="${esc(ev.id)}" aria-label="查看 ${esc(ev.name || ev.id)} 详情">
+                <b>${esc(ev.name || ev.id)}</b>
+                <span>${esc(meta)}</span>
+              </button></li>`;
+            }).join('')}
+          </ul>
+        </div>` : (recentFallback.length ? `
+        <div class="shelf-recent">
+          <p class="shelf-recent-title">全库最新变动</p>
+          <ul class="shelf-recent-list">
+            ${recentFallback.map((m) => `
               <li><button class="shelf-recent-item" type="button" data-shelf-open-module="${esc(readKey(m))}" aria-label="查看 ${esc(m.name)} 详情">
                 <b>${esc(m.name)}</b>
                 <span>${esc(m.version ? 'v' + String(m.version).replace(/^v/i, '') : '')}${m.updated ? ' · ' + esc(String(m.updated).slice(5)) : ''}</span>
               </button></li>`).join('')}
           </ul>
-        </div>` : '<p class="shelf-hint">暂无版本记录。</p>';
+        </div>` : '<p class="shelf-hint">暂无变动记录。</p>');
 
     let body = '';
     if (!enabled) {
@@ -909,6 +951,7 @@
     if (!panel) return;
     panel.innerHTML = shelfUpdatesMarkup();
   }
+  window.KolaFlowSyncShelfUpdates = syncShelfUpdatesPanel;
 
   function profileFollowingMarkup() {
     const state = shelfState();
@@ -1029,6 +1072,20 @@
     for (const btn of document.querySelectorAll('[data-shelf-author]')) {
       const name = btn.getAttribute('data-shelf-author') || '';
       shelfSetPressed(btn, enabled && state.followsAuthor(name), '关注 ', '取消关注 ');
+    }
+    const favBadge = document.getElementById('tide-favs-badge');
+    if (favBadge) {
+      const totalFav = activeFavoriteCount() + (enabled ? state.ids('externalFavs').length : 0);
+      favBadge.hidden = totalFav <= 0;
+      favBadge.textContent = totalFav > 99 ? '99+' : String(totalFav);
+    }
+    const dockDot = document.getElementById('dock-update-dot');
+    if (dockDot) {
+      const updCount = enabled ? state.ids('updates').length : 0;
+      dockDot.hidden = updCount <= 0;
+    }
+    if (typeof document !== 'undefined' && document.body?.classList?.contains('is-drawer-open')) {
+      if (typeof renderQoderDrawer === 'function') renderQoderDrawer();
     }
     for (const btn of document.querySelectorAll('[data-self-fav], [data-fav]')) {
       const key = btn.getAttribute('data-self-fav') || btn.getAttribute('data-fav') || '';
@@ -1646,12 +1703,12 @@
       <button class="lookup tide-lookup tide-home-search" data-home-search type="button">
         ${svgIcon('search')}<span>搜索模块、作者或功能</span>
       </button>
-      <button class="topic tide-topic" data-home-view="surge" type="button" aria-label="查看潮汐实时概览与动态">
+      <button class="topic tide-topic" data-home-view="surge" type="button" aria-label="查看 Tide 潮汐动态">
         ${art}
         <span class="tide-topic-copy">
-          <span class="tagline">${svgIcon('sparkles')} 潮汐实时概览</span>
-          <strong id="home-hero-title">全库实时同步</strong>
-          <span class="dek" id="home-hero-sub">${activeModules.length} 个基础模块 · 正在加载最新统计</span>
+          <span class="tagline">${svgIcon('sparkles')} TIDE · 潮汐</span>
+          <strong id="home-hero-title">潮起潮落，好模块自会靠岸</strong>
+          <span class="dek" id="home-hero-sub">精选 Surge 模块与持续同步目录</span>
           <span class="button">查看动态 ${svgIcon('arrow-right')}</span>
         </span>
       </button>
@@ -1662,12 +1719,26 @@
       </div>
       <div class="line tide-line">
         <h2>最近更新</h2>
-        <button class="link tide-link" data-home-view="explore" type="button">全部模块${svgIcon('chevron-right')}</button>
+        <div class="tide-line-actions">
+          <button class="link tide-link" id="home-stack-toggle" type="button" data-home-stack-toggle aria-pressed="false">展开</button>
+          <button class="link tide-link" data-home-view="explore" type="button">全部模块${svgIcon('chevron-right')}</button>
+        </div>
       </div>
       <div class="tide-home-list" id="home-recent-list" aria-busy="true">
         ${homeRecentSkeletonMarkup()}
       </div>
       <span class="sr-only" data-home-fav-count>收藏 ${activeFavoriteCount()} 个模块</span>`;
+    const stackToggle = document.getElementById('home-stack-toggle');
+    if (stackToggle) {
+      stackToggle.addEventListener('click', () => {
+        const list = document.getElementById('home-recent-list');
+        if (!list) return;
+        const flat = list.classList.toggle('is-flat');
+        list.classList.toggle('xstack', !flat);
+        stackToggle.textContent = flat ? '叠卡' : '展开';
+        stackToggle.setAttribute('aria-pressed', String(flat));
+      });
+    }
     if (window.KolaFlowHomeFeed && typeof window.KolaFlowHomeFeed.mount === 'function') {
       window.KolaFlowHomeFeed.mount();
     }
@@ -5577,15 +5648,177 @@
   document.getElementById('modal-close').addEventListener('click', closeModal);
   document.getElementById('perm-banner-btn').addEventListener('click', openPermModal);
 
-  // ---- 个人页入口：顶部 hero 的头像/用户名（#300 后改为右上角进入，不再占底部 dock）----
+  // ---- 个人菜单 / Qoder 侧边栏入口：右上角头像始终可见并唤出抽屉 ----
   const whoEl = document.getElementById('who');
-  function openMe() { switchView('me'); }
+  const qoderDrawerEl = document.getElementById('qoder-drawer');
+  const qoderBackdropEl = document.getElementById('qoder-backdrop');
+
+  function renderMembershipCard(me, identityOk, isMember, compact = false) {
+    const isAdmin = identityOk && me?.role === 'admin';
+    const tier = isAdmin ? 'admin' : (identityOk && isMember ? 'member' : 'free');
+    const title = tier === 'admin' ? 'ADMIN' : (tier === 'member' ? 'MEMBER' : 'FREE');
+    const subTitle = tier === 'admin' ? 'CORE ACCESS' : (tier === 'member' ? 'TIDE PASS' : 'VISITOR PASS');
+    const topRight = tier === 'admin' ? '核心管理员' : (tier === 'member' ? '已解锁权益' : '解锁权限');
+    const bottomLeft = tier === 'admin'
+      ? '全库导入与管理权限已激活'
+      : (tier === 'member' ? '全库一键导入与复制已解锁' : '加入群组 · 关注频道解锁导入');
+    const displayName = me?.name || (me?.username ? '@' + me.username : 'KolaFlow');
+    return `<button class="kf-pass-card is-${tier}${compact ? ' is-compact' : ''}" type="button" data-drawer-perm aria-label="${esc(title)} 权限状态">
+      <span class="kf-pass-top">
+        <span class="kf-pass-brand">KolaFlow</span>
+        <span class="kf-pass-action">${esc(topRight)} ${svgIcon('sparkles', 'tabler-icon-sm')}</span>
+      </span>
+      <span class="kf-pass-main">
+        <strong class="kf-pass-tier">${esc(title)}</strong>
+        <span class="kf-pass-sub">${esc(subTitle)}</span>
+      </span>
+      <span class="kf-pass-foot">
+        <span class="kf-pass-desc">${esc(bottomLeft)}</span>
+        <span class="kf-pass-user">${esc(displayName)}</span>
+      </span>
+    </button>`;
+  }
+
+  function renderQoderDrawer() {
+    if (!qoderDrawerEl) return;
+    const me = lastMe || {};
+    const name = me.name || (me.username ? '@' + me.username : 'Telegram 用户');
+    const identityOk = hasVerifiedIdentity();
+    const roleLabel = identityOk
+      ? (me.role === 'admin' ? '管理员' : (whitelisted ? '已解锁' : '未解锁'))
+      : '点击查看';
+    const version = String(window.APP_VERSION || '?');
+    const shelf = shelfState();
+    const shelfOn = shelf.enabled !== false;
+    const favCount = activeFavoriteCount() + (shelfOn ? shelf.ids('externalFavs').length : 0);
+    const followCount = shelfOn ? shelf.ids('following').length : 0;
+    const authorCount = shelfOn ? shelf.ids('authors').length : 0;
+    const historyCount = shelfOn ? shelf.ids('history').length : 0;
+    const initialChar = name.trim().charAt(0).toUpperCase() || 'U';
+    const avatarHtml = me.photo
+      ? `<img class="qoder-user-avatar" src="${esc(me.photo)}" alt="" loading="lazy">`
+      : `<span class="qoder-user-initial">${esc(initialChar)}</span>`;
+    const menuItem = (kind, iconName, gem, label, meta = '') => `
+      <button class="qoder-item" type="button" data-drawer-entry="${esc(kind)}">
+        <span class="qoder-gem-icon" data-gem="${esc(gem)}" aria-hidden="true">${svgIcon(iconName, 'tabler-icon-sm')}</span>
+        <span class="qoder-item-label">${esc(label)}</span>
+        ${meta ? `<span class="qoder-item-meta">${esc(meta)}</span>` : ''}
+      </button>`;
+    const communityUrl = links?.group || links?.channel || '';
+    qoderDrawerEl.innerHTML = `
+      <div class="qoder-head">
+        <img class="qoder-logo" src="kolaflow-icon.png" width="28" height="28" alt="">
+        <span class="qoder-brand">KolaFlow</span>
+      </div>
+      <div class="qoder-pass-wrap">
+        ${renderMembershipCard(me, identityOk, whitelisted, true)}
+      </div>
+      <nav class="qoder-group" aria-label="个人书架">
+        ${menuItem('favs', 'bookmark', 'favs', '我的收藏', favCount ? String(favCount) : '')}
+        ${menuItem('following', 'heart', 'following', '关注模块', followCount ? String(followCount) : '')}
+        ${menuItem('authorsFollowed', 'users', 'authorsFollowed', '关注作者', authorCount ? String(authorCount) : '')}
+        ${menuItem('history', 'clock', 'history', '最近浏览', historyCount ? String(historyCount) : '')}
+      </nav>
+      <div class="qoder-sep" aria-hidden="true"></div>
+      <nav class="qoder-group" aria-label="帮助与关于">
+        ${menuItem('help', 'info-circle', '', '帮助与安装指引')}
+        ${menuItem('changelog', 'file-text', '', '小程序更新日志', `v${version}`)}
+        ${menuItem('about', 'sparkles', '', '关于 KolaFlow')}
+      </nav>
+      <div class="qoder-spacer"></div>
+      ${communityUrl ? `<button class="qoder-promo" type="button" data-drawer-url="${esc(communityUrl)}">
+        <span>加入讨论群 · 获取最新模块</span>
+        ${svgIcon('chevron-right', 'tabler-icon-sm')}
+      </button>` : ''}
+      <div class="qoder-userbar">
+        <button class="qoder-user-main" type="button" data-drawer-perm>
+          ${avatarHtml}
+          <span class="qoder-user-copy">
+            <b>${esc(name)}</b>
+            <small>${esc(roleLabel)}</small>
+          </span>
+        </button>
+        <button class="qoder-user-gear" type="button" data-drawer-perm aria-label="查看权限状态">
+          ${svgIcon('shield-lock', 'tabler-icon-sm')}
+        </button>
+      </div>`;
+  }
+
+  function openDrawer() {
+    if (!qoderDrawerEl) { switchView('me'); return; }
+    renderQoderDrawer();
+    if (qoderBackdropEl) qoderBackdropEl.hidden = false;
+    qoderDrawerEl.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('is-drawer-open');
+    if (whoEl) whoEl.setAttribute('aria-expanded', 'true');
+    haptic('light');
+  }
+
+  function closeDrawer() {
+    if (!qoderDrawerEl) return;
+    document.body.classList.remove('is-drawer-open');
+    qoderDrawerEl.setAttribute('aria-hidden', 'true');
+    if (whoEl) whoEl.setAttribute('aria-expanded', 'false');
+    if (qoderBackdropEl) {
+      setTimeout(() => {
+        if (!document.body.classList.contains('is-drawer-open')) qoderBackdropEl.hidden = true;
+      }, 280);
+    }
+  }
+
+  function toggleDrawer() {
+    if (document.body.classList.contains('is-drawer-open')) closeDrawer();
+    else openDrawer();
+  }
+
+  function openMe() { openDrawer(); }
   if (whoEl) {
-    whoEl.addEventListener('click', openMe);
+    whoEl.addEventListener('click', toggleDrawer);
     whoEl.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openMe(); }
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleDrawer(); }
     });
   }
+  if (qoderBackdropEl) {
+    qoderBackdropEl.addEventListener('click', closeDrawer);
+  }
+  if (qoderDrawerEl) {
+    qoderDrawerEl.addEventListener('click', (e) => {
+      if (e.target.closest('[data-drawer-perm]')) {
+        closeDrawer();
+        openPermModal();
+        return;
+      }
+      const urlBtn = e.target.closest('[data-drawer-url]');
+      if (urlBtn) {
+        const u = urlBtn.getAttribute('data-drawer-url');
+        closeDrawer();
+        if (u) openExternal(u);
+        return;
+      }
+      const entry = e.target.closest('[data-drawer-entry]');
+      if (entry) {
+        const kind = entry.getAttribute('data-drawer-entry');
+        closeDrawer();
+        if (kind === 'favs' || kind === 'following' || kind === 'authorsFollowed' || kind === 'history' || kind === 'updates') {
+          if (!shelfOpenExplore({ kind })) toast('浏览页暂不可用');
+        } else if (kind === 'help') openHelpGuide();
+        else if (kind === 'changelog') openAppChangelog();
+        else if (kind === 'about') openAbout();
+      }
+    });
+    // 仅允许抽屉内左滑关闭，避免与 iOS Telegram 左缘返回手势冲突
+    let dStartX = 0;
+    qoderDrawerEl.addEventListener('touchstart', (e) => {
+      dStartX = e.touches?.[0]?.clientX || 0;
+    }, { passive: true });
+    qoderDrawerEl.addEventListener('touchend', (e) => {
+      const endX = e.changedTouches?.[0]?.clientX || 0;
+      if (dStartX - endX > 56) closeDrawer();
+    }, { passive: true });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.body.classList.contains('is-drawer-open')) closeDrawer();
+  });
 
   const VIEWS = new Set(['home', 'explore', 'lib', 'external', 'surge', 'me']);
   const CROSS_VIEW_PARAMS = {
@@ -5761,7 +5994,7 @@
       const dock = document.getElementById('dock');
       if (dock) dock.hidden = false;
       const dockView = inCatalog ? 'explore' : v;
-      const dockOrder = ['home', 'explore', 'surge', 'me'];
+      const dockOrder = ['home', 'explore', 'surge'];
       const dockIdx = Math.max(0, dockOrder.indexOf(dockView));
       if (dock) dock.style.setProperty('--dock-idx', String(dockIdx));
       for (const b of document.querySelectorAll('.dock-btn')) {
@@ -6840,17 +7073,7 @@
           <button class="btn btn-icon btn-ghost-secondary profile-back" id="profile-back" type="button" aria-label="返回模块库">${svgIcon('chevron-left')}</button>
           <span class="profile-badge">${esc(permissionMessage())}</span>
         </div>
-        <div class="profile-main">
-          <span class="profile-initial" id="profile-initial" hidden>${esc(name.trim().charAt(0).toUpperCase())}</span>
-          <img class="profile-avatar" id="profile-avatar" alt="" hidden>
-          <div class="profile-id">
-            <div class="profile-name">${esc(name)} <span class="profile-role-pill">${esc(roleLabel)}</span></div>
-            <div class="profile-sub">${esc(sub)}</div>
-          </div>
-        </div>
-        <div class="shelf-info-grid">
-          <div class="shelf-info-row"><span>小程序版本</span><b>v${esc(version)} · Tide 潮汐</b></div>
-        </div>
+        ${renderMembershipCard(me, identityOk, whitelisted, false)}
         <div class="shelf-stats" role="group" aria-label="个人空间统计">
           <div class="shelf-stat"><span>收藏</span><b data-shelf-count="favs">${selfFav + extFav}</b></div>
           <div class="shelf-stat"><span>关注模块</span><b data-shelf-count="following">${followingCount}</b></div>
@@ -6859,7 +7082,7 @@
         </div>
         ${shelfOn ? '' : '<p class="shelf-hint">身份确认后可收藏、关注并保存最近浏览；记录只保存在当前设备与当前账号，不会上传。</p>'}
       </div>
-      <nav class="shelf-card" aria-label="收藏与关注">
+      <nav class="shelf-card shelf-gem-list" aria-label="收藏与关注">
         <div class="shelf-section-head"><h3 class="shelf-section-title">收藏与关注</h3></div>
         ${entryRow('favs', 'bookmark', '我的收藏', (selfFav + extFav) ? `已收藏 ${selfFav + extFav} 个模块` : '点击书签即可收藏常用模块', `<span data-shelf-count="favs">${selfFav + extFav}</span>`)}
         ${entryRow('following', 'heart', '关注模块', updateCount ? `${updateCount} 个已关注模块有版本变化` : '按稳定 ID 记录上次查看版本', `<span data-shelf-count="following">${followingCount}</span>`)}
@@ -6899,7 +7122,7 @@
             ${identityOk ? permRows() : ''}
             <button class="btn btn-primary" id="profile-join" type="button">查看权限状态</button>
           </div>`}
-      <div class="profile-card card">
+      <div class="profile-card card" hidden aria-hidden="true">
         <h3>控制台</h3>
         <button class="btn btn-outline-secondary console-entry" id="user-console-entry" type="button"
           aria-label="打开用户控制台">
@@ -6940,13 +7163,15 @@
     }
     const img = document.getElementById('profile-avatar');
     const initial = document.getElementById('profile-initial');
-    const fallback = () => { img.hidden = true; initial.hidden = false; };
-    img.onerror = fallback;
-    if (me.photo) {
-      img.src = me.photo;
-      img.hidden = false;
-    } else {
-      fallback();
+    if (img && initial) {
+      const fallback = () => { img.hidden = true; initial.hidden = false; };
+      img.onerror = fallback;
+      if (me.photo) {
+        img.src = me.photo;
+        img.hidden = false;
+      } else {
+        fallback();
+      }
     }
     ensureShelfExternalNames();
     mountProfileExtensions(document.getElementById('profile-extension-slot'), me);
@@ -7078,7 +7303,7 @@
       if (url) { haptic('medium'); openExternal(url); }
       return;
     }
-    if (e.target.closest('#profile-join')) { openPermModal(); return; }
+    if (e.target.closest('#profile-join') || e.target.closest('[data-drawer-perm]')) { openPermModal(); return; }
     const entry = e.target.closest('[data-entry]');
     if (entry) {
       const kind = entry.getAttribute('data-entry');
@@ -7112,15 +7337,15 @@
 
     const who = document.getElementById('who');
     const name = lastMe?.name || (lastMe?.username ? '@' + lastMe.username : '');
-    who.hidden = !name;
-    if (name) {
-      document.getElementById('who-name').textContent = name;
+    if (who) {
+      who.hidden = false;
+      document.getElementById('who-name').textContent = name || '菜单';
       const img = document.getElementById('who-avatar');
       const initial = document.getElementById('who-initial');
-      initial.textContent = name.trim().charAt(0).toUpperCase();
+      initial.textContent = name ? name.trim().charAt(0).toUpperCase() : 'U';
       const fallback = () => { img.hidden = true; initial.hidden = false; };
       img.onerror = fallback;
-      if (me.photo) { img.src = me.photo; img.hidden = false; initial.hidden = true; }
+      if (me?.photo) { img.src = me.photo; img.hidden = false; initial.hidden = true; }
       else fallback();
     }
 

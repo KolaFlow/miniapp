@@ -88,7 +88,22 @@
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return String(iso);
     const pad = (n) => String(n).padStart(2, '0');
-    return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} UTC`;
+    return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function latestCatalogEventDetectedAt() {
+    let best = '';
+    let bestMs = 0;
+    for (const ev of state.events) {
+      const iso = ev?.detectedAt || '';
+      if (!iso) continue;
+      const ms = Date.parse(iso);
+      if (Number.isFinite(ms) && ms > bestMs) {
+        bestMs = ms;
+        best = iso;
+      }
+    }
+    return { iso: best, ms: bestMs };
   }
 
   function fmtRelative(iso) {
@@ -186,14 +201,17 @@
     if (cat) {
       const fb = Number(cat.fallbackSources || 0);
       const dotClass = fb > 0 ? 'cu-dot is-warn' : 'cu-dot';
+      const catMs = Date.parse(cat.lastSuccessAt || '') || 0;
+      const latestEv = latestCatalogEventDetectedAt();
+      const displayIso = latestEv.ms > catMs ? latestEv.iso : cat.lastSuccessAt;
+      const rel = fmtRelative(displayIso);
       cards.push(`
-        <article class="cu-card">
+        <article class="cu-card cu-card-compact">
           <div class="cu-card-head">
             <span>目录同步</span>
             <span class="${dotClass}" aria-hidden="true"></span>
           </div>
-          <p class="cu-meta">${esc(fmtTime(cat.lastSuccessAt))}</p>
-          <p class="cu-meta">+${Number(cat.added || 0)} · ~${Number(cat.updated || 0)} · -${Number(cat.removed || 0)}</p>
+          <p class="cu-meta cu-meta-time">${esc(fmtTime(displayIso))}${rel ? ` · ${esc(rel)}` : ''}</p>
           <p class="cu-meta">${Number(cat.totalModules || 0)} 模块 · ${Number(cat.totalSources || 0)} 源${fb ? ` · 回退 ${fb}` : ''}</p>
         </article>
       `);
@@ -206,15 +224,15 @@
       const lastMs = Date.parse(link.lastSuccessAt || '');
       const stale = !Number.isFinite(lastMs) || (Date.now() - lastMs) > 7 * 24 * 3600 * 1000;
       const dotClass = (stale || probed <= 0 || ok <= 0) ? 'cu-dot is-warn' : 'cu-dot';
+      const rel = fmtRelative(link.lastSuccessAt);
       cards.push(`
-        <article class="cu-card">
+        <article class="cu-card cu-card-compact">
           <div class="cu-card-head">
-            <span>脚本链接检查</span>
+            <span>链接检查</span>
             <span class="${dotClass}" aria-hidden="true"></span>
           </div>
-          <p class="cu-meta">${esc(fmtTime(link.lastSuccessAt))}</p>
-          <p class="cu-meta">探测 ${probed} · 可达 ${ok}</p>
-          <p class="cu-meta">失联 ${dead} · 未定 ${Number(link.unknown || 0)}</p>
+          <p class="cu-meta cu-meta-time">${esc(fmtTime(link.lastSuccessAt))}${rel ? ` · ${esc(rel)}` : ''}</p>
+          <p class="cu-meta">可达 ${ok} · 失联 ${dead}${Number(link.unknown || 0) ? ` · 未定 ${Number(link.unknown || 0)}` : ''}</p>
         </article>
       `);
     }
@@ -521,10 +539,10 @@
     const unreadCount = state.events.filter((ev) => followed.has(ev.id) && eventTimestamp(ev) > lastReadAt).length;
     const badge = unreadCount > 0 ? `<span class="cu-seg-badge">${unreadCount > 99 ? '99+' : unreadCount}</span>` : '';
 
+    if (state.tab === 'rulesets') state.tab = 'modules';
     const seg = `
       <div class="cu-segmented" role="tablist" aria-label="更新分类">
         <button class="cu-seg-btn" type="button" role="tab" data-cu-tab="modules" aria-selected="${state.tab === 'modules'}">模块</button>
-        <button class="cu-seg-btn" type="button" role="tab" data-cu-tab="rulesets" aria-selected="${state.tab === 'rulesets'}">规则集</button>
         <button class="cu-seg-btn" type="button" role="tab" data-cu-tab="following" aria-selected="${state.tab === 'following'}">关注${badge}</button>
         <button class="cu-seg-btn" type="button" role="tab" data-cu-tab="surge" aria-selected="${state.tab === 'surge'}">Surge</button>
       </div>
@@ -676,6 +694,7 @@
     state.notesById=new Map(Object.entries(notes.notes||{}));
     state.loadedAt=Date.now();state.error=Boolean(feed.stale);
     render();renderHomeRecentFromFeed();
+    if (typeof window.KolaFlowSyncShelfUpdates === 'function') window.KolaFlowSyncShelfUpdates();
     return true;
   }
   async function loadIfNeeded(force = false) {
@@ -802,24 +821,7 @@
   }
 
   function renderHomeHeroFromStatus() {
-    const titleEl = document.getElementById('home-hero-title');
-    const subEl = document.getElementById('home-hero-sub');
-    if (!titleEl || !subEl) return;
-    const cat = state.status?.catalog || state.status?.sync || null;
-    const rs = state.status?.ruleset || null;
-    const totalMod = Number(cat?.totalModules || 0);
-    const totalSrc = Number(cat?.totalSources || 0);
-    const totalRs = Number(rs?.totalRulesets || (Array.isArray(state.rulesets) ? state.rulesets.length : 0));
-    if (totalMod > 0) {
-      titleEl.textContent = totalRs > 0
-        ? `${totalMod} 模块 · ${totalRs} 规则集`
-        : `${totalMod} 个已收录模块`;
-    }
-    const rel = fmtRelative(cat?.lastSuccessAt || cat?.generatedAt || rs?.lastSuccessAt);
-    const parts = [];
-    if (totalSrc > 0) parts.push(`${totalSrc} 个来源`);
-    if (rel) parts.push(`最近同步 ${rel}`);
-    if (parts.length) subEl.textContent = parts.join(' · ');
+    // 首页 Tips 图保持 Tide · 潮汐 Slogan，不再被模块/规则集数字覆盖
   }
 
   function renderHomeRecentFromFeed() {
@@ -839,11 +841,11 @@
         seenIds.add(ev.id);
         seenSources.add(sk);
         picks.push(ev);
-        if (picks.length >= 6) return;
+        if (picks.length >= 5) return;
       }
     };
     pickPass(true);
-    if (picks.length < 6) pickPass(false);
+    if (picks.length < 5) pickPass(false);
     if (!picks.length) {
       if (!state.loading && typeof window.KolaFlowRenderHomeRecentFallback === 'function') {
         window.KolaFlowRenderHomeRecentFallback();
@@ -867,7 +869,10 @@
       return `<span class="pic tide-pic tide-extpic" data-tone="${esc(tone)}" aria-hidden="true"><svg class="tabler-icon tide-extpic-svg" aria-hidden="true" focusable="false"><use href="tabler-icons.svg#ti-${esc(iconId)}"></use></svg>${img}</span>`;
     };
     list.removeAttribute('aria-busy');
-    list.innerHTML = picks.map((ev) => {
+    const isFlat = list.classList.contains('is-flat');
+    const ordered = [...picks].reverse();
+    const total = ordered.length;
+    list.innerHTML = ordered.map((ev, idx) => {
       const author = ev.sourceId ? state.authorsBySource.get(ev.sourceId) : null;
       const authorName = author ? (author.displayName || author.github) : (ev.sourceName || '');
       const rel = fmtRelative(eventTimeIso(ev));
@@ -885,28 +890,65 @@
           badge = summary;
         }
       }
-      return `<article class="tide-row">
-        <button class="hit tide-hit" type="button" data-home-open-feed="${esc(ev.id)}" aria-label="查看 ${esc(ev.name || ev.id)} 详情">
-          ${recentIconMarkup(ev)}
-          <span class="content tide-copy">
-            <span class="title tide-title"><span class="name">${esc(ev.name || ev.id)}</span></span>
-            <span class="meta tide-pills"><span class="tide-pill">${esc(badge)}</span>${authorName ? `<span class="tide-meta-note">${esc(authorName)}</span>` : ''}${rel ? `<span class="tide-meta-note">${esc(rel)}</span>` : ''}</span>
+      const isFront = idx === total - 1;
+      const depth = total - 1 - idx;
+      const kindClass = ev.kind === 'added' ? ' is-added' : ' is-updated';
+      const summaryLine = ev.commitMessage && ev.commitMessage !== summary
+        ? ev.commitMessage
+        : (badge && badge !== '更新' && badge !== '新增' ? badge : `${authorName || '社区源'} 最新同步模块`);
+      return `<article class="xstack-card${isFront ? ' is-front' : ''}" data-xstack-idx="${idx}" style="--xdepth:${depth}">
+        <button class="xstack-hit" type="button" data-home-open-feed="${esc(ev.id)}" data-xstack-front="${isFront ? '1' : '0'}" aria-label="查看 ${esc(ev.name || ev.id)} 详情">
+          <span class="xstack-head">
+            ${recentIconMarkup(ev)}
+            <span class="xstack-titles">
+              <span class="xstack-name">${esc(ev.name || ev.id)}</span>
+              ${authorName ? `<span class="xstack-author">${esc(authorName)}</span>` : ''}
+            </span>
+            <span class="xstack-right">
+              <span class="xstack-badge${kindClass}">${esc(badge)}</span>
+            </span>
+          </span>
+          <span class="xstack-body">
+            <span class="xstack-summary">${esc(summaryLine)}</span>
+            <span class="xstack-foot">
+              <span class="xstack-time">${esc(rel || '刚刚同步')}</span>
+              <span class="xstack-cta">查看详情 →</span>
+            </span>
           </span>
         </button>
       </article>`;
     }).join('');
+    if (!isFlat) list.classList.add('xstack');
     for (const img of list.querySelectorAll('img[data-home-fallback-icon]')) {
       if (img.complete && img.naturalWidth > 0) img.parentElement?.classList?.add('has-icon-img');
     }
+    const openOrPromote = (card, id) => {
+      if (!list.classList.contains('is-flat') && card && !card.classList.contains('is-front')) {
+        const cards = [...list.querySelectorAll('.xstack-card')];
+        cards.forEach((c) => c.classList.remove('is-front'));
+        list.appendChild(card);
+        const reordered = [...list.querySelectorAll('.xstack-card')];
+        reordered.forEach((c, i) => {
+          const isLast = i === reordered.length - 1;
+          c.classList.toggle('is-front', isLast);
+          c.style.setProperty('--xdepth', String(reordered.length - 1 - i));
+          const b = c.querySelector('[data-xstack-front]');
+          if (b) b.setAttribute('data-xstack-front', isLast ? '1' : '0');
+        });
+        return;
+      }
+      if (typeof window.KolaFlowOpenModule === 'function' && window.KolaFlowOpenModule(id)) return;
+      const ev = picks.find((x) => x.id === id);
+      const fallback = safeUrl(ev?.sourceUrl || ev?.rawUrl);
+      if (fallback) window.open(fallback, '_blank', 'noopener,noreferrer');
+    };
     for (const btn of list.querySelectorAll('[data-home-open-feed]')) {
       btn.addEventListener('click', () => {
         const id = btn.getAttribute('data-home-open-feed') || '';
-        if (typeof window.KolaFlowOpenModule === 'function' && window.KolaFlowOpenModule(id)) return;
-        const ev = picks.find((x) => x.id === id);
-        const fallback = safeUrl(ev?.sourceUrl || ev?.rawUrl);
-        if (fallback) window.open(fallback, '_blank', 'noopener,noreferrer');
+        openOrPromote(btn.closest('.xstack-card'), id);
       });
     }
+    if (typeof window.KolaFlowSyncShelfUpdates === 'function') window.KolaFlowSyncShelfUpdates();
   }
 
   window.KolaFlowHomeFeed = {

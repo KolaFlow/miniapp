@@ -13,7 +13,7 @@
   :root {
     /* 字体与正文：Mini App 以 16px 起步，避免 iOS 输入缩放。 */
     --tblr-font-sans-serif: var(--font-family);
-    --tblr-font-monospace: ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, monospace;
+    --tblr-font-monospace: var(--font-mono);
     --tblr-body-font-family: var(--font-family);
     --tblr-body-font-size: 1rem;
     --tblr-body-font-weight: 400;
@@ -38,9 +38,9 @@
     --tblr-success: var(--ok);
     --tblr-success-fg: var(--on-accent);
     --tblr-success-lt: var(--ok-soft);
-    --tblr-warning: var(--caramel);
+    --tblr-warning: var(--amber);
     --tblr-warning-fg: oklch(0.24 0.04 60);
-    --tblr-warning-lt: color-mix(in oklab, var(--caramel) 16%, var(--bg));
+    --tblr-warning-lt: var(--amber-soft);
     --tblr-danger: var(--warn);
     --tblr-danger-fg: var(--on-accent);
     --tblr-danger-lt: var(--warn-soft);
@@ -76,8 +76,8 @@
     /* 阴影与聚焦环。 */
     --tblr-shadow-color: oklch(0.2 0.03 40);
     --tblr-shadow: var(--shadow);
-    --tblr-shadow-card: var(--shadow-soft);
-    --tblr-shadow-card-hover: var(--shadow);
+    --tblr-shadow-card: var(--card-shadow);
+    --tblr-shadow-card-hover: var(--card-shadow-hover);
     --tblr-shadow-input: inset 0 1px 0 var(--glass-highlight);
     --tblr-shadow-dropdown: var(--shadow);
     --tblr-focus-ring-width: var(--focus-ring-width);

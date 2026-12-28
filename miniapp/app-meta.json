@@ -1,7 +1,15 @@
 {
   "schemaVersion": 1,
-  "version": "4.2.7",
+  "version": "4.2.8",
   "changelog": [
+    {
+      "version": "4.2.8",
+      "date": "2026-12-28",
+      "items": [
+        "目录加载支持 bundle 与 meta-bundle 单包并发读取，降低冷启动请求往返",
+        "新增 IndexedDB 持久化目录缓存与版本校验秒开路径，不可变分片启用 HTTP 缓存"
+      ]
+    },
     {
       "version": "4.2.7",
       "date": "2026-12-28",

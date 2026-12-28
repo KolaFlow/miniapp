@@ -1,7 +1,14 @@
 {
   "schemaVersion": 1,
-  "version": "4.2.12",
+  "version": "4.2.13",
   "changelog": [
+    {
+      "version": "4.2.13",
+      "date": "2026-12-28",
+      "items": [
+        "小程序主题图标更换为 Tide 潮汐新标识，页头徽标底色同步深青并补齐浏览器 favicon"
+      ]
+    },
     {
       "version": "4.2.12",
       "date": "2026-12-28",

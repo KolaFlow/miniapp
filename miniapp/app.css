@@ -118,7 +118,7 @@
       border: 1px solid oklch(1 0 0 / .2);
       border-radius: 11px;
       overflow: hidden;
-      background: #1F2937;
+      background: #003F40;
       box-shadow:
         0 1px 2px oklch(0 0 0 / .08),
         0 8px 20px color-mix(in oklab, var(--accent) 26%, transparent),

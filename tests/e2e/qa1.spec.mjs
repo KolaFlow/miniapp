@@ -115,9 +115,9 @@ test.describe('QA1 浏览器回归（无密钥 / 合成数据）', () => {
     const searchInput = page.locator('#explore-search');
     await searchInput.fill('广告');
     await page.waitForTimeout(200);
-    await page.locator('#explore-kinds button[data-explore-kind="modules"]').click();
+    await page.locator('#explore-kinds button[data-explore-kind="all"]').click();
     await page.waitForTimeout(150);
-    await expect(page.locator('#explore-kinds button[data-explore-kind="modules"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#explore-kinds button[data-explore-kind="all"]')).toHaveAttribute('aria-pressed', 'true');
     await page.screenshot({ path: path.join(shotDir, 'flow-03-search.png'), fullPage: false });
 
     // 如果有结果按钮/卡片，验证可以打开详情 Sheet 再关闭

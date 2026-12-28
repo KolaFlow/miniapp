@@ -353,3 +353,109 @@ test('移动按钮或新增无关监听后仍通过，破坏事件委托时失�
     assert.equal(fresh.app.openCalls.length, 0, '不冒泡的点击不得触达详情事件委托');
   }
 });
+
+test('openExternalInstall 打开失败时保持可重试并提示复制链接兜底，复制按钮仍可用', async () => {
+  const { app, pending, copyCalls, clipboard } = setup();
+  app.global.Telegram.WebApp.openLink = () => { throw new Error('openLink failed'); };
+  app.global.open = () => null;
+  await openCatalog(app);
+  clickCard(app);
+  await flush();
+  pending.shift().resolve({ ok: true, status: 200, text: async () => CONFIG_OK });
+  await flush();
+
+  const button = installButton(app);
+  app.click(button);
+  assert.equal(button.disabled, false, '打开失败后按钮必须保持可重试');
+  assert.notEqual(app.byId['ext-install-label'].textContent, '已转交，请在 Surge 确认');
+  assert.match(app.byId['ext-install-gate'].textContent, /未能自动打开/);
+  assert.match(app.byId['toast'].textContent, /未能打开 Surge 中转页/);
+
+  // 兜底复制链接按钮仍可正常准备并写入剪贴板。
+  const copyButton = app.byId['ext-detail'].querySelector('[data-ext-detail-copy]');
+  assert.ok(copyButton, '详情应提供复制链接按钮');
+  app.click(copyButton);
+  await flush();
+  assert.deepEqual(copyCalls, ['fixture:ext-verify']);
+  app.click(copyButton);
+  await flush();
+  assert.deepEqual(clipboard, [RAW_A]);
+
+  // 恢复 openLink 后可立即重试并成功转交（不受 1500ms 节流锁死）。
+  app.global.Telegram.WebApp.openLink = (target) => { app.openCalls.push(String(target)); };
+  app.click(button);
+  assert.equal(app.openCalls.length, 1);
+  assert.equal(button.disabled, true);
+  assert.equal(app.byId['ext-install-label'].textContent, '已转交，请在 Surge 确认');
+});
+
+test('installFromButton 打开失败时恢复按钮并提示失败反馈，不静默吞错', async () => {
+  const moduleItem = {
+    id: 'own-demo',
+    name: '示例模块',
+    category: '工具',
+    desc: '合成自有模块',
+    tags: [],
+    version: '1.0.0',
+  };
+  const app = runMiniApp({
+    modules: [moduleItem],
+    fetchApi(target) {
+      const request = new URL(target, 'https://miniapp.invalid');
+      if (request.pathname === `/detail/${encodeURIComponent('示例模块')}`) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ name: '示例模块', overview: '合成自有模块', config: CONFIG_OK }),
+        };
+      }
+      return undefined;
+    },
+  });
+  app.global.Telegram.WebApp.openLink = () => { throw new Error('openLink failed'); };
+  app.global.open = () => false;
+  await flush();
+  app.host.openSelf('own-demo');
+  await flush();
+
+  const modalBody = app.byId['modal-body'];
+  const installBtn = modalBody.querySelector('[data-install]');
+  assert.ok(installBtn, '详情弹层应存在 data-install 按钮');
+  app.click(installBtn);
+
+  assert.equal(installBtn.disabled, false, '打开失败后应立即恢复按钮');
+  assert.equal(installBtn.classList.contains('busy'), false, '打开失败后应移除 busy 状态');
+  assert.equal(installBtn.textContent, '导入 Surge');
+  assert.match(app.byId['toast'].textContent, /未能打开 Surge 中转页/);
+});
+
+test('extDetail 关闭时仅在 returnFocus 位于弹层外且仍连接时恢复焦点', async () => {
+  const { app, pending } = setup();
+  await openCatalog(app);
+  app.document.body.appendChild(app.byId['ext-list']);
+  const trigger = app.byId['ext-list'].querySelector('[data-ext-detail-id]');
+  assert.ok(trigger);
+  let focused = 0;
+  trigger.focus = () => { focused += 1; };
+  app.click(trigger);
+  await flush();
+  pending.shift().resolve({ ok: true, status: 200, text: async () => CONFIG_OK });
+  await flush();
+  app.byId['ext-detail'].close();
+  await flush();
+  assert.equal(focused, 1, '弹层关闭后应把焦点恢复到外部触发按钮');
+
+  // 若触发按钮位于 closing dialog 内部，则不得把焦点还原到弹层内。
+  const innerTrigger = app.document.createElement('button');
+  innerTrigger.setAttribute('data-ext-detail-id', 'inner');
+  let innerFocused = 0;
+  innerTrigger.focus = () => { innerFocused += 1; };
+  app.byId['ext-detail'].appendChild(innerTrigger);
+  app.host.openExternalItem(ITEM_A, innerTrigger);
+  await flush();
+  pending.shift().resolve({ ok: true, status: 200, text: async () => CONFIG_OK });
+  await flush();
+  app.byId['ext-detail'].close();
+  await flush();
+  assert.equal(innerFocused, 0, '不得把焦点恢复到即将关闭的弹层内部');
+});

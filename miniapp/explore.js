@@ -422,12 +422,25 @@
     return `<span class="pic tide-pic" data-tone="${ownTone(m)}" aria-hidden="true">${fallback}${img}</span>`;
   }
 
+  function extModuleIcon(x) {
+    const api = typeof window !== 'undefined' ? window.KolaCatalog : null;
+    if (api && typeof api.resolveModuleIcon === 'function') {
+      try {
+        return api.resolveModuleIcon(x, typeof window !== 'undefined' ? window.__KolaFlowModuleIcons : null);
+      } catch { /* 忽略，走默认图标 */ }
+    }
+    return { icon: '', iconId: 'package', iconTone: 'teal' };
+  }
+
   function extPic(x) {
-    const name = String(x?.name || '模块').trim();
-    const cleaned = name.replace(/^[^\p{L}\p{N}]+/u, '');
-    const initial = (Array.from(cleaned || name)[0] || 'M').toUpperCase();
-    const tone = hashTone((String(x?.author || '') + '|' + extCategory(x)));
-    return `<span class="pic extpic tide-pic tide-extpic" data-tone="${tone}" aria-hidden="true"><span class="tide-extpic-initial">${esc(initial)}</span></span>`;
+    const resolved = extModuleIcon(x);
+    const iconId = resolved.iconId || 'package';
+    const tone = resolved.iconTone || 'teal';
+    const allowRemote = typeof window === 'undefined' || window.__KOLAFLOW_REMOTE_FALLBACK__ !== false;
+    const img = resolved.icon && allowRemote
+      ? `<img src="${esc(resolved.icon)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-explore-fallback-icon>`
+      : '';
+    return `<span class="pic extpic tide-pic tide-extpic" data-tone="${esc(tone)}" aria-hidden="true"><svg class="tabler-icon tide-extpic-svg" aria-hidden="true" focusable="false"><use href="tabler-icons.svg#ti-${esc(iconId)}"></use></svg>${img}</span>`;
   }
 
   function favButton(kind, id, name) {
@@ -1344,6 +1357,9 @@
     syncTabs();
     if (!resultsEl) return;
     resultsEl.innerHTML = renderResults();
+    for (const img of resultsEl.querySelectorAll('img[data-explore-fallback-icon]')) {
+      if (img.complete && img.naturalWidth > 0) img.parentElement?.classList?.add('has-icon-img');
+    }
     const host = getHost();
     if (host && typeof host.onExploreRoute === 'function') {
       try { host.onExploreRoute(); } catch { /* 忽略 */ }
@@ -1788,11 +1804,19 @@
           return;
         }
       });
+      resultsEl.addEventListener('load', (e) => {
+        const img = e.target;
+        if (!img || !img.matches || !img.matches('img[data-explore-fallback-icon]')) return;
+        if (img.naturalWidth > 0) img.parentElement?.classList?.add('has-icon-img');
+      }, true);
       resultsEl.addEventListener('error', (e) => {
         const img = e.target;
         if (!img || !img.matches) return;
         if (img.matches('img[data-explore-ext-avatar]')) img.remove?.();
-        else if (img.matches('img[data-explore-fallback-icon]')) img.remove?.();
+        else if (img.matches('img[data-explore-fallback-icon]')) {
+          img.parentElement?.classList?.remove('has-icon-img');
+          img.remove?.();
+        }
       }, true);
     }
     if (typeof window !== 'undefined') {

@@ -844,16 +844,21 @@
     pickPass(true);
     if (picks.length < 6) pickPass(false);
     if (!picks.length) return;
-    const tones = ['teal', 'blue', 'sage', 'amber', 'plum'];
-    const toneFor = (s) => {
-      let h = 0;
-      const str = String(s || '');
-      for (let i = 0; i < str.length; i += 1) h = ((h << 5) - h + str.charCodeAt(i)) | 0;
-      return tones[Math.abs(h) % tones.length];
-    };
-    const initialFor = (name) => {
-      const ch = String(name || 'M').trim().replace(/^[^\p{L}\p{N}]+/u, '').charAt(0);
-      return (ch || 'M').toUpperCase();
+    const recentIconMarkup = (ev) => {
+      const api = typeof window !== 'undefined' ? window.KolaCatalog : null;
+      const icons = window.__KolaFlowModuleIcons ||
+        window.KolaCatalogFeed?.files?.['module-icons.json']?.icons || null;
+      let resolved = { icon: '', iconId: 'package', iconTone: 'teal' };
+      if (api && typeof api.resolveModuleIcon === 'function') {
+        try { resolved = api.resolveModuleIcon(ev, icons); } catch { /* 忽略，走默认图标 */ }
+      }
+      const iconId = resolved.iconId || 'package';
+      const tone = resolved.iconTone || 'teal';
+      const allowRemote = typeof window === 'undefined' || window.__KOLAFLOW_REMOTE_FALLBACK__ !== false;
+      const img = resolved.icon && allowRemote
+        ? `<img src="${esc(resolved.icon)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-home-fallback-icon>`
+        : '';
+      return `<span class="pic tide-pic tide-extpic" data-tone="${esc(tone)}" aria-hidden="true"><svg class="tabler-icon tide-extpic-svg" aria-hidden="true" focusable="false"><use href="tabler-icons.svg#ti-${esc(iconId)}"></use></svg>${img}</span>`;
     };
     list.innerHTML = picks.map((ev) => {
       const author = ev.sourceId ? state.authorsBySource.get(ev.sourceId) : null;
@@ -873,10 +878,9 @@
           badge = summary;
         }
       }
-      const tone = toneFor(ev.sourceId || ev.name);
       return `<article class="tide-row">
         <button class="hit tide-hit" type="button" data-home-open-feed="${esc(ev.id)}" aria-label="查看 ${esc(ev.name || ev.id)} 详情">
-          <span class="pic tide-pic" data-tone="${tone}"><span class="tide-monogram" aria-hidden="true">${esc(initialFor(ev.name || ev.id))}</span></span>
+          ${recentIconMarkup(ev)}
           <span class="content tide-copy">
             <span class="title tide-title"><span class="name">${esc(ev.name || ev.id)}</span></span>
             <span class="meta tide-pills"><span class="tide-pill">${esc(badge)}</span>${authorName ? `<span class="tide-meta-note">${esc(authorName)}</span>` : ''}${rel ? `<span class="tide-meta-note">${esc(rel)}</span>` : ''}</span>
@@ -884,6 +888,9 @@
         </button>
       </article>`;
     }).join('');
+    for (const img of list.querySelectorAll('img[data-home-fallback-icon]')) {
+      if (img.complete && img.naturalWidth > 0) img.parentElement?.classList?.add('has-icon-img');
+    }
     for (const btn of list.querySelectorAll('[data-home-open-feed]')) {
       btn.addEventListener('click', () => {
         const id = btn.getAttribute('data-home-open-feed') || '';
@@ -920,6 +927,19 @@
     obs.observe(surge, { attributes: true, attributeFilter: ['hidden'] });
   }
 
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('load', (e) => {
+      const img = e.target;
+      if (!img || !img.matches || !img.matches('img[data-home-fallback-icon]')) return;
+      if (img.naturalWidth > 0) img.parentElement?.classList?.add('has-icon-img');
+    }, true);
+    document.addEventListener('error', (e) => {
+      const img = e.target;
+      if (!img || !img.matches || !img.matches('img[data-home-fallback-icon]')) return;
+      img.parentElement?.classList?.remove('has-icon-img');
+      img.remove?.();
+    }, true);
+  }
   window.addEventListener('kolaflow:catalog-update',()=>{applyCatalogFeed(window.KolaCatalogFeed);void refreshCatalogHealth();});
   window.addEventListener('kolaflow:catalog-health-check',()=>{if(window.KolaCatalogFeed)void refreshCatalogHealth();});
   window.addEventListener('kolaflow:identity-change', (ev) => {

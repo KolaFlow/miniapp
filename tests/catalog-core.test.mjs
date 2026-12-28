@@ -32,7 +32,7 @@ const idx = catalog.createIndex(own, normalized);
 
 test('API 冻结且只暴露目录与配置接口', () => {
   assert.equal(Object.isFrozen(catalog), true);
-  assert.deepEqual(Object.keys(catalog).sort(), ['canonicalAppId', 'createIndex', 'facts', 'groupCatalogVariants', 'inspectConfig', 'loadCatalog', 'moduleVersionBadge', 'normalizeExternalModules', 'riskBadgesOf']);
+  assert.deepEqual(Object.keys(catalog).sort(), ['attachModuleIcons', 'canonicalAppId', 'createIndex', 'defaultSemanticIcon', 'facts', 'groupCatalogVariants', 'inspectConfig', 'isTrustedIconUrl', 'loadCatalog', 'moduleVersionBadge', 'normalizeExternalModules', 'resolveModuleIcon', 'riskBadgesOf']);
 });
 
 test('合成快照规范化：白名单字段、可信 id 与 rawUrl 一致', () => {
@@ -763,4 +763,203 @@ test('缺少 bundleSha256 时保持原有 /catalog/sources/* 并发分片回退�
       /invalid bundle digest/,
     );
   }
+});
+
+test('isTrustedIconUrl 仅放行可信图床 HTTPS 图标，拒绝凭据/端口/穿越/非白名单', () => {
+  const allowed = [
+    'https://raw.githubusercontent.com/o/r/main/icon.png',
+    'https://is1-ssl.mzstatic.com/image/thumb/Purple116/v4/a.png',
+    'https://avatars.githubusercontent.com/u/1234?s=80',
+    'https://cdn.jsdelivr.net/gh/o/r@main/icon.webp',
+    'https://fastly.jsdelivr.net/gh/o/r@main/icon.svg',
+    'https://gcore.jsdelivr.net/gh/o/r@main/icon.ico',
+  ];
+  for (const url of allowed) assert.equal(catalog.isTrustedIconUrl(url), true, url);
+  const rejected = [
+    'http://raw.githubusercontent.com/o/r/main/icon.png',
+    'https://raw.githubusercontent.com:443/o/r/main/icon.png',
+    'https://user@raw.githubusercontent.com/o/r/main/icon.png',
+    'https://user:pass@raw.githubusercontent.com/o/r/main/icon.png',
+    'https://evil.example/icon.png',
+    'https://raw.githubusercontent.com.evil.example/icon.png',
+    'https://raw.githubusercontent.com/o/r/../icon.png',
+    'https://raw.githubusercontent.com/o/r/%2e%2e/icon.png',
+    'https://raw.githubusercontent.com/',
+    'https://raw.githubusercontent.com',
+    'data:image/png;base64,AAAA',
+    'javascript:alert(1)',
+    'https://raw.githubusercontent.com/o/r/main/icon.png\nX',
+    ' https://raw.githubusercontent.com/o/r/main/icon.png',
+    'https://raw.githubusercontent.com/' + 'a'.repeat(520) + '.png',
+    '',
+    null,
+    42,
+  ];
+  for (const url of rejected) assert.equal(catalog.isTrustedIconUrl(url), false, String(url));
+});
+
+test('defaultSemanticIcon 按分类/能力确定性映射，未知模块回落 package', () => {
+  const cases = [
+    [{ categoryId: 'adblock', category: '广告拦截' }, 'shield-lock', 'green'],
+    [{ categoryId: 'purify', category: '界面净化' }, 'sparkles', 'teal'],
+    [{ categoryId: 'network', category: '网络优化' }, 'world', 'plum'],
+    [{ categoryId: 'privacy', category: '隐私保护' }, 'lock', 'teal'],
+    [{ categoryId: 'enhance', category: '功能增强' }, 'code', 'teal'],
+    [{ category: '应用解锁' }, 'key', 'amber'],
+    [{ category: '流媒体' }, 'player-play', 'plum'],
+    [{ category: 'Apple 服务' }, 'brand-apple', 'blue'],
+    [{ category: '字幕翻译' }, 'message-circle', 'blue'],
+    [{ categoryId: 'utility', capabilities: ['Panel'] }, 'chart-bar', 'blue'],
+    [{ categoryId: 'utility', capabilities: ['Script'] }, 'code', 'teal'],
+    [{ categoryId: 'utility', name: '某视频去广告脚本' }, 'shield-lock', 'green'],
+    [{ categoryId: 'utility', name: '未知工具' }, 'package', 'teal'],
+    [{}, 'package', 'teal'],
+  ];
+  for (const [item, iconId, iconTone] of cases) {
+    const resolved = catalog.defaultSemanticIcon(item);
+    assert.equal(resolved.iconId, iconId, JSON.stringify(item));
+    assert.equal(resolved.iconTone, iconTone, JSON.stringify(item));
+  }
+});
+
+test('resolveModuleIcon 优先级：图标映射 > 条目字段 > 语义兜底，非法值被丢弃', () => {
+  const item = {
+    id: 'demo:a',
+    name: 'A',
+    icon: 'https://avatars.githubusercontent.com/u/2?s=80',
+    iconId: 'lock',
+    iconTone: 'teal',
+  };
+  let resolved = catalog.resolveModuleIcon(item);
+  assert.equal(resolved.icon, item.icon);
+  assert.equal(resolved.iconId, 'lock');
+  assert.equal(resolved.iconTone, 'teal');
+
+  resolved = catalog.resolveModuleIcon(item, {
+    'demo:a': { u: 'https://cdn.jsdelivr.net/gh/o/r@main/a.png', i: 'key', t: 'amber' },
+  });
+  assert.equal(resolved.icon, 'https://cdn.jsdelivr.net/gh/o/r@main/a.png');
+  assert.equal(resolved.iconId, 'key');
+  assert.equal(resolved.iconTone, 'amber');
+
+  resolved = catalog.resolveModuleIcon(item, {
+    'demo:a': { u: 'javascript:alert(1)', i: 'not-allowed', t: 'pink' },
+  });
+  assert.equal(resolved.icon, item.icon);
+  assert.equal(resolved.iconId, 'lock');
+  assert.equal(resolved.iconTone, 'teal');
+
+  resolved = catalog.resolveModuleIcon({ id: 'demo:b', categoryId: 'adblock' }, { 'demo:b': { i: 'sparkles', t: 'amber' } });
+  assert.equal(resolved.icon, '');
+  assert.equal(resolved.iconId, 'sparkles');
+  assert.equal(resolved.iconTone, 'amber');
+});
+
+test('loadCatalog 读取 module-icons.json 并挂载图标字段，缺失时保持向后兼容', async () => {
+  const digest = 'a'.repeat(64);
+  const sha = 'b'.repeat(64);
+  const files = ['status.json', 'changelog.json', 'authors.json', 'module-notes.json', 'dead-links.json'];
+  const metaFiles = Object.fromEntries([...files, 'module-icons.json'].map(f => [f, sha]));
+  const fields = ['sourceId', 'id', 'name', 'rawUrl', 'reviewStatus', 'categoryId', 'capabilities'];
+  const page = {
+    v: 1, sourceId: 'demo', fields,
+    rows: [
+      ['demo', 'demo:a', 'A', 'https://raw.githubusercontent.com/demo/repo/main/a.sgmodule', 'approved', 'adblock', ['Panel']],
+      ['demo', 'demo:b', 'B', 'https://raw.githubusercontent.com/demo/repo/main/b.sgmodule', 'approved', 'utility', []],
+      ['demo', 'demo:c', 'C', 'https://raw.githubusercontent.com/demo/repo/main/c.sgmodule', 'approved', 'enhance', ['Script']],
+    ],
+  };
+  const iconsDoc = {
+    schemaVersion: 1,
+    icons: {
+      'demo:a': { u: 'https://raw.githubusercontent.com/demo/repo/main/a.png', i: 'key', t: 'amber' },
+      'demo:b': { u: 'http://evil.example/x.png', i: 'nope', t: 'pink' },
+      'demo:c': { u: 'https://evil.example/x.png' },
+    },
+  };
+  const index = {
+    schemaVersion: 1, manifestDigest: digest, generation: 3,
+    categories: [
+      { id: 'adblock', label: '广告拦截' },
+      { id: 'utility', label: '工具辅助' },
+      { id: 'enhance', label: '功能增强' },
+    ],
+    shards: [{ sourceId: 'demo', count: 3, sha256: sha }], metaFiles,
+  };
+  const get = async (url) => {
+    if (url === '/catalog/index') return index;
+    if (url.startsWith('/catalog/sources/')) return page;
+    if (url === '/catalog/meta/module-icons.json?digest=' + digest) return iconsDoc;
+    if (url.startsWith('/catalog/meta/')) return {};
+    if (url === '/catalog/version') return { manifestDigest: digest, generation: 3 };
+    throw Error('unexpected: ' + url);
+  };
+  const list = await catalog.loadCatalog(get);
+  const byId = Object.fromEntries(list.map(item => [item.id, item]));
+  assert.equal(byId['demo:a'].icon, 'https://raw.githubusercontent.com/demo/repo/main/a.png');
+  assert.equal(byId['demo:a'].iconId, 'key');
+  assert.equal(byId['demo:a'].iconTone, 'amber');
+  assert.equal(byId['demo:b'].icon, undefined);
+  assert.equal(byId['demo:b'].iconId, 'package');
+  assert.equal(byId['demo:b'].iconTone, 'teal');
+  assert.equal(byId['demo:c'].icon, undefined);
+  assert.equal(byId['demo:c'].iconId, 'code');
+  assert.equal(byId['demo:c'].iconTone, 'teal');
+  assert.equal(list.catalogMeta['module-icons.json'], iconsDoc);
+  assert.equal(list.catalogMetaUnavailable, undefined);
+
+  // 旧快照缺少 module-icons.json：仍加载成功并回落语义图标，不触发 catalogMetaUnavailable。
+  const legacyMetaFiles = Object.fromEntries(files.map(f => [f, sha]));
+  const legacyList = await catalog.loadCatalog(async (url) => {
+    if (url === '/catalog/index') return { ...index, metaFiles: legacyMetaFiles };
+    if (url.startsWith('/catalog/sources/')) return page;
+    if (url.startsWith('/catalog/meta/')) return {};
+    if (url === '/catalog/version') return { manifestDigest: digest, generation: 3 };
+    throw Error('unexpected: ' + url);
+  });
+  assert.equal(legacyList.find(item => item.id === 'demo:a').iconId, 'shield-lock');
+  assert.equal(legacyList.find(item => item.id === 'demo:a').icon, undefined);
+  assert.equal(Object.keys(legacyList.catalogMeta).length, 5);
+});
+
+test('normalizeExternalModules fromCache 保留并校验图标字段，非缓存路径忽略注入图标', () => {
+  const row = {
+    sourceId: 'demo', id: 'demo:a', name: 'A',
+    rawUrl: 'https://raw.githubusercontent.com/demo/repo/main/a.sgmodule',
+    reviewStatus: 'approved',
+    icon: 'https://raw.githubusercontent.com/demo/repo/main/a.png',
+    iconId: 'shield-lock', iconTone: 'green',
+  };
+  const [fresh] = catalog.normalizeExternalModules([row]);
+  assert.equal('icon' in fresh, false);
+  assert.equal('iconId' in fresh, false);
+  assert.equal('iconTone' in fresh, false);
+
+  const [cached] = catalog.normalizeExternalModules([row], { fromCache: true });
+  assert.equal(cached.icon, row.icon);
+  assert.equal(cached.iconId, 'shield-lock');
+  assert.equal(cached.iconTone, 'green');
+
+  const [bad] = catalog.normalizeExternalModules([{
+    ...row, icon: 'https://evil.example/a.png', iconId: 'not-real', iconTone: 'pink',
+  }], { fromCache: true });
+  assert.equal('icon' in bad, false);
+  assert.equal('iconId' in bad, false);
+  assert.equal('iconTone' in bad, false);
+});
+
+test('模块图标渲染回归：explore/app/updates 使用语义 SVG + 图片加载成功隐藏底层图标', () => {
+  const explore = fs.readFileSync(path.join(root, 'miniapp', 'explore.js'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'miniapp', 'app.js'), 'utf8');
+  const updates = fs.readFileSync(path.join(root, 'miniapp', 'catalog-updates.js'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'miniapp', 'tide.css'), 'utf8');
+  assert.ok(explore.includes('resolveModuleIcon') && explore.includes('tide-extpic-svg'));
+  assert.ok(explore.includes('has-icon-img') && explore.includes('addEventListener(\'load\''));
+  assert.ok(app.includes('extModuleIconMarkup') && app.includes('data-ext-icon-image'));
+  assert.ok(app.includes('syncModuleIconsFromFeed') && app.includes('__KolaFlowModuleIcons'));
+  assert.ok(!app.includes('${extAvatar(x)}') && !app.includes('${extAvatar(item)}'));
+  assert.ok(updates.includes('resolveModuleIcon') && updates.includes('data-home-fallback-icon'));
+  assert.ok(!updates.includes('tide-monogram'));
+  assert.ok(css.includes('.tide-extpic.has-icon-img > .tide-extpic-svg { opacity: 0; }'));
+  assert.ok(css.includes('.tide-extpic img, .ext-avatar.is-module-icon img { position: absolute; inset: 0;'));
 });

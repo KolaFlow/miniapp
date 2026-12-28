@@ -1844,6 +1844,7 @@
   window.addEventListener('kolaflow:identity-change',(ev)=>{
     if(ev?.detail?.initial)return;
     extCatalogETag='';extCatalogVersion=null;window.KolaCatalogFeed=null;
+    syncModuleIconsFromFeed(null);
     void probeCatalogVersion();
   });
   let extSearchTimer = 0;
@@ -2029,6 +2030,38 @@
     return `<span class="ext-avatar avatar" data-tone="${tone}" aria-hidden="true"><span class="ext-avatar-fallback">${esc(initial)}</span>${image}</span>`;
   }
 
+  // 模块图标：优先远程图标（module-icons.json 或 #!icon=），加载失败/缺失时露出底层语义 SVG。
+  function extModuleIconMarkup(x) {
+    const api = (typeof window !== 'undefined' && window.KolaCatalog) || null;
+    let resolved = { icon: '', iconId: 'package', iconTone: 'teal' };
+    if (api && typeof api.resolveModuleIcon === 'function') {
+      try {
+        resolved = api.resolveModuleIcon(x, typeof window !== 'undefined' ? window.__KolaFlowModuleIcons : null);
+      } catch { /* 忽略，走默认图标 */ }
+    }
+    const allowRemote = typeof window === 'undefined' || window.__KOLAFLOW_REMOTE_FALLBACK__ !== false;
+    const iconId = resolved.iconId || 'package';
+    const tone = resolved.iconTone || 'teal';
+    const image = (resolved.icon && allowRemote)
+      ? `<img src="${esc(resolved.icon)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-ext-icon-image>`
+      : '';
+    return `<span class="ext-avatar avatar is-module-icon tide-extpic" data-tone="${esc(tone)}" aria-hidden="true"><svg class="tabler-icon tide-extpic-svg" aria-hidden="true" focusable="false"><use href="tabler-icons.svg#ti-${esc(iconId)}"></use></svg>${image}</span>`;
+  }
+
+  function syncModuleIconsFromFeed(feed) {
+    const doc = feed && feed.files ? feed.files['module-icons.json'] : null;
+    const icons = doc && typeof doc === 'object' && doc.icons && typeof doc.icons === 'object' && !Array.isArray(doc.icons)
+      ? doc.icons : null;
+    try { window.__KolaFlowModuleIcons = icons; } catch { /* 忽略 */ }
+  }
+
+  function syncExtIconImages(root) {
+    if (!root || typeof root.querySelectorAll !== 'function') return;
+    for (const img of root.querySelectorAll('img[data-ext-icon-image]')) {
+      if (img.complete && img.naturalWidth > 0) img.parentElement?.classList?.add('has-icon-img');
+    }
+  }
+
   function extConfigFilename(x) {
     const raw = String(x?.rawUrl || '').trim();
     if (raw) {
@@ -2211,7 +2244,7 @@
     return `
       <article class="ext-card card" data-ext-card-id="${esc(key)}" style="--ext-hue:${EXT_CATEGORY_HUE[cat] ?? 275}">
         <header class="ext-card-head">
-          ${extAvatar(x)}
+          ${extModuleIconMarkup(x)}
           <div class="ext-card-copy">
             <div class="ext-card-kicker">
               <span class="ext-cat badge">${esc(cat)}</span>
@@ -2523,7 +2556,7 @@
     const relation = externalRelationLabel(entry.relation);
     const itemId = extItemId(item);
     return `<button class="other-version-row" data-ext-version-id="${esc(itemId)}" data-ext-detail-id="${esc(itemId)}" type="button" aria-label="${esc(`${name}，作者 ${author || '未署名'}，版本 ${version || '未知'}，更新时间 ${updated}，实际能力未知，${relation}`)}">
-      ${extAvatar(item)}
+      ${extModuleIconMarkup(item)}
       <span class="other-version-copy">
         <span class="other-version-name">${esc(name)}</span>
         <span class="other-version-meta"><span class="other-version-author">${esc(author || '未署名')}</span> · 实际能力未知 · ${updated === '未知' ? '更新时间未知' : '更新 ' + esc(updated)}</span>
@@ -2681,7 +2714,8 @@
     extDetailTitleEl.textContent = ownName;
     extDetailSubEl.textContent = [`第三方 · ${originText}`, cat, version, updated !== '未知' ? '更新 ' + updated : '']
       .filter(Boolean).join(' · ');
-    extDetailAvatarEl.innerHTML = extAvatar(x);
+    extDetailAvatarEl.innerHTML = extModuleIconMarkup(x);
+    syncExtIconImages(extDetailAvatarEl);
     const authorMarkup = author
       ? `<button class="ext-author-link" type="button" data-explore-author="${esc(author)}" aria-label="查看作者 ${esc(author)} 的主页">${svgIcon('user', 'tabler-icon-sm')}<span>${esc(author)}</span></button>`
       : '<span class="ext-author-unknown">未署名</span>';
@@ -3001,6 +3035,7 @@
     if (matched.length) appendExtPage();
     else syncExtPageStatus();
     restoreExternalPage();
+    syncExtIconImages(extListEl);
     syncExtControls();
   }
 
@@ -3217,6 +3252,7 @@
           renderSyncStatusBar();
           if (idbCached.version?.manifestDigest && idbCached.meta) {
             window.KolaCatalogFeed = { version: idbCached.version, files: idbCached.meta, stale: true };
+            syncModuleIconsFromFeed(window.KolaCatalogFeed);
             window.dispatchEvent(new Event('kolaflow:catalog-update'));
           }
           if (!wasLoaded &&
@@ -3230,6 +3266,7 @@
                 extSnapshotStale = false;
                 extCatalogVersion = normalizeCatalogVersion(latest);
                 window.KolaCatalogFeed = { version: extCatalogVersion, files: idbCached.meta };
+                syncModuleIconsFromFeed(window.KolaCatalogFeed);
                 window.dispatchEvent(new Event('kolaflow:catalog-update'));
                 scheduleCatalogProbe();
                 renderSyncStatusBar();
@@ -3254,13 +3291,16 @@
         extCatalogVersion=list.catalogVersion||null;
         if(list.catalogMeta) {
           window.KolaCatalogFeed={version:extCatalogVersion,files:list.catalogMeta};
+          syncModuleIconsFromFeed(window.KolaCatalogFeed);
           window.dispatchEvent(new Event('kolaflow:catalog-update'));
         }else if(list.catalogVersion?.manifestDigest){
           // Preserve prior complete feed, explicitly mark that it is stale.
           if(window.KolaCatalogFeed)window.KolaCatalogFeed={...window.KolaCatalogFeed,stale:true};
+          syncModuleIconsFromFeed(window.KolaCatalogFeed);
           window.dispatchEvent(new Event('kolaflow:catalog-update'));
         }else if(window.KolaCatalogFeed){
           window.KolaCatalogFeed=null;
+          syncModuleIconsFromFeed(null);
           window.dispatchEvent(new Event('kolaflow:catalog-update'));
         }
         // A previously displayed detail must not retain revoked or changed raw actions.
@@ -3435,14 +3475,36 @@
     const btn = e.target.closest('[data-ext-install-id]');
     if (btn) openExternalInstall(extVisibleItems.get(btn.getAttribute('data-ext-install-id')), btn);
   });
+  extListEl.addEventListener('load', (event) => {
+    const img = event.target;
+    if (!(img instanceof HTMLImageElement) || !img.matches('[data-ext-icon-image]')) return;
+    if (img.naturalWidth > 0) img.parentElement?.classList?.add('has-icon-img');
+  }, true);
   extListEl.addEventListener('error', (event) => {
     const img = event.target;
-    if (!(img instanceof HTMLImageElement) || !img.matches('[data-ext-avatar-image]')) return;
+    if (!(img instanceof HTMLImageElement)) return;
+    if (img.matches('[data-ext-icon-image]')) {
+      img.parentElement?.classList?.remove('has-icon-img');
+      img.remove();
+      return;
+    }
+    if (!img.matches('[data-ext-avatar-image]')) return;
     img.remove();
+  }, true);
+  extDetailEl.addEventListener('load', (event) => {
+    const img = event.target;
+    if (!(img instanceof HTMLImageElement) || !img.matches('[data-ext-icon-image]')) return;
+    if (img.naturalWidth > 0) img.parentElement?.classList?.add('has-icon-img');
   }, true);
   extDetailEl.addEventListener('error', (event) => {
     const img = event.target;
-    if (!(img instanceof HTMLImageElement) || !img.matches('[data-ext-avatar-image]')) return;
+    if (!(img instanceof HTMLImageElement)) return;
+    if (img.matches('[data-ext-icon-image]')) {
+      img.parentElement?.classList?.remove('has-icon-img');
+      img.remove();
+      return;
+    }
+    if (!img.matches('[data-ext-avatar-image]')) return;
     img.remove();
   }, true);
   document.getElementById('ext-detail-close').addEventListener('click', closeExtDetail);

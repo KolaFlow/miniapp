@@ -87,7 +87,23 @@
   }
 
   const MAX_ALIAS_DEPTH = 8;
-  const OPTIONAL_META_FILES = Object.freeze(['aliases.json', 'provenance.json']);
+  const OPTIONAL_META_FILES = Object.freeze(['aliases.json', 'provenance.json', 'module-icons.json']);
+  const TRUSTED_ICON_HOSTS = new Set([
+    'raw.githubusercontent.com',
+    'is1-ssl.mzstatic.com',
+    'avatars.githubusercontent.com',
+    'cdn.jsdelivr.net',
+    'fastly.jsdelivr.net',
+    'gcore.jsdelivr.net'
+  ]);
+  const ALLOWED_ICON_IDS = new Set([
+    'shield-lock', 'sparkles', 'key', 'lock', 'player-play', 'device-tv', 'code', 'plug',
+    'brand-apple', 'message-circle', 'book', 'world', 'arrows-sort', 'wifi', 'activity',
+    'server', 'chart-bar', 'database', 'wallet', 'credit-card', 'brand-telegram',
+    'brand-github', 'brand-x', 'device-mobile', 'device-desktop', 'cloud-download',
+    'file-download', 'settings', 'package', 'tag', 'star'
+  ]);
+  const ALLOWED_ICON_TONES = new Set(['teal', 'blue', 'green', 'amber', 'plum']);
   const PROVENANCE_STATUSES = new Set([
     'verified',
     'verified-author',
@@ -114,6 +130,91 @@
       return normalizeProvenanceStatus(readString(sources[item.source], 'provenanceStatus'));
     }
     return 'unknown';
+  }
+
+  // 模块图标仅接受可信 HTTPS 图床：拒绝凭据、端口、控制字符与路径穿越。
+  function isTrustedIconUrl(rawUrl) {
+    if (typeof rawUrl !== 'string' || !rawUrl || rawUrl.length > 512) return false;
+    if (rawUrl !== rawUrl.trim()) return false;
+    if (UNSAFE_RELEASE_URL_CHAR_PATTERN.test(rawUrl) || /[\s\\]/.test(rawUrl)) return false;
+    if (/\/(?:\.|%2e){1,2}(?:\/|$)/i.test(rawUrl)) return false;
+    const match = /^https:\/\/([^/?#]+)(\/[^?#]*)?(?:\?[^#]*)?(?:#.*)?$/.exec(rawUrl);
+    if (!match) return false;
+    const authority = match[1];
+    if (authority.includes('@') || authority.includes(':')) return false;
+    if (!TRUSTED_ICON_HOSTS.has(authority.toLowerCase())) return false;
+    const path = match[2] || '';
+    return path.length > 1;
+  }
+
+  // 无图标映射时的确定性语义图标兜底，绝不回退到单字字母占位。
+  function defaultSemanticIcon(item) {
+    const source = item && typeof item === 'object' ? item : {};
+    const catId = String(source.categoryId || '').toLowerCase();
+    const cat = String(source.category || '').toLowerCase();
+    const caps = (Array.isArray(source.capabilities) ? source.capabilities : []).map(v => String(v).toLowerCase());
+    const tags = (Array.isArray(source.tags) ? source.tags : []).map(v => String(v).toLowerCase());
+    const name = String(source.name || '').toLowerCase();
+    const scope = catId + ' ' + cat;
+    if (/adblock|广告|去广告/.test(scope)) return { iconId: 'shield-lock', iconTone: 'green' };
+    if (/purify|净化/.test(scope)) return { iconId: 'sparkles', iconTone: 'teal' };
+    if (/解锁|unlock/.test(scope)) return { iconId: 'key', iconTone: 'amber' };
+    if (/流媒体|stream/.test(scope)) return { iconId: 'player-play', iconTone: 'plum' };
+    if (/apple|苹果/.test(scope)) return { iconId: 'brand-apple', iconTone: 'blue' };
+    if (/字幕|翻译|translat/.test(scope)) return { iconId: 'message-circle', iconTone: 'blue' };
+    if (/privacy|隐私/.test(scope)) return { iconId: 'lock', iconTone: 'teal' };
+    if (/network|网络优化|规则分流/.test(scope)) return { iconId: 'world', iconTone: 'plum' };
+    if (caps.includes('panel') || /panel|面板/.test(scope)) return { iconId: 'chart-bar', iconTone: 'blue' };
+    if (caps.includes('script') || /enhance|功能增强/.test(scope)) return { iconId: 'code', iconTone: 'teal' };
+    if (/广告|去广告|adblock|adguard/.test(name) || tags.some(t => /广告|adblock|去广告/.test(t))) return { iconId: 'shield-lock', iconTone: 'green' };
+    if (/解锁|会员|vip/.test(name)) return { iconId: 'key', iconTone: 'amber' };
+    if (/面板|panel/.test(name)) return { iconId: 'chart-bar', iconTone: 'blue' };
+    if (/字幕|翻译|translat/.test(name)) return { iconId: 'message-circle', iconTone: 'blue' };
+    if (/网络|wifi|dns|代理/.test(name)) return { iconId: 'wifi', iconTone: 'blue' };
+    if (/脚本|script/.test(name)) return { iconId: 'code', iconTone: 'teal' };
+    return { iconId: 'package', iconTone: 'teal' };
+  }
+
+  function iconEntryFor(item, iconsMap) {
+    if (!iconsMap || typeof iconsMap !== 'object' || Array.isArray(iconsMap)) return null;
+    const id = item && typeof item.id === 'string' ? item.id : '';
+    if (!id || !hasOwn(iconsMap, id)) return null;
+    const entry = iconsMap[id];
+    return entry && typeof entry === 'object' && !Array.isArray(entry) ? entry : null;
+  }
+
+  // 图标解析优先级：映射条目 > 条目自带字段 > 确定性语义兜底；任何非法值都被丢弃。
+  function resolveModuleIcon(item, iconsMap) {
+    const source = item && typeof item === 'object' ? item : {};
+    const fallback = defaultSemanticIcon(source);
+    const entry = iconEntryFor(source, iconsMap);
+    const entryUrl = entry && typeof entry.u === 'string' && isTrustedIconUrl(entry.u) ? entry.u : '';
+    const ownUrl = typeof source.icon === 'string' && isTrustedIconUrl(source.icon) ? source.icon : '';
+    const icon = entryUrl || ownUrl;
+    const entryId = entry && typeof entry.i === 'string' && ALLOWED_ICON_IDS.has(entry.i) ? entry.i : '';
+    const ownId = typeof source.iconId === 'string' && ALLOWED_ICON_IDS.has(source.iconId) ? source.iconId : '';
+    const iconId = entryId || ownId || fallback.iconId;
+    const entryTone = entry && typeof entry.t === 'string' && ALLOWED_ICON_TONES.has(entry.t) ? entry.t : '';
+    const ownTone = typeof source.iconTone === 'string' && ALLOWED_ICON_TONES.has(source.iconTone) ? source.iconTone : '';
+    const iconTone = entryTone || ownTone || fallback.iconTone;
+    return { icon, iconId, iconTone };
+  }
+
+  // 将 module-icons.json 的图标表挂载到外部目录条目；缺失条目回落语义图标。
+  function attachModuleIcons(list, iconsDoc) {
+    if (!Array.isArray(list)) return list;
+    const icons = iconsDoc && typeof iconsDoc === 'object' && !Array.isArray(iconsDoc) &&
+      iconsDoc.icons && typeof iconsDoc.icons === 'object' && !Array.isArray(iconsDoc.icons)
+      ? iconsDoc.icons : null;
+    for (const item of list) {
+      if (!item || typeof item !== 'object') continue;
+      const resolved = resolveModuleIcon({ ...item, icon: '', iconId: '', iconTone: '' }, icons);
+      if (resolved.icon) item.icon = resolved.icon;
+      else delete item.icon;
+      item.iconId = resolved.iconId;
+      item.iconTone = resolved.iconTone;
+    }
+    return list;
   }
 
   // 版本固定的索引可以折叠尚在分片中的旧条目。静态索引仍以存活 ID 为准。
@@ -225,6 +326,7 @@
       await Promise.all(Array.from({ length: Math.min(6, entries.length) }, read));
     }
     let list = normalizeExternalModules(pages.flat());
+    let iconsDoc = null;
     if (!list.length || list.some(x => !x.id || x.source === SOURCE)) throw Error('invalid catalog');
     const tombstones = index.revokedModuleIds ?? [];
     if (!Array.isArray(tombstones) || tombstones.some(id => typeof id !== 'string' || !ID_PATTERN.test(id))) {
@@ -283,6 +385,7 @@
           }
         }));
       }
+      iconsDoc = optionalMeta['module-icons.json'] || null;
       const provenance = optionalMeta['provenance.json'];
       if (provenance && typeof provenance === 'object' && !Array.isArray(provenance)) {
         for (const item of list) {
@@ -305,6 +408,7 @@
       const latest=await get('/catalog/version');
       if(latest.manifestDigest!==digest||latest.generation!==index.generation)throw Error('catalog generation changed');
     }
+    attachModuleIcons(list, iconsDoc);
     Object.defineProperty(list,'catalogVersion',{value:{manifestDigest:digest||null,generation:index.generation||0,snapshotVersion:index.snapshotVersion}});
     return list;
   }
@@ -392,6 +496,15 @@
       if (readField(raw, 'experimental') === true) out.experimental = true;
       if (firstSeen) out.firstSeenAt = firstSeen;
       if (published) out.publishedAt = published;
+      if (fromCache) {
+        // IndexedDB 暖启动沿用已挂载图标，并重新按可信白名单校验。
+        const cachedIcon = readField(raw, 'icon');
+        if (typeof cachedIcon === 'string' && isTrustedIconUrl(cachedIcon)) out.icon = cachedIcon;
+        const cachedIconId = readField(raw, 'iconId');
+        if (typeof cachedIconId === 'string' && ALLOWED_ICON_IDS.has(cachedIconId)) out.iconId = cachedIconId;
+        const cachedIconTone = readField(raw, 'iconTone');
+        if (typeof cachedIconTone === 'string' && ALLOWED_ICON_TONES.has(cachedIconTone)) out.iconTone = cachedIconTone;
+      }
 
       records.push({ out, key, trusted });
     }
@@ -1215,7 +1328,11 @@
     riskBadgesOf,
     canonicalAppId,
     groupCatalogVariants,
-    moduleVersionBadge
+    moduleVersionBadge,
+    isTrustedIconUrl,
+    defaultSemanticIcon,
+    resolveModuleIcon,
+    attachModuleIcons
   });
   if (typeof window !== 'undefined') window.KolaCatalog = api;
 })();

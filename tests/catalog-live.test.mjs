@@ -378,10 +378,25 @@ test('active 冷启动 loadIfNeeded 触发外部目录加载并最终渲染事�
   const html = h.document.getElementById('catalog-updates-panel').innerHTML;
   assert.ok(html.includes('Alpha') && html.includes('Beta'));
   assert.ok(!html.includes('正在读取目录同步状态'));
-  assert.ok(html.includes('脚本链接检查') && html.includes('规则集索引'));
-  assert.ok(html.includes('仅看失联'));
+  assert.ok(html.includes('脚本链接检查'));
+  assert.ok(!html.includes('规则集索引'), '规则集索引应已移至规则集 Tab');
+  assert.ok(!html.includes('仅看失联'), 'deadCount 为 0 时不展示无效失联筛选按钮');
   assert.equal(h.document.getElementById('home-hero-title').textContent, '2 模块 · 42 规则集');
   assert.ok(h.document.getElementById('home-recent-list').innerHTML.includes('Alpha'));
+
+  // 切到规则集 Tab 后，规则集索引卡片出现在顶部；关注更新面板仅在关注 Tab 可见。
+  const tabButtons = () => h.document.getElementById('catalog-updates-panel').querySelectorAll('[data-cu-tab]');
+  const rsTab = tabButtons().find((b) => b.getAttribute('data-cu-tab') === 'rulesets');
+  assert.ok(rsTab);
+  rsTab.click();
+  assert.ok(h.document.getElementById('catalog-updates-panel').innerHTML.includes('规则集索引'));
+  assert.equal(h.document.getElementById('shelf-updates').hidden, true);
+  const followTab = tabButtons().find((b) => b.getAttribute('data-cu-tab') === 'following');
+  followTab.click();
+  assert.equal(h.document.getElementById('shelf-updates').hidden, false);
+  const surgeTab = tabButtons().find((b) => b.getAttribute('data-cu-tab') === 'surge');
+  surgeTab.click();
+  assert.equal(h.document.getElementById('shelf-updates').hidden, true);
 });
 
 test('冷启动 + meta 持续 503：更新面板进入可重试错误态而非永久 loading，模块目录仍完整可用；恢复后重试成功', async () => {
@@ -589,7 +604,7 @@ test('applyCatalogFeed 合并保护：精简或显式 null 的 status.json 保�
 
   assert.equal(h.document.getElementById('home-hero-title').textContent, '2 模块 · 42 规则集');
   const html = h.document.getElementById('catalog-updates-panel').innerHTML;
-  assert.ok(html.includes('脚本链接检查') && html.includes('规则集索引'));
+  assert.ok(html.includes('脚本链接检查') && !html.includes('规则集索引'));
   assert.ok(html.includes('失联 2'));
 });
 
@@ -943,4 +958,76 @@ test('IndexedDB 热启动保留 converted-hold 与 moduleAliases（fromCache: tr
   assert.deepEqual(Array.from(warmList.find((x) => x.id === 'src1:mod-a')?.moduleAliases || []), ['src1:old-a']);
   assert.equal(warm.fetchCalls.filter((c) => c.pathname === '/catalog/index').length, 0);
   assert.equal(warm.fetchCalls.filter((c) => c.pathname === '/catalog/bundle').length, 0);
+});
+
+test('脚本链接检查状态点：近期成功且 ok > 0 即使有失联仍为绿点，过期或 ok=0 才亮黄', () => {
+  const h = createHarness({ routes: {} });
+  const baseFiles = Object.fromEntries(Object.entries(buildFixture().meta).map(([k, v]) => [k, JSON.parse(v)]));
+  const recentIso = new Date(Date.now() - 3600 * 1000).toISOString();
+  const staleIso = new Date(Date.now() - 10 * 24 * 3600 * 1000).toISOString();
+
+  h.window.KolaFlowHomeFeed.applyCatalogFeed({
+    version: { manifestDigest: 'a'.repeat(64) },
+    files: { ...baseFiles, 'status.json': { ...baseFiles['status.json'], linkCheck: { lastSuccessAt: recentIso, probed: 100, ok: 80, dead: 20, unknown: 0 } } },
+    stale: false,
+  });
+  let html = h.document.getElementById('catalog-updates-panel').innerHTML;
+  const recentCard = html.slice(html.indexOf('脚本链接检查'), html.indexOf('脚本链接检查') + 220);
+  assert.ok(recentCard.includes('cu-dot"') && !recentCard.includes('is-warn'), '近期有可达脚本时应为绿点');
+
+  h.window.KolaFlowHomeFeed.applyCatalogFeed({
+    version: { manifestDigest: 'a'.repeat(64) },
+    files: { ...baseFiles, 'status.json': { ...baseFiles['status.json'], linkCheck: { lastSuccessAt: staleIso, probed: 100, ok: 80, dead: 20, unknown: 0 } } },
+    stale: false,
+  });
+  html = h.document.getElementById('catalog-updates-panel').innerHTML;
+  const staleCard = html.slice(html.indexOf('脚本链接检查'), html.indexOf('脚本链接检查') + 220);
+  assert.ok(staleCard.includes('cu-dot is-warn'), '过期时应亮黄');
+});
+
+test('模块更新：added 按 detectedAt 归入当天，同名移除条目附带文件名区分', () => {
+  const h = createHarness({ routes: {} });
+  const baseFiles = Object.fromEntries(Object.entries(buildFixture().meta).map(([k, v]) => [k, JSON.parse(v)]));
+  const events = [
+    {
+      id: 'nsringo-tvkit:iringo.tvkit',
+      kind: 'added',
+      name: 'TVKit',
+      updatedAt: '2026-12-11',
+      detectedAt: '2026-12-28T09:05:42Z',
+      rawUrl: 'https://github.com/NSRingo/TVKit/releases/latest/download/iRingo.TVKit.sgmodule',
+    },
+    {
+      id: 'nsringo-tvkit:archive--apple_tv',
+      kind: 'removed',
+      name: 'Enable Apple TV',
+      detectedAt: '2026-12-28T09:05:42Z',
+      rawUrl: 'https://raw.githubusercontent.com/NSRingo/TVKit/main/archive/modules/Apple_TV.sgmodule',
+    },
+    {
+      id: 'nsringo-tvkit:archive--apple_tv_beta',
+      kind: 'removed',
+      name: 'Enable Apple TV',
+      detectedAt: '2026-12-28T09:05:42Z',
+      rawUrl: 'https://raw.githubusercontent.com/NSRingo/TVKit/main/archive/modules/Apple_TV.beta.sgmodule',
+    },
+  ];
+  h.window.KolaFlowHomeFeed.applyCatalogFeed({
+    version: { manifestDigest: 'a'.repeat(64) },
+    files: { ...baseFiles, 'changelog.json': { events } },
+    stale: false,
+  });
+  const html = h.document.getElementById('catalog-updates-panel').innerHTML;
+  assert.ok(html.includes('2026.12.28') && !html.includes('2026.12.11'), 'added 应按 detectedAt 归入当天');
+  assert.ok(html.includes('同步收录'));
+  assert.ok(html.includes('Apple_TV') && html.includes('Apple_TV.beta'), '同名条目应渲染文件名区分徽章');
+});
+
+test('sync-status-bar 合并为「模块库」+「Surge 日志」，不再突出双库文案', async () => {
+  const fx = buildFixture();
+  const h = createHarness({ routes: activeRoutes(fx).routes });
+  await h.window.KolaEnsureExternal();
+  const barHtml = h.document.getElementById('sync-status-bar').innerHTML;
+  assert.ok(barHtml.includes('模块库') && barHtml.includes('Surge 日志'));
+  assert.ok(!barHtml.includes('自研库') && !barHtml.includes('外部库'));
 });

@@ -676,11 +676,11 @@
       return `<div class="tide-skeleton tide-loading" role="status" aria-live="polite">
         <div class="tide-skeleton-row"><span class="tide-skeleton-bar tide-skeleton-icon" aria-hidden="true"></span><span class="tide-skeleton-lines" aria-hidden="true"><span class="tide-skeleton-bar is-title"></span><span class="tide-skeleton-bar is-sub"></span></span></div>
         <div class="tide-skeleton-row"><span class="tide-skeleton-bar tide-skeleton-icon" aria-hidden="true"></span><span class="tide-skeleton-lines" aria-hidden="true"><span class="tide-skeleton-bar is-title"></span><span class="tide-skeleton-bar is-sub"></span></span></div>
-        <div class="tide-skeleton-status">${icon('loader-2', 'tabler-icon-sm')}<span>外部库加载中…</span></div>
+        <div class="tide-skeleton-status">${icon('loader-2', 'tabler-icon-sm')}<span>模块目录加载中…</span></div>
       </div>`;
     }
     if (!st.loaded && st.failed) {
-      return `<div class="tide-error" role="alert"><span>外部模块索引加载失败，请检查网络后重试</span><button class="link tide-link" type="button" data-explore-retry>重试</button></div>`;
+      return `<div class="tide-error" role="alert"><span>模块索引加载失败，请检查网络后重试</span><button class="link tide-link" type="button" data-explore-retry>重试</button></div>`;
     }
     if (st.stale) {
       return `<div class="tide-note tide-stale" role="status"><span>索引刷新失败，当前显示离线缓存</span><button class="link tide-link" type="button" data-explore-retry>重试</button></div>`;
@@ -745,8 +745,8 @@
           const ownCount = all.own.filter((m) => topic.own(m)).length;
           const extCount = st.loaded ? all.external.filter((x) => topic.external(x)).length : 0;
           const countText = st.loaded
-            ? `自研 ${ownCount} · 外部 ${extCount}`
-            : (!st.failed ? `自研 ${ownCount} · 外部加载中` : `自研 ${ownCount} · 外部暂不可用`);
+            ? `${ownCount + extCount} 个模块`
+            : (!st.failed ? `${ownCount} 个模块 · 目录加载中` : `${ownCount} 个模块 · 目录暂不可用`);
           return `<button class="tide-topic-card" type="button" data-explore-topic="${esc(topic.id)}">
             <span class="tile">${icon(topic.icon)}</span>
             <span class="tide-topic-card-copy"><strong>${esc(topic.name)}</strong><span class="meta">${esc(topic.dek)}</span><span class="meta">${esc(countText)}</span></span>
@@ -769,8 +769,8 @@
 
   function appCountsText(own, same, related) {
     return [
-      own.length ? `自研 ${own.length}` : '',
-      same.length ? `外部同类 ${same.length}` : '',
+      own.length ? `KolaFlow ${own.length}` : '',
+      same.length ? `同类 ${same.length}` : '',
       related.length ? `相关功能（非替代） ${related.length}` : '',
     ].filter(Boolean).join(' · ');
   }
@@ -790,7 +790,7 @@
       const directExt = new Set(Array.isArray(result.external) ? result.external : []);
       const ownHits = own.filter((m) => directOwn.has(m)).length;
       const extHits = [...same, ...related].filter((x) => directExt.has(x)).length;
-      const directText = `直接命中：自研 ${ownHits} · 外部 ${extHits}`;
+      const directText = `直接命中 ${ownHits + extHits} 项`;
       const collectedText = `应用收录：${counts || '暂无已核定模块'}`;
       return `<article class="tide-app-card tide-app-summary">
         <button class="tide-app-head" type="button" data-explore-app="${esc(appId)}" aria-label="查看应用 ${esc(name)}：${esc(directText)}；${esc(collectedText)}">
@@ -818,8 +818,8 @@
         <span class="meta">${esc(counts || '暂无已核定模块')}</span>
         ${icon('chevron-right')}
       </button>
-      ${group('自研模块', '自研', own, ownRow, APP_CHILD_LIMIT)}
-      ${group('同类模块', '外部同类', same, (x) => extRow(x, index, { hideOwners: true }), APP_CHILD_LIMIT, '同 App、同主要功能；仅作对照。')}
+      ${group('KolaFlow 模块', 'KolaFlow', own, ownRow, APP_CHILD_LIMIT)}
+      ${group('同类模块', '同类模块', same, (x) => extRow(x, index, { hideOwners: true }), APP_CHILD_LIMIT, '同 App、同主要功能；仅作对照。')}
       ${group('相关模块', '相关功能（非替代）', related, (x) => extRow(x, index, { hideOwners: true }), APP_CHILD_LIMIT, '功能相关但不是直接替代品。')}
     </article>`;
   }
@@ -884,13 +884,10 @@
     const name = String(author.name || '').trim();
     if (!name) return '';
     const modules = Array.isArray(author.modules) ? author.modules : [];
-    const ownCount = modules.filter((m) => !isExternalModule(m)).length;
-    const extCount = modules.length - ownCount;
-    const counts = [ownCount ? `自研 ${ownCount}` : '', extCount ? `外部 ${extCount}` : ''].filter(Boolean).join(' · ');
     const st = externalStatus();
     const summary = modules.length
-      ? `${modules.length} 个模块${counts ? ' · ' + counts : ''}`
-      : (!st.loaded && st.pending ? '外部库加载中…' : (!st.loaded && st.failed ? '外部库暂不可用' : '0 个模块'));
+      ? `${modules.length} 个模块`
+      : (!st.loaded && st.pending ? '模块目录加载中…' : (!st.loaded && st.failed ? '模块目录暂不可用' : '0 个模块'));
     const initialRaw = name.replace(/^@+/, '').trim();
     const initial = (Array.from(initialRaw)[0] || '?').toUpperCase();
     let hash = 0;
@@ -991,14 +988,14 @@
     if (state.kind === 'apps') {
       const apps = all.apps;
       if (!apps.length) {
-        return statusNote() + `<div class="empty tide-empty">${icon('search')}<h3>还没有可浏览的应用</h3><p class="intro">${st.pending && !st.loaded ? '外部库加载中，稍候会自动出现。' : '目录中暂无已核定的应用分组。'}</p></div>`;
+        return statusNote() + `<div class="empty tide-empty">${icon('search')}<h3>还没有可浏览的应用</h3><p class="intro">${st.pending && !st.loaded ? '模块目录加载中，稍候会自动出现。' : '目录中暂无已核定的应用分组。'}</p></div>`;
       }
       return statusNote() + renderAppsList(apps, index, state.limit);
     }
     if (state.kind === 'authors') {
       const authors = all.authors;
       if (!authors.length) {
-        return statusNote() + `<div class="empty tide-empty">${icon('users')}<h3>还没有作者条目</h3><p class="intro">${st.pending && !st.loaded ? '外部库加载中，稍候会自动出现。' : '目录中暂无署名作者。'}</p></div>`;
+        return statusNote() + `<div class="empty tide-empty">${icon('users')}<h3>还没有作者条目</h3><p class="intro">${st.pending && !st.loaded ? '模块目录加载中，稍候会自动出现。' : '目录中暂无署名作者。'}</p></div>`;
       }
       return statusNote() + renderAuthorsList(authors, state.limit);
     }
@@ -1107,10 +1104,10 @@
     const st = externalStatus();
     const suggestions = renderSuggestions(all, getIndex(), state.limit);
     if (!st.loaded && st.pending) {
-      return `<div class="empty tide-empty" role="status">${icon('loader-2')}<h3>正在搜索「${esc(q)}」…</h3><p class="intro">自研库已完成检索，外部库加载中，完成后会自动补全结果。</p></div>${suggestions}`;
+      return `<div class="empty tide-empty" role="status">${icon('loader-2')}<h3>正在搜索「${esc(q)}」…</h3><p class="intro">正在补全目录检索结果，请稍候。</p></div>${suggestions}`;
     }
     if (!st.loaded && st.failed) {
-      return `<div class="empty error-state tide-empty" role="alert">${icon('alert-circle')}<h3>外部模块索引加载失败，搜索暂不完整</h3><p class="intro">无法读取外部模块索引，请检查网络后重试；暂时不能确认「${esc(q)}」在外部库中是否有匹配结果。</p><button class="link tide-link" type="button" data-explore-retry>重试</button></div>${suggestions}`;
+      return `<div class="empty error-state tide-empty" role="alert">${icon('alert-circle')}<h3>模块索引加载失败，搜索暂不完整</h3><p class="intro">无法读取模块索引，请检查网络后重试；暂时不能确认「${esc(q)}」是否有更多匹配结果。</p><button class="link tide-link" type="button" data-explore-retry>重试</button></div>${suggestions}`;
     }
     if (st.stale) {
       return `<div class="empty tide-empty tide-stale" role="status">${icon('search')}<h3>离线缓存未找到「${esc(q)}」的匹配结果</h3><p class="intro">外部索引刷新失败，当前只检索已缓存的条目；重试后可补全最新结果。</p><button class="link tide-link" type="button" data-explore-retry>重试</button></div>${suggestions}`;
@@ -1173,10 +1170,10 @@
       <header class="tide-detail-head">
         <div><h1>${esc(app.name || key)}</h1><p class="meta">${esc(counts || '暂无已核定模块')}</p></div>
       </header>
-      <p class="tide-app-scope">应用收录范围：自研、外部同类与相关功能（非替代）分组展示；相关功能只是功能相关，不是替代品。</p>
+      <p class="tide-app-scope">应用收录范围：同类模块与相关功能（非替代）分组展示；相关功能只是功能相关，不是替代品。</p>
       ${statusNote()}
-      ${own.length ? `<div class="tide-subgroup"><h3>自研 <span>${own.length}</span></h3><div class="tide-items">${own.slice(0, state.limit).map(ownRow).join('')}</div>${own.length > state.limit ? moreButton(own.length - state.limit) : ''}</div>` : ''}
-      ${same.length ? `<div class="tide-subgroup"><h3>外部同类 <span>${same.length}</span></h3><p class="tide-subgroup-note">同 App、同主要功能；仅作对照。</p><div class="tide-items">${same.slice(0, state.limit).map((x) => extRow(x, index, { hideOwners: true })).join('')}</div>${same.length > state.limit ? moreButton(same.length - state.limit) : ''}</div>` : ''}
+      ${own.length ? `<div class="tide-subgroup"><h3>KolaFlow <span>${own.length}</span></h3><div class="tide-items">${own.slice(0, state.limit).map(ownRow).join('')}</div>${own.length > state.limit ? moreButton(own.length - state.limit) : ''}</div>` : ''}
+      ${same.length ? `<div class="tide-subgroup"><h3>同类模块 <span>${same.length}</span></h3><p class="tide-subgroup-note">同 App、同主要功能；仅作对照。</p><div class="tide-items">${same.slice(0, state.limit).map((x) => extRow(x, index, { hideOwners: true })).join('')}</div>${same.length > state.limit ? moreButton(same.length - state.limit) : ''}</div>` : ''}
       ${related.length ? `<div class="tide-subgroup"><h3>相关功能（非替代） <span>${related.length}</span></h3><p class="tide-subgroup-note">功能相关但不是直接替代品。</p><div class="tide-items">${related.slice(0, state.limit).map((x) => extRow(x, index, { hideOwners: true })).join('')}</div>${related.length > state.limit ? moreButton(related.length - state.limit) : ''}</div>` : ''}
       ${!own.length && !same.length && !related.length ? emptyMarkup('这个应用暂无可展示模块') : ''}`;
   }
@@ -1281,12 +1278,12 @@
     return `${backMarkup('返回')}
       <header class="tide-detail-head"><div><h1>${esc(label)}</h1><p class="meta">${esc(kind === 'favs' ? '收藏的模块统一在此查看' : '按书架记录展示，不伪造数量')}</p></div></header>
       ${statusNote()}
-      ${pendingExt ? `<div class="tide-note tide-loading" role="status">${icon('loader-2', 'tabler-icon-sm')}<span>外部库加载中，部分条目稍后出现…</span></div>` : ''}
-      ${failedExt ? `<div class="tide-error" role="alert"><span>外部索引加载失败，部分外部条目暂时无法显示</span><button class="link tide-link" type="button" data-explore-retry>重试</button></div>` : ''}
+      ${pendingExt ? `<div class="tide-note tide-loading" role="status">${icon('loader-2', 'tabler-icon-sm')}<span>模块目录加载中，部分条目稍后出现…</span></div>` : ''}
+      ${failedExt ? `<div class="tide-error" role="alert"><span>模块索引加载失败，部分条目暂时无法显示</span><button class="link tide-link" type="button" data-explore-retry>重试</button></div>` : ''}
       ${st.loaded && missingExternal.length ? `<div class="tide-note" role="status">${missingExternal.length} 条旧记录暂未匹配到可靠来源，已保留。</div>` : ''}
       ${body}
       ${moreButton(remaining)}
-      ${!resolved.length && !missingExternal.length && !pendingExt ? emptyMarkup(kind === 'favs' ? '还没有收藏' : kind === 'history' ? '还没有查看记录' : kind === 'updates' ? '关注的模块暂时没有更新' : '这里还是空的', kind === 'favs' ? '用书签按钮收藏模块，自研与外部会一起出现在这里。' : kind === 'updates' ? '关注模块出现新版本后，这里会提示版本变化。' : kind === 'history' ? '成功打开模块详情后，最近浏览会记录在这里。' : '浏览模块或关注作者后，记录会出现在这里。') : ''}`;
+      ${!resolved.length && !missingExternal.length && !pendingExt ? emptyMarkup(kind === 'favs' ? '还没有收藏' : kind === 'history' ? '还没有查看记录' : kind === 'updates' ? '关注的模块暂时没有更新' : '这里还是空的', kind === 'favs' ? '用书签按钮收藏模块，收藏的模块会汇总在这里。' : kind === 'updates' ? '关注模块出现新版本后，这里会提示版本变化。' : kind === 'history' ? '成功打开模块详情后，最近浏览会记录在这里。' : '浏览模块或关注作者后，记录会出现在这里。') : ''}`;
   }
 
   function renderAuthorsFollowed(index) {

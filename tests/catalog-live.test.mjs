@@ -163,7 +163,48 @@ function buildFixture({ digest = 'a'.repeat(64), generation = 7, snapshotVersion
   return { digest, generation, snapshotVersion, index, indexText: JSON.stringify(index), shardText, meta };
 }
 
-function createHarness({ routes = {}, apiBase = '', qaToken = '', uid = 'userA', pageOrigin = 'https://app.test', telegramUid = '' } = {}) {
+function createMemoryIndexedDB(initial = new Map()) {
+  const stores = new Map([['kv', initial]]);
+  function makeReq(executor) {
+    const req = { result: undefined, error: null, onsuccess: null, onerror: null, onupgradeneeded: null, onblocked: null };
+    queueMicrotask(() => executor(req));
+    return req;
+  }
+  const db = {
+    objectStoreNames: { contains: (name) => stores.has(name) },
+    createObjectStore: (name) => { if (!stores.has(name)) stores.set(name, new Map()); },
+    close: noop,
+    transaction: (storeName) => {
+      const map = stores.get(storeName);
+      const tx = { oncomplete: null, onerror: null, onabort: null };
+      tx.objectStore = () => ({
+        get: (key) => makeReq((req) => {
+          req.result = map.has(key) ? structuredClone(map.get(key)) : undefined;
+          req.onsuccess?.({ target: req });
+        }),
+        put: (val, key) => makeReq((req) => {
+          map.set(key, structuredClone(val));
+          req.result = key;
+          req.onsuccess?.({ target: req });
+          tx.oncomplete?.({ target: tx });
+        }),
+      });
+      return tx;
+    },
+  };
+  return {
+    data: initial,
+    api: {
+      open: () => makeReq((req) => {
+        req.result = db;
+        if (!stores.has('kv')) req.onupgradeneeded?.({ target: req });
+        req.onsuccess?.({ target: req });
+      }),
+    },
+  };
+}
+
+function createHarness({ routes = {}, apiBase = '', qaToken = '', uid = 'userA', pageOrigin = 'https://app.test', telegramUid = '', indexedDB = undefined } = {}) {
   const els = new Map();
   const document = {
     readyState: 'loading',
@@ -267,6 +308,7 @@ function createHarness({ routes = {}, apiBase = '', qaToken = '', uid = 'userA',
     initData: 'synthetic-init-data', initDataUnsafe: { user: { id: telegramUid } },
     ready: noop, expand: noop, onEvent: noop,
   } };
+  if (indexedDB) sandbox.indexedDB = indexedDB;
   sandbox.window = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(sources.core, sandbox, { filename: 'catalog-core.js' });
@@ -754,4 +796,151 @@ test('已验证非会员会话（whitelisted=false）仍可探测 /catalog/versi
   assert.ok(versionCalls.length >= 1, '非会员已登录会话应请求 /catalog/version');
   assert.equal(h.window.KolaCatalogProbe.state().delay, 60000);
   assert.equal(h.window.KolaCatalogProbe.state().version.snapshotVersion, 'static-snap');
+});
+
+function buildBundleFixture({ digest = 'a'.repeat(64), generation = 7, snapshotVersion = 'snap-b1' } = {}) {
+  const base = buildFixture({ digest, generation, snapshotVersion });
+  const shardObj = JSON.parse(base.shardText);
+  const bundleText = JSON.stringify({ v: 1, shards: [shardObj] });
+  const metaFilesObj = Object.fromEntries(Object.entries(base.meta).map(([k, v]) => [k, JSON.parse(v)]));
+  const metaBundleText = JSON.stringify({ v: 1, files: metaFilesObj });
+  const index = {
+    ...base.index,
+    bundleSha256: sha256hex(bundleText),
+    metaBundleSha256: sha256hex(metaBundleText),
+  };
+  return {
+    ...base,
+    index,
+    indexText: JSON.stringify(index),
+    bundleText,
+    metaBundleText,
+  };
+}
+
+function bundleRoutes(fx) {
+  return {
+    '/catalog/index': () => response(fx.indexText),
+    '/catalog/bundle': () => response(fx.bundleText),
+    '/catalog/meta-bundle': () => response(fx.metaBundleText),
+    '/catalog/version': () => response(
+      { schemaVersion: 1, snapshotVersion: fx.snapshotVersion, manifestDigest: fx.digest, generation: fx.generation },
+      200,
+      { ETag: '"bundle-etag"' },
+    ),
+    '/catalog/health': () => response({ error: 'unauthorized' }, 401),
+  };
+}
+
+test('IndexedDB 冷启动写入缓存与元数据，且 digest 请求使用 cache=default、可变端点保持 no-store', async () => {
+  const fx = buildBundleFixture();
+  const idb = createMemoryIndexedDB();
+  const h = createHarness({ routes: bundleRoutes(fx), indexedDB: idb.api });
+
+  const list = await h.window.KolaEnsureExternal();
+  assert.equal(list.length, 2);
+  await flushAsync(8);
+
+  const saved = idb.data.get('ext:catalog:v5');
+  assert.ok(saved, '冷启动后应写入 IndexedDB');
+  assert.equal(saved.v, 5);
+  assert.equal(saved.d.length, 2);
+  assert.equal(saved.version.manifestDigest, fx.digest);
+  assert.equal(saved.version.generation, fx.generation);
+  assert.ok(saved.meta && saved.meta['status.json']);
+
+  const byPath = new Map(h.fetchCalls.map((c) => [c.pathname, c.opts.cache]));
+  assert.equal(byPath.get('/catalog/index'), 'no-store');
+  assert.equal(byPath.get('/catalog/version'), 'no-store');
+  assert.equal(byPath.get('/catalog/bundle'), 'default');
+  assert.equal(byPath.get('/catalog/meta-bundle'), 'default');
+});
+
+test('IndexedDB 热启动版本未变时秒开渲染，仅请求 /catalog/version（0 index / 0 bundle）', async () => {
+  const fx = buildBundleFixture();
+  const idb = createMemoryIndexedDB();
+  const cold = createHarness({ routes: bundleRoutes(fx), indexedDB: idb.api });
+  await cold.window.KolaEnsureExternal();
+  await flushAsync(8);
+
+  const warm = createHarness({ routes: bundleRoutes(fx), indexedDB: idb.api });
+  const warmList = await warm.window.KolaEnsureExternal();
+  assert.equal(warmList.length, 2);
+  assert.equal(warm.window.__tideHost.externalState().loaded, true);
+  assert.equal(warm.window.__tideHost.externalState().stale, false);
+  assert.equal(warm.window.KolaCatalogFeed.version.manifestDigest, fx.digest);
+  assert.equal(warm.window.KolaCatalogFeed.stale, undefined);
+
+  const catalogPaths = warm.fetchCalls
+    .filter((c) => c.pathname.startsWith('/catalog/') && c.pathname !== '/catalog/health')
+    .map((c) => c.pathname);
+  assert.deepEqual(catalogPaths, ['/catalog/version']);
+  assert.equal(warm.fetchCalls.filter((c) => c.pathname === '/catalog/index').length, 0);
+  assert.equal(warm.fetchCalls.filter((c) => c.pathname === '/catalog/bundle').length, 0);
+  assert.equal(warm.fetchCalls.filter((c) => c.pathname.startsWith('/catalog/meta')).length, 0);
+});
+
+test('IndexedDB 热启动检测到新一代或回滚到 shadow 时拉取全量并原子更新缓存', async () => {
+  const fx1 = buildBundleFixture({ digest: 'a'.repeat(64), generation: 7, snapshotVersion: 'snap-1' });
+  const idb = createMemoryIndexedDB();
+  const cold = createHarness({ routes: bundleRoutes(fx1), indexedDB: idb.api });
+  await cold.window.KolaEnsureExternal();
+  await flushAsync(8);
+
+  const fx2 = buildBundleFixture({ digest: 'c'.repeat(64), generation: 8, snapshotVersion: 'snap-2' });
+  const warmUpgrade = createHarness({ routes: bundleRoutes(fx2), indexedDB: idb.api });
+  const upgraded = await warmUpgrade.window.KolaEnsureExternal();
+  await flushAsync(8);
+  assert.equal(upgraded.length, 2);
+  assert.ok(warmUpgrade.fetchCalls.some((c) => c.pathname === '/catalog/index'));
+  assert.ok(warmUpgrade.fetchCalls.some((c) => c.pathname === '/catalog/bundle'));
+  assert.equal(warmUpgrade.window.KolaCatalogFeed.version.manifestDigest, fx2.digest);
+  assert.equal(idb.data.get('ext:catalog:v5').version.generation, 8);
+  assert.equal(idb.data.get('ext:catalog:v5').version.manifestDigest, fx2.digest);
+
+  const shadowFx = buildFixture({ active: false, snapshotVersion: 'shadow-snap' });
+  const shadowRoutes = activeRoutes(shadowFx).routes;
+  shadowRoutes['/catalog/version'] = () => response({
+    schemaVersion: 1, snapshotVersion: 'shadow-snap', manifestDigest: null, generation: 0,
+  });
+  const warmRollback = createHarness({ routes: shadowRoutes, indexedDB: idb.api });
+  const rolledBack = await warmRollback.window.KolaEnsureExternal();
+  await flushAsync(8);
+  assert.equal(rolledBack.length, 2);
+  assert.ok(warmRollback.fetchCalls.some((c) => c.pathname === '/catalog/index'));
+  assert.equal(warmRollback.window.KolaCatalogFeed, null);
+  assert.equal(idb.data.get('ext:catalog:v5').version.manifestDigest, null);
+  assert.equal(idb.data.get('ext:catalog:v5').version.generation, 0);
+  assert.equal(idb.data.get('ext:catalog:v5').meta, null);
+});
+
+test('IndexedDB 热启动保留 converted-hold 与 moduleAliases（fromCache: true）', async () => {
+  const base = buildBundleFixture({ digest: 'd'.repeat(64), generation: 9, snapshotVersion: 'snap-hold' });
+  const shardObj = JSON.parse(base.shardText);
+  // 增加一个被 aliases 折叠的旧条目，并把 src1:mod-b 标记为 converted-hold
+  const aliasRow = ['src1:old-a', 'src1', 'approved', 'active', 'OldA', 'https://raw.githubusercontent.com/o/r/main/old-a.sgmodule', 'old alias', 'AuthorA', 'Rule'];
+  shardObj.rows.push(aliasRow);
+  const bundleText = JSON.stringify({ v: 1, shards: [shardObj] });
+  const index = {
+    ...base.index,
+    shards: [{ ...base.index.shards[0], count: shardObj.rows.length }],
+    moduleAliases: { 'src1:old-a': 'src1:mod-a' },
+    heldModuleIds: ['src1:mod-b'],
+    bundleSha256: sha256hex(bundleText),
+  };
+  const fx = { ...base, index, indexText: JSON.stringify(index), bundleText };
+  const idb = createMemoryIndexedDB();
+
+  const cold = createHarness({ routes: bundleRoutes(fx), indexedDB: idb.api });
+  const coldList = await cold.window.KolaEnsureExternal();
+  await flushAsync(8);
+  assert.equal(coldList.find((x) => x.id === 'src1:mod-b')?.provenanceStatus, 'converted-hold');
+  assert.deepEqual(Array.from(coldList.find((x) => x.id === 'src1:mod-a')?.moduleAliases || []), ['src1:old-a']);
+
+  const warm = createHarness({ routes: bundleRoutes(fx), indexedDB: idb.api });
+  const warmList = await warm.window.KolaEnsureExternal();
+  assert.equal(warmList.find((x) => x.id === 'src1:mod-b')?.provenanceStatus, 'converted-hold');
+  assert.deepEqual(Array.from(warmList.find((x) => x.id === 'src1:mod-a')?.moduleAliases || []), ['src1:old-a']);
+  assert.equal(warm.fetchCalls.filter((c) => c.pathname === '/catalog/index').length, 0);
+  assert.equal(warm.fetchCalls.filter((c) => c.pathname === '/catalog/bundle').length, 0);
 });

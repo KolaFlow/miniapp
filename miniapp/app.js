@@ -1915,6 +1915,98 @@
     lsSet(EXT_CACHE_KEY, JSON.stringify({ t: Date.now(), d: list }));
   }
 
+  const EXT_IDB_NAME = 'kolaflow-catalog-cache';
+  const EXT_IDB_VERSION = 1;
+  const EXT_IDB_STORE = 'kv';
+  const EXT_IDB_KEY = 'ext:catalog:v5';
+  const EXT_IDB_TIMEOUT_MS = 1500;
+  function hasIndexedDB() {
+    return typeof indexedDB !== 'undefined' && indexedDB && typeof indexedDB.open === 'function';
+  }
+  function openExtIdb() {
+    return new Promise((resolve) => {
+      if (!hasIndexedDB()) { resolve(null); return; }
+      let settled = false;
+      const done = (db) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(db);
+      };
+      const timer = setTimeout(() => done(null), EXT_IDB_TIMEOUT_MS);
+      try {
+        const req = indexedDB.open(EXT_IDB_NAME, EXT_IDB_VERSION);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(EXT_IDB_STORE)) {
+            db.createObjectStore(EXT_IDB_STORE);
+          }
+        };
+        req.onsuccess = () => {
+          if (settled) {
+            try { req.result?.close?.(); } catch (_) {}
+            return;
+          }
+          done(req.result);
+        };
+        req.onerror = () => done(null);
+        req.onblocked = () => done(null);
+      } catch (_) {
+        done(null);
+      }
+    });
+  }
+  async function extIdbGet() {
+    if (!hasIndexedDB()) return null;
+    const db = await openExtIdb();
+    if (!db) return null;
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = (val) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try { db.close(); } catch (_) {}
+        resolve(val);
+      };
+      const timer = setTimeout(() => done(null), EXT_IDB_TIMEOUT_MS);
+      try {
+        const tx = db.transaction(EXT_IDB_STORE, 'readonly');
+        const req = tx.objectStore(EXT_IDB_STORE).get(EXT_IDB_KEY);
+        req.onsuccess = () => done(req.result || null);
+        req.onerror = () => done(null);
+      } catch (_) {
+        done(null);
+      }
+    });
+  }
+  async function extIdbSet(payload) {
+    if (!hasIndexedDB()) return false;
+    const db = await openExtIdb();
+    if (!db) return false;
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = (ok) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try { db.close(); } catch (_) {}
+        resolve(ok);
+      };
+      const timer = setTimeout(() => done(false), EXT_IDB_TIMEOUT_MS);
+      try {
+        const tx = db.transaction(EXT_IDB_STORE, 'readwrite');
+        const req = tx.objectStore(EXT_IDB_STORE).put(payload, EXT_IDB_KEY);
+        tx.oncomplete = () => done(true);
+        tx.onerror = () => done(false);
+        tx.onabort = () => done(false);
+        req.onerror = () => done(false);
+      } catch (_) {
+        done(false);
+      }
+    });
+  }
+
   const EXT_TONES = ['teal', 'blue', 'green', 'amber', 'plum'];
   function extTone(x) {
     const seed = `${String(x?.author || '').trim() || '社区作者'}|${extCategory(x)}`;
@@ -3059,6 +3151,7 @@
   window.KolaEnsureExternal = () => extLoadPromise || loadExternal(true);
   function loadExternal(force) {
     if(extLoadPromise)return extLoadPromise;
+    const wasLoaded = extLoaded;
     const snapshot = takeIdentity();
     const initialIdentity = !snapshot.uid && snapshot.request <= 1;
     const externalIdentityValid = () => identityStillValid(snapshot) || Boolean(
@@ -3067,6 +3160,34 @@
     );
     const request = ++extLoadRequest;
     const promise = (async () => {
+      const fetchList = async (url, expectedDigest) => {
+        if (request !== extLoadRequest || !externalIdentityValid()) throw Error('stale request');
+        const resp = await fetch(apiBase + url, apiFetchOptions({ cache: expectedDigest ? 'default' : 'no-store' }));
+        if (request !== extLoadRequest || !externalIdentityValid()) {
+          const err = new Error('stale-identity');
+          err.staleIdentity = true;
+          throw err;
+        }
+        if (isAuthExpiredStatus(resp.status)) {
+          const err = new Error('session-expired');
+          err.sessionExpired = true;
+          throw err;
+        }
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        let parsed;
+        if(expectedDigest){
+          const bytes=await resp.arrayBuffer();
+          const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+          if(hash!==String(expectedDigest).toLowerCase())throw Error('catalog shard digest mismatch');
+          parsed=JSON.parse(new TextDecoder().decode(bytes));
+        }else parsed=await resp.json();
+        if (!externalIdentityValid()) {
+          const err = new Error('stale-identity');
+          err.staleIdentity = true;
+          throw err;
+        }
+        return parsed;
+      };
       if (!extLoaded) {
         const cached = extCacheGet();
         if (cached) {
@@ -3080,36 +3201,46 @@
           renderExplore();
           renderSyncStatusBar();
         }
+        const idbCached = hasIndexedDB() ? await extIdbGet() : null;
+        if (request !== extLoadRequest || !externalIdentityValid()) return extAll;
+        if (idbCached && Array.isArray(idbCached.d) && idbCached.d.length && idbCached.t && Date.now() - idbCached.t < EXT_TTL) {
+          extAll = normalizeExternalModules(idbCached.d);
+          extLoaded = true;
+          extLoadFailed = false;
+          fillExtFilters();
+          validateExtSelection();
+          renderExternal();
+          syncExternalGrouping();
+          renderExplore();
+          renderSyncStatusBar();
+          if (idbCached.version?.manifestDigest && idbCached.meta) {
+            window.KolaCatalogFeed = { version: idbCached.version, files: idbCached.meta, stale: true };
+            window.dispatchEvent(new Event('kolaflow:catalog-update'));
+          }
+          if (!wasLoaded &&
+              /^[a-f0-9]{64}$/.test(idbCached.version?.manifestDigest || '') &&
+              Number.isSafeInteger(idbCached.version?.generation) &&
+              idbCached.meta) {
+            try {
+              const latest = await fetchList('/catalog/version');
+              if (request !== extLoadRequest || !externalIdentityValid()) return extAll;
+              if (sameCatalogVersion(latest, idbCached.version)) {
+                extSnapshotStale = false;
+                extCatalogVersion = normalizeCatalogVersion(latest);
+                window.KolaCatalogFeed = { version: extCatalogVersion, files: idbCached.meta };
+                window.dispatchEvent(new Event('kolaflow:catalog-update'));
+                scheduleCatalogProbe();
+                renderSyncStatusBar();
+                return extAll;
+              }
+            } catch (err) {
+              if (request !== extLoadRequest || !externalIdentityValid() || err?.staleIdentity) return extAll;
+              if (err?.sessionExpired || sessionExpired) return extAll;
+            }
+          }
+        }
       }
       try {
-        const fetchList = async (url, expectedDigest) => {
-          if (request !== extLoadRequest || !externalIdentityValid()) throw Error('stale request');
-          const resp = await fetch(apiBase + url, apiFetchOptions({ cache: 'no-store' }));
-          if (request !== extLoadRequest || !externalIdentityValid()) {
-            const err = new Error('stale-identity');
-            err.staleIdentity = true;
-            throw err;
-          }
-          if (isAuthExpiredStatus(resp.status)) {
-            const err = new Error('session-expired');
-            err.sessionExpired = true;
-            throw err;
-          }
-          if (!resp.ok) throw new Error('HTTP ' + resp.status);
-          let parsed;
-          if(expectedDigest){
-            const bytes=await resp.arrayBuffer();
-            const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
-            if(hash!==String(expectedDigest).toLowerCase())throw Error('catalog shard digest mismatch');
-            parsed=JSON.parse(new TextDecoder().decode(bytes));
-          }else parsed=await resp.json();
-          if (!externalIdentityValid()) {
-            const err = new Error('stale-identity');
-            err.staleIdentity = true;
-            throw err;
-          }
-          return parsed;
-        };
         let list;
         for(let attempt=0;attempt<2;attempt++){
           try{list=await window.KolaCatalog.loadCatalog(fetchList);break;}
@@ -3138,7 +3269,8 @@
         scheduleCatalogProbe();
         extLoaded = true;
         extLoadFailed = false;
-        extCacheSet(extAll);
+        void extIdbSet({ v: 5, t: Date.now(), d: extAll, version: extCatalogVersion, meta: list.catalogMeta || null });
+        if (!hasIndexedDB()) extCacheSet(extAll);
         fillExtFilters();
         validateExtSelection();
         renderExternal();

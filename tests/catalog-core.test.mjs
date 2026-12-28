@@ -477,3 +477,211 @@ test('完整 ID 和别名可查，标识中的单词不作为能力或作者检�
   assert.equal(mini.search('mirror:held').external.length, 0);
   assert.equal(mini.search('demo:hold').external.length, 0);
 });
+
+test('bundle 与 meta-bundle 快速路径仅发起 4 次请求并保持撤销、别名、来源状态与暂缓一致', async () => {
+  const digest = 'a'.repeat(64);
+  const bundleSha = 'b'.repeat(64);
+  const metaBundleSha = 'c'.repeat(64);
+  const calls = [];
+  const fields = ['sourceId', 'id', 'name', 'rawUrl', 'reviewStatus'];
+  const index = {
+    schemaVersion: 1,
+    snapshotVersion: 'snap-bundle',
+    manifestDigest: digest,
+    generation: 12,
+    bundleSha256: bundleSha,
+    metaBundleSha256: metaBundleSha,
+    shards: [
+      { sourceId: 'kolaflow', sourceType: 'official', count: 1 },
+      { sourceId: 'empty', count: 0 },
+      { sourceId: 'srca', part: 1, count: 2, sha256: 'd'.repeat(64) },
+      { sourceId: 'srcb', count: 2, sha256: 'e'.repeat(64) },
+    ],
+    revokedModuleIds: ['srca:revoked'],
+    moduleAliases: { 'srca:old': 'srcb:target' },
+    heldModuleIds: ['srcb:held'],
+    metaFiles: Object.fromEntries(
+      ['status.json', 'changelog.json', 'authors.json', 'module-notes.json', 'dead-links.json', 'aliases.json', 'provenance.json']
+        .map(f => [f, 'f'.repeat(64)])
+    ),
+  };
+  const bundle = {
+    v: 1,
+    shards: [
+      {
+        v: 1, sourceId: 'srca', part: 1, fields,
+        rows: [
+          ['srca', 'srca:revoked', '已撤销', 'https://raw.githubusercontent.com/o/r/main/r.sgmodule', 'approved'],
+          ['srca', 'srca:old', '旧别名', 'https://raw.githubusercontent.com/o/r/main/o.sgmodule', 'approved'],
+        ],
+      },
+      {
+        v: 1, sourceId: 'srcb', fields,
+        rows: [
+          ['srcb', 'srcb:target', '目标', 'https://raw.githubusercontent.com/o/r/main/t.sgmodule', 'approved'],
+          ['srcb', 'srcb:held', '暂缓', 'https://raw.githubusercontent.com/o/r/main/h.sgmodule', 'approved'],
+        ],
+      },
+    ],
+  };
+  const metaBundle = {
+    v: 1,
+    files: {
+      'status.json': { catalog: { totalModules: 2 } },
+      'changelog.json': { events: [] },
+      'authors.json': { authors: {} },
+      'module-notes.json': { notes: {} },
+      'dead-links.json': { deadUrls: [] },
+      'aliases.json': { aliases: {} },
+      'provenance.json': { sources: { srcb: { provenanceStatus: 'verified' } } },
+    },
+  };
+  const get = async (url, expected) => {
+    calls.push([url, expected]);
+    if (url === '/catalog/index') return index;
+    if (url === '/catalog/bundle?digest=' + digest) return bundle;
+    if (url === '/catalog/meta-bundle?digest=' + digest) return metaBundle;
+    if (url === '/catalog/version') return { manifestDigest: digest, generation: 12 };
+    throw Error('unexpected url: ' + url);
+  };
+  const list = await catalog.loadCatalog(get);
+  assert.equal(calls.length, 4);
+  assert.deepEqual(calls.map(([u]) => u), [
+    '/catalog/index',
+    '/catalog/bundle?digest=' + digest,
+    '/catalog/meta-bundle?digest=' + digest,
+    '/catalog/version',
+  ]);
+  assert.equal(calls[1][1], bundleSha);
+  assert.equal(calls[2][1], metaBundleSha);
+  assert.deepEqual(Array.from(list, x => x.id), ['srcb:target', 'srcb:held']);
+  assert.deepEqual(Array.from(list[0].moduleAliases), ['srca:old']);
+  assert.equal(list[0].provenanceStatus, 'verified');
+  assert.equal(list[1].provenanceStatus, 'converted-hold');
+  assert.equal(Object.keys(list.catalogMeta).length, 7);
+  assert.equal(list.catalogMetaUnavailable, undefined);
+});
+
+test('bundle 畸形或校验失败时 fail closed，不静默回退到分片请求', async () => {
+  const digest = 'a'.repeat(64);
+  const sha = 'b'.repeat(64);
+  const index = {
+    schemaVersion: 1,
+    manifestDigest: digest,
+    generation: 3,
+    bundleSha256: sha,
+    shards: [{ sourceId: 'demo', part: 1, count: 1, sha256: sha }],
+  };
+  const badBundles = [
+    { v: 2, shards: [] },
+    { v: 1, shards: [] },
+    { v: 1, shards: [{ v: 1, sourceId: 'other', part: 1, fields: ['sourceId'], rows: [['other']] }] },
+    { v: 1, shards: [{ v: 1, sourceId: 'demo', part: 2, fields: ['sourceId'], rows: [['demo']] }] },
+    { v: 1, shards: [{ v: 1, sourceId: 'demo', part: 1, fields: ['sourceId'], rows: [] }] },
+  ];
+  for (const bad of badBundles) {
+    const calls = [];
+    await assert.rejects(catalog.loadCatalog(async (url) => {
+      calls.push(url);
+      if (url === '/catalog/index') return index;
+      if (url.startsWith('/catalog/bundle')) return bad;
+      if (url.startsWith('/catalog/sources/')) throw Error('must not fallback');
+      if (url === '/catalog/version') return { manifestDigest: digest, generation: 3 };
+      return {};
+    }));
+    assert.ok(calls.every(u => !u.startsWith('/catalog/sources/')), JSON.stringify(calls));
+  }
+});
+
+test('meta-bundle 失败或残缺时回退逐文件 /catalog/meta/*，且不否决有效模块', async () => {
+  const digest = 'a'.repeat(64);
+  const sha = 'b'.repeat(64);
+  const metaFiles = Object.fromEntries(
+    ['status.json', 'changelog.json', 'authors.json', 'module-notes.json', 'dead-links.json'].map(f => [f, sha])
+  );
+  const index = {
+    schemaVersion: 1,
+    manifestDigest: digest,
+    generation: 5,
+    bundleSha256: sha,
+    metaBundleSha256: sha,
+    shards: [{ sourceId: 'demo', count: 1, sha256: sha }],
+    metaFiles,
+  };
+  const bundle = {
+    v: 1,
+    shards: [{
+      v: 1, sourceId: 'demo', fields: ['sourceId', 'id', 'name', 'rawUrl', 'reviewStatus'],
+      rows: [['demo', 'demo:a', 'A', 'https://raw.githubusercontent.com/demo/repo/main/a.sgmodule', 'approved']],
+    }],
+  };
+  const calls = [];
+  const list = await catalog.loadCatalog(async (url) => {
+    calls.push(url);
+    if (url === '/catalog/index') return index;
+    if (url.startsWith('/catalog/bundle')) return bundle;
+    if (url.startsWith('/catalog/meta-bundle')) throw Error('meta bundle 503');
+    if (url.startsWith('/catalog/meta/')) return { ok: true };
+    if (url === '/catalog/version') return { manifestDigest: digest, generation: 5 };
+    throw Error('unexpected: ' + url);
+  });
+  assert.equal(list.length, 1);
+  assert.equal(list.catalogMetaUnavailable, undefined);
+  assert.equal(Object.keys(list.catalogMeta).length, 5);
+  assert.equal(calls.filter(u => u.startsWith('/catalog/meta/')).length, 5);
+
+  const partialCalls = [];
+  const list2 = await catalog.loadCatalog(async (url) => {
+    partialCalls.push(url);
+    if (url === '/catalog/index') return index;
+    if (url.startsWith('/catalog/bundle')) return bundle;
+    if (url.startsWith('/catalog/meta-bundle')) return { v: 1, files: { 'status.json': {} } };
+    if (url.startsWith('/catalog/meta/')) return { ok: true };
+    if (url === '/catalog/version') return { manifestDigest: digest, generation: 5 };
+    throw Error('unexpected: ' + url);
+  });
+  assert.equal(list2.length, 1);
+  assert.equal(Object.keys(list2.catalogMeta).length, 5);
+  assert.equal(partialCalls.filter(u => u.startsWith('/catalog/meta/')).length, 5);
+});
+
+test('缺少 bundleSha256 时保持原有 /catalog/sources/* 并发分片回退路径', async () => {
+  const digest = 'a'.repeat(64);
+  const sha = 'b'.repeat(64);
+  const calls = [];
+  const index = {
+    schemaVersion: 1,
+    manifestDigest: digest,
+    generation: 6,
+    shards: [{ sourceId: 'demo', count: 1, sha256: sha }],
+    metaFiles: Object.fromEntries(
+      ['status.json', 'changelog.json', 'authors.json', 'module-notes.json', 'dead-links.json'].map(f => [f, sha])
+    ),
+  };
+  const page = {
+    v: 1, sourceId: 'demo', fields: ['sourceId', 'id', 'name', 'rawUrl', 'reviewStatus'],
+    rows: [['demo', 'demo:a', 'A', 'https://raw.githubusercontent.com/demo/repo/main/a.sgmodule', 'approved']],
+  };
+  const list = await catalog.loadCatalog(async (url) => {
+    calls.push(url);
+    if (url === '/catalog/index') return index;
+    if (url.startsWith('/catalog/sources/')) return page;
+    if (url.startsWith('/catalog/meta/')) return {};
+    if (url === '/catalog/version') return { manifestDigest: digest, generation: 6 };
+    throw Error('unexpected: ' + url);
+  });
+  assert.equal(list.length, 1);
+  assert.ok(calls.includes('/catalog/sources/demo?digest=' + digest));
+  assert.ok(calls.every(u => !u.startsWith('/catalog/bundle')));
+
+  for (const badDigest of ['not-a-sha256', 'A'.repeat(64), '1234', 42]) {
+    await assert.rejects(
+      catalog.loadCatalog(async (url) => {
+        if (url === '/catalog/index') return { ...index, bundleSha256: badDigest };
+        if (url.startsWith('/catalog/sources/')) throw Error('must not fallback');
+        return {};
+      }),
+      /invalid bundle digest/,
+    );
+  }
+});

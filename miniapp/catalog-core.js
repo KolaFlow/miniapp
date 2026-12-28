@@ -153,21 +153,33 @@
     if (digest && (!/^[a-f0-9]{64}$/.test(digest) || !Number.isSafeInteger(index.generation))) throw Error('invalid version');
     const labels = new Map((index.categories || []).map(c => [c.id, c.label]));
     const entries = index.shards.filter(s => s.sourceType !== 'official' && s.count !== 0);
+    const HEX64 = /^[a-f0-9]{64}$/;
+    if (index.bundleSha256 != null && index.bundleSha256 !== '' && !HEX64.test(index.bundleSha256)) {
+      throw Error('invalid bundle digest');
+    }
+    const hasBundle = Boolean(digest && HEX64.test(index.bundleSha256 || ''));
+    const hasMetaBundle = Boolean(hasBundle && HEX64.test(index.metaBundleSha256 || ''));
+    let metaBundlePromise = null;
     const pages = [];
-    let next = 0;
-    async function read() {
-      while (next < entries.length) {
-        const i = next++;
-        const { sourceId, part, count, sha256 } = entries[i];
+    if (hasBundle) {
+      const bundlePromise = get('/catalog/bundle?digest=' + digest, index.bundleSha256);
+      if (hasMetaBundle) {
+        metaBundlePromise = get('/catalog/meta-bundle?digest=' + digest, index.metaBundleSha256).catch(() => null);
+      }
+      const bundle = await bundlePromise;
+      if (bundle?.v !== 1 || !Array.isArray(bundle.shards) || bundle.shards.length !== entries.length) {
+        throw Error('invalid bundle');
+      }
+      for (let i = 0; i < entries.length; i++) {
+        const { sourceId, part, count } = entries[i];
         if (!/^[a-z0-9][a-z0-9-]{0,47}$/.test(sourceId) ||
             (part != null && (!Number.isSafeInteger(part) || part < 1))) throw Error('invalid source');
-        const url = '/catalog/sources/' + sourceId + (part ? '?part=' + part : '') +
-          (digest ? (part ? '&' : '?') + 'digest=' + digest : '');
-        if (digest && !/^[a-f0-9]{64}$/.test(sha256 || '')) throw Error('invalid shard digest');
-        const page = await get(url, digest ? sha256 : undefined);
-        const { fields, rows } = page;
-        if (page.v !== 1 || page.sourceId !== sourceId || !Array.isArray(fields) ||
-            !Array.isArray(rows) || rows.length !== count || new Set(fields).size !== fields.length) {
+        const page = bundle.shards[i];
+        const fields = page?.fields;
+        const rows = page?.rows;
+        if (page?.v !== 1 || page.sourceId !== sourceId || (page.part ?? null) !== (part ?? null) ||
+            !Array.isArray(fields) || !Array.isArray(rows) || rows.length !== count ||
+            new Set(fields).size !== fields.length) {
           throw Error('invalid shard');
         }
         pages[i] = rows.map(row => {
@@ -181,8 +193,37 @@
           return item;
         });
       }
+    } else {
+      let next = 0;
+      async function read() {
+        while (next < entries.length) {
+          const i = next++;
+          const { sourceId, part, count, sha256 } = entries[i];
+          if (!/^[a-z0-9][a-z0-9-]{0,47}$/.test(sourceId) ||
+              (part != null && (!Number.isSafeInteger(part) || part < 1))) throw Error('invalid source');
+          const url = '/catalog/sources/' + sourceId + (part ? '?part=' + part : '') +
+            (digest ? (part ? '&' : '?') + 'digest=' + digest : '');
+          if (digest && !HEX64.test(sha256 || '')) throw Error('invalid shard digest');
+          const page = await get(url, digest ? sha256 : undefined);
+          const { fields, rows } = page;
+          if (page.v !== 1 || page.sourceId !== sourceId || !Array.isArray(fields) ||
+              !Array.isArray(rows) || rows.length !== count || new Set(fields).size !== fields.length) {
+            throw Error('invalid shard');
+          }
+          pages[i] = rows.map(row => {
+            if (!Array.isArray(row) || row.length !== fields.length) throw Error('invalid row');
+            const item = Object.fromEntries(fields.map((field, j) => [field, row[j]]));
+            if (item.sourceId !== sourceId || item.reviewStatus !== 'approved' || item.status === 'removed') {
+              throw Error('invalid entry');
+            }
+            delete item.legacyIds;
+            item.category = labels.get(item.categoryId) || item.rawCategory || item.category;
+            return item;
+          });
+        }
+      }
+      await Promise.all(Array.from({ length: Math.min(6, entries.length) }, read));
     }
-    await Promise.all(Array.from({ length: Math.min(6, entries.length) }, read));
     let list = normalizeExternalModules(pages.flat());
     if (!list.length || list.some(x => !x.id || x.source === SOURCE)) throw Error('invalid catalog');
     const tombstones = index.revokedModuleIds ?? [];
@@ -202,29 +243,46 @@
     }
     if (digest) {
       // Optional feed is independently atomic; a failed feed must not veto valid modules.
+      const isPlainObject = (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v));
       const files=['status.json','changelog.json','authors.json','module-notes.json','dead-links.json'];
       let coreMeta = null;
-      try {
-        const meta=await Promise.all(files.map(file=>{
-          const expected=index.metaFiles?.[file];
-          if(!/^[a-f0-9]{64}$/.test(expected||''))throw Error('missing meta digest');
-          return get('/catalog/meta/'+file+'?digest='+digest,expected);
-        }));
-        coreMeta = Object.fromEntries(files.map((f,i)=>[f,meta[i]]));
-      } catch (_) {
-        Object.defineProperty(list,'catalogMetaUnavailable',{value:true});
-      }
-      // aliases.json / provenance.json are strictly optional and must never flip catalogMetaUnavailable.
       const optionalMeta = {};
-      await Promise.all(OPTIONAL_META_FILES.map(async (file) => {
-        const expected = index.metaFiles?.[file];
-        if (!/^[a-f0-9]{64}$/.test(expected || '')) return;
-        try {
-          optionalMeta[file] = await get('/catalog/meta/' + file + '?digest=' + digest, expected);
-        } catch (_) {
-          /* ignore absent/failed optional metadata */
+      let metaFromBundle = false;
+      if (metaBundlePromise) {
+        const metaBundle = await metaBundlePromise;
+        if (metaBundle?.v === 1 && isPlainObject(metaBundle.files) &&
+            files.every(file => isPlainObject(metaBundle.files[file]))) {
+          coreMeta = Object.fromEntries(files.map(file => [file, metaBundle.files[file]]));
+          for (const file of OPTIONAL_META_FILES) {
+            if (isPlainObject(metaBundle.files[file])) {
+              optionalMeta[file] = metaBundle.files[file];
+            }
+          }
+          metaFromBundle = true;
         }
-      }));
+      }
+      if (!metaFromBundle) {
+        try {
+          const meta=await Promise.all(files.map(file=>{
+            const expected=index.metaFiles?.[file];
+            if(!HEX64.test(expected||''))throw Error('missing meta digest');
+            return get('/catalog/meta/'+file+'?digest='+digest,expected);
+          }));
+          coreMeta = Object.fromEntries(files.map((f,i)=>[f,meta[i]]));
+        } catch (_) {
+          Object.defineProperty(list,'catalogMetaUnavailable',{value:true});
+        }
+        // aliases.json / provenance.json are strictly optional and must never flip catalogMetaUnavailable.
+        await Promise.all(OPTIONAL_META_FILES.map(async (file) => {
+          const expected = index.metaFiles?.[file];
+          if (!HEX64.test(expected || '')) return;
+          try {
+            optionalMeta[file] = await get('/catalog/meta/' + file + '?digest=' + digest, expected);
+          } catch (_) {
+            /* ignore absent/failed optional metadata */
+          }
+        }));
+      }
       const provenance = optionalMeta['provenance.json'];
       if (provenance && typeof provenance === 'object' && !Array.isArray(provenance)) {
         for (const item of list) {

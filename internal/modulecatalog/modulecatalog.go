@@ -50,7 +50,7 @@ type Module struct {
 
 // appVersion 是 Mini App 的展示版本，由维护者手动递增。
 // 与 BuildID（数据内容哈希）分工：BuildID 管缓存刷新，appVersion 管给用户看的版本更迭。
-const appVersion = "4.2.10"
+const appVersion = "4.2.11"
 
 // changelogEntry 是一条版本变更记录。
 type changelogEntry struct {
@@ -164,6 +164,11 @@ func ParseReleaseMeta(data []byte) (*ReleaseMeta, error) {
 // appChangelog 按版本倒序（新在前），供「我的 → 版本更新日志」展示。
 // 公开仓库仅保留合成示例条目。
 var appChangelog = []changelogEntry{
+	{"4.2.11", "2026-12-28", []string{
+		"修复首页长徽章导致的横向溢出，新增三层 overflow-x/grid/pill 截断防护",
+		"精简首页最近更新徽章文案并统一新增模块的相对时间口径",
+		"作者列表过滤版本与版本描述类伪作者并回退至头像归属人，按模块数降序排列",
+	}},
 	{"4.2.10", "2026-12-28", []string{
 		"更新页「关注更新」卡片归位至关注分段，「规则集索引」卡片移至规则集分段顶部",
 		"脚本链接检查改为按任务健康与时效展示状态点，仅在无有效匹配时隐藏失联筛选按钮",

@@ -1031,3 +1031,58 @@ test('sync-status-bar 合并为「模块库」+「Surge 日志」，不再突出
   assert.ok(barHtml.includes('模块库') && barHtml.includes('Surge 日志'));
   assert.ok(!barHtml.includes('自研库') && !barHtml.includes('外部库'));
 });
+
+test('首页最近更新紧凑徽章、added 时间口径与 tide.css 三层溢出防护', () => {
+  const h = createHarness({ routes: {} });
+  const baseFiles = Object.fromEntries(Object.entries(buildFixture().meta).map(([k, v]) => [k, JSON.parse(v)]));
+  const twoHoursAgo = new Date(Date.now() - 2 * 3600 * 1000).toISOString();
+  const seventeenDaysAgo = new Date(Date.now() - 17 * 24 * 3600 * 1000).toISOString();
+  const events = [
+    {
+      id: 'src1:risk',
+      kind: 'updated',
+      name: 'RiskMod',
+      sourceId: 'src1',
+      commitDate: twoHoursAgo,
+      changeSummary: '能力或风险标记变化（规则 +5 -0 · 映射 +121 -0 · 脚本 +40 -0 · MITM +3 -0）',
+    },
+    {
+      id: 'src2:info',
+      kind: 'updated',
+      name: 'InfoMod',
+      sourceId: 'src2',
+      commitDate: twoHoursAgo,
+      changeSummary: '仅说明信息变化（脚本 +2 -2）',
+    },
+    {
+      id: 'src3:new',
+      kind: 'added',
+      name: 'NewMod',
+      sourceId: 'src3',
+      commitDate: seventeenDaysAgo,
+      detectedAt: twoHoursAgo,
+    },
+  ];
+  h.window.KolaFlowHomeFeed.applyCatalogFeed({
+    version: { manifestDigest: 'a'.repeat(64) },
+    files: { ...baseFiles, 'changelog.json': { events } },
+    stale: false,
+  });
+
+  const homeHtml = h.document.getElementById('home-recent-list').innerHTML;
+  assert.ok(homeHtml.includes('>能力或风险标记变化<'), '超长带括号变更摘要在首页应去括号精简');
+  assert.ok(!homeHtml.includes('映射 +121 -0'), '首页徽章不应渲染完整括号明细');
+  assert.ok(homeHtml.includes('>脚本 +2 -2<'), '仅说明信息变化应提取括号内精简差异');
+  assert.ok(homeHtml.includes('>新增<'), 'added 事件徽章应为新增');
+  const newCardIdx = homeHtml.indexOf('NewMod');
+  assert.ok(newCardIdx >= 0);
+  const newCard = homeHtml.slice(newCardIdx, homeHtml.indexOf('</article>', newCardIdx));
+  assert.ok(newCard.includes('2 小时前') && !newCard.includes('17 天前'), 'added 卡片相对时间应使用 eventTimeIso(ev)');
+
+  const css = fs.readFileSync(path.join(root, 'miniapp/tide.css'), 'utf8');
+  assert.match(css, /html,\s*body\s*\{[^}]*overflow-x:\s*clip;/);
+  assert.match(css, /\.tide-home-list,\s*\.tide-items\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\);/);
+  assert.match(css, /\.tide-row,\s*\.tide-item\s*\{[^}]*min-inline-size:\s*0;/);
+  assert.match(css, /\.tide-item\s+\.meta\.tide-pills,\s*\.tide-row\s+\.meta\.tide-pills\s*\{[^}]*min-inline-size:\s*0;[^}]*max-inline-size:\s*100%;/);
+  assert.match(css, /\.tide-pill\s*\{[^}]*max-inline-size:\s*100%;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;/);
+});

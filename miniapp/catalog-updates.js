@@ -858,8 +858,21 @@
     list.innerHTML = picks.map((ev) => {
       const author = ev.sourceId ? state.authorsBySource.get(ev.sourceId) : null;
       const authorName = author ? (author.displayName || author.github) : (ev.sourceName || '');
-      const rel = fmtRelative(ev.commitDate || ev.updatedAt || ev.detectedAt);
-      const badge = ev.kind === 'added' ? '新增' : (ev.changeSummary && ev.changeSummary !== '仅说明信息变化' ? ev.changeSummary : '更新');
+      const rel = fmtRelative(eventTimeIso(ev));
+      const summary = String(ev.changeSummary || '').trim();
+      let badge = '更新';
+      if (ev.kind === 'added') {
+        badge = '新增';
+      } else if (summary && summary !== '仅说明信息变化') {
+        const inner = summary.match(/^仅说明信息变化[（(](.+)[）)]$/);
+        if (inner && inner[1].trim()) {
+          badge = inner[1].trim();
+        } else if (summary.length > 18) {
+          badge = summary.replace(/[（(][^）)]*[）)]/g, '').trim() || summary;
+        } else {
+          badge = summary;
+        }
+      }
       const tone = toneFor(ev.sourceId || ev.name);
       return `<article class="tide-row">
         <button class="hit tide-hit" type="button" data-home-open-feed="${esc(ev.id)}" aria-label="查看 ${esc(ev.name || ev.id)} 详情">

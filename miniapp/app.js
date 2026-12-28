@@ -3269,7 +3269,7 @@
         scheduleCatalogProbe();
         extLoaded = true;
         extLoadFailed = false;
-        void extIdbSet({ v: 5, t: Date.now(), d: extAll, version: extCatalogVersion, meta: list.catalogMeta || null });
+        void extIdbSet({ v: 5, t: Date.now(), d: Array.from(extAll), version: extCatalogVersion, meta: list.catalogMeta || null });
         if (!hasIndexedDB()) extCacheSet(extAll);
         fillExtFilters();
         validateExtSelection();

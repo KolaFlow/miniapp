@@ -562,6 +562,54 @@ test('bundle 与 meta-bundle 快速路径仅发起 4 次请求并保持撤销、
   assert.equal(list.catalogMetaUnavailable, undefined);
 });
 
+test('bundle 分片省略 v 字段时与 data_candidate.py 契约一致可正常加载，非法 v 仍拒绝', async () => {
+  const digest = 'a'.repeat(64);
+  const sha = 'b'.repeat(64);
+  const index = {
+    schemaVersion: 1,
+    manifestDigest: digest,
+    generation: 2,
+    bundleSha256: sha,
+    shards: [{ sourceId: 'demo', part: 1, count: 1, sha256: sha }],
+  };
+  const fields = ['sourceId', 'id', 'name', 'rawUrl', 'reviewStatus'];
+  const validBundleNoV = {
+    v: 1,
+    snapshotVersion: 'snap-live',
+    shards: [{
+      sourceId: 'demo',
+      part: 1,
+      fields,
+      rows: [['demo', 'demo:a', 'A', 'https://raw.githubusercontent.com/demo/repo/main/a.sgmodule', 'approved']],
+    }],
+  };
+  const list = await catalog.loadCatalog(async (url) => {
+    if (url === '/catalog/index') return index;
+    if (url.startsWith('/catalog/bundle')) return validBundleNoV;
+    if (url === '/catalog/version') return { manifestDigest: digest, generation: 2 };
+    throw Error('unexpected url: ' + url);
+  });
+  assert.deepEqual(Array.from(list, x => x.id), ['demo:a']);
+
+  const badShardV = {
+    v: 1,
+    snapshotVersion: 'snap-live',
+    shards: [{
+      v: 2,
+      sourceId: 'demo',
+      part: 1,
+      fields,
+      rows: [['demo', 'demo:a', 'A', 'https://raw.githubusercontent.com/demo/repo/main/a.sgmodule', 'approved']],
+    }],
+  };
+  await assert.rejects(catalog.loadCatalog(async (url) => {
+    if (url === '/catalog/index') return index;
+    if (url.startsWith('/catalog/bundle')) return badShardV;
+    if (url === '/catalog/version') return { manifestDigest: digest, generation: 2 };
+    throw Error('unexpected url: ' + url);
+  }), /invalid shard/);
+});
+
 test('bundle 畸形或校验失败时 fail closed，不静默回退到分片请求', async () => {
   const digest = 'a'.repeat(64);
   const sha = 'b'.repeat(64);

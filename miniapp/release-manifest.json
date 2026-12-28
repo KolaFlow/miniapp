@@ -1,26 +1,26 @@
 {
   "schemaVersion": 1,
-  "build": "d8c2fd5af7d5",
+  "build": "12933d08b83c",
   "artifacts": [
     {
       "path": "miniapp/app-meta.json",
-      "sha256": "0c2790eaae993573349bf3c84a2edfcd0cea6af61157f021046c62d346257f96",
-      "bytes": 7752
+      "sha256": "7a336f33191c028f324ccc679c89bf2655b70f140a0e7a2859943cf514438f5e",
+      "bytes": 7924
     },
     {
       "path": "miniapp/index.html",
-      "sha256": "7cf0572b6c02e26987ae5b3875c2220836486da8994d2c96bd0bd33db7286114",
+      "sha256": "726291861cc5445badb202e635c96f11f5d4b81a3914df5fbb6ca2e1369899a0",
       "bytes": 24084
     },
     {
       "path": "miniapp/module-catalog.json",
-      "sha256": "48586c4396f7ed319012d9d8d670f962414a406ae04341e6f6e2e6cf177c471c",
+      "sha256": "4edd8a5e480e07348cb4133fc55ad50726ca3bb196f45161100576c9a4bfc8ad",
       "bytes": 3939
     },
     {
       "path": "miniapp/modules-data.js",
-      "sha256": "8485ee3c4d36c40deb816ec68cbbba3d690bba684172b193b791bc60495355a9",
-      "bytes": 10773
+      "sha256": "cddf7908263495fb51119122eeeb2cc10dd987238025072485c1b7e58e7b0353",
+      "bytes": 10895
     },
     {
       "path": "miniapp/surge-log.json",
@@ -86,8 +86,8 @@
     },
     {
       "path": "internal/modulecatalog/modulecatalog.go",
-      "sha256": "6f2454b385914c62c7637a67eb21978f2b689788f7b2a5e7b72967d1ba797e60",
-      "bytes": 44688
+      "sha256": "25ba712c38187b0f823b167790a581b944742e3cd2eb8ee0ae67609306cf9929",
+      "bytes": 44803
     },
     {
       "path": "internal/modulecatalog/tabler.template.css",
@@ -106,13 +106,13 @@
     },
     {
       "path": "miniapp/app.js",
-      "sha256": "57fb44572e31752db5d8ec322aea98728c0cb0cc83ab2b2780b38d2e3e03cb3c",
-      "bytes": 339114
+      "sha256": "b0b53c1fc4a0304b5b269a12ceeec509a5a860b1b8767351449c4487fde5274d",
+      "bytes": 339126
     },
     {
       "path": "miniapp/catalog-core.js",
-      "sha256": "0b62efb8065d6f823e50c6789c0d29c0978eb55911d01d0ddcb1fc88ab088726",
-      "bytes": 52349
+      "sha256": "bbbec2177e45c45ebf970da3845bfae4792f301bac3c782c01755ceb74e53156",
+      "bytes": 52377
     },
     {
       "path": "miniapp/catalog-updates.css",

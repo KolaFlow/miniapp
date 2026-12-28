@@ -2052,18 +2052,26 @@
     if (!button || button.disabled) return;
     const now = Date.now();
     if (extInstallHandoffAt && now - extInstallHandoffAt < 1500) return;
-    extInstallHandoffAt = now;
-    extInstallHandedOff = true;
-    if (button) button.disabled = true;
-    const label = document.getElementById('ext-install-label');
-    if (label) label.textContent = '已转交，请在 Surge 确认';
-    const note = document.getElementById('ext-install-gate');
-    if (note) note.textContent = '本次仅转交一次；Surge 会再次确认，本页不记录安装结果。';
     const url = new URL('/ext-install', installBase);
     url.searchParams.set('id', item.id);
     url.searchParams.set('initData', tg.initData);
+    const label = document.getElementById('ext-install-label');
+    const note = document.getElementById('ext-install-gate');
+    const opened = openExternal(url.toString());
+    if (!opened) {
+      if (note) note.textContent = '未能自动打开 Surge 中转页，请重试或点击下方「复制链接」后在 Surge 手动导入。';
+      haptic('error');
+      toast('未能打开 Surge 中转页，可复制链接手动导入');
+      const copyBtn = extDetailEl.querySelector('[data-ext-detail-copy]');
+      if (copyBtn && !copyBtn.disabled && typeof copyBtn.focus === 'function') copyBtn.focus({ preventScroll: true });
+      return;
+    }
+    extInstallHandoffAt = now;
+    extInstallHandedOff = true;
+    button.disabled = true;
+    if (label) label.textContent = '已转交，请在 Surge 确认';
+    if (note) note.textContent = '本次仅转交一次；Surge 会再次确认，本页不记录安装结果。';
     haptic('medium');
-    openExternal(url.toString());
   }
 
   function extCard(x, q = '') {
@@ -3325,7 +3333,7 @@
     }
     const target = extDetailReturnFocus;
     extDetailReturnFocus = null;
-    if (!skipFocus && target?.isConnected) target.focus({ preventScroll: true });
+    if (!skipFocus && target?.isConnected && !extDetailEl.contains(target)) target.focus({ preventScroll: true });
   });
   extDetailEl.addEventListener('click', (e) => {
     const selfBtn = e.target.closest('[data-self-detail-id]');
@@ -3335,10 +3343,10 @@
       extDetailReturnFocus = null;
       closeExtDetail();
       if (detailModule === selfId && modal.open) {
-        if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
+        if (returnFocus?.isConnected && !extDetailEl.contains(returnFocus) && !modal.contains(returnFocus)) returnFocus.focus({ preventScroll: true });
       } else {
         openDetail(selfId);
-        if (returnFocus?.isConnected && !extDetailEl.contains(returnFocus)) modalReturnFocus = returnFocus;
+        if (returnFocus?.isConnected && !extDetailEl.contains(returnFocus) && !modal.contains(returnFocus)) modalReturnFocus = returnFocus;
       }
       return;
     }
@@ -3410,10 +3418,18 @@
 
   // t.me 邀请链接必须在 Telegram 内打开（openTelegramLink）；其余走外部浏览器。
   function openExternal(url) {
+    if (/^https:\/\/t\.me\//.test(url) && typeof tg.openTelegramLink === 'function') {
+      try { tg.openTelegramLink(url); return true; } catch (_) { /* 降级尝试 window.open */ }
+    } else if (typeof tg.openLink === 'function') {
+      try { tg.openLink(url); return true; } catch (_) { /* 降级尝试 window.open */ }
+    }
     try {
-      if (/^https:\/\/t\.me\//.test(url) && typeof tg.openTelegramLink === 'function') tg.openTelegramLink(url);
-      else tg.openLink(url);
-    } catch (_) { window.open(url, '_blank'); }
+      if (typeof window.open === 'function') {
+        const win = window.open(url, '_blank');
+        return win !== null && win !== false;
+      }
+    } catch (_) { /* 忽略 */ }
+    return false;
   }
 
   function installUrl(name) {
@@ -3898,11 +3914,11 @@
     modalReturnFocus = null;
     if (skipFocus) {
       /* 由显式跳转关闭时不再回填焦点，避免抢走新视图焦点 */
-    } else if (target?.isConnected) target.focus({ preventScroll: true });
+    } else if (target?.isConnected && !modal.contains(target)) target.focus({ preventScroll: true });
     else if (closingModuleId) {
       const fallback = [...document.querySelectorAll('[data-detail-id], [data-self-detail-id]')]
         .find((el) => (el.getAttribute('data-detail-id') || el.getAttribute('data-self-detail-id')) === closingModuleId);
-      if (fallback) fallback.focus({ preventScroll: true });
+      if (fallback && !modal.contains(fallback)) fallback.focus({ preventScroll: true });
     }
   });
   // 点击 ::backdrop（dialog 自身的空白区）关闭
@@ -4158,12 +4174,23 @@
 
   function installFromButton(button) {
     if (!whitelisted || sessionExpired || !inTelegram || !installBase || button.disabled) return;
-    haptic('medium');
     const url = installUrl(button.getAttribute('data-install'));
+    const opened = openExternal(url);
+    if (!opened) {
+      button.disabled = !whitelisted;
+      button.classList.remove('busy');
+      button.textContent = '导入 Surge';
+      haptic('error');
+      toast('未能打开 Surge 中转页，请使用复制链接手动导入');
+      const container = button.closest('.card, .detail-actions, #modal') || button.parentNode;
+      const copyBtn = container && typeof container.querySelector === 'function' ? container.querySelector('[data-copy]') : null;
+      if (copyBtn && !copyBtn.disabled && typeof copyBtn.focus === 'function') copyBtn.focus({ preventScroll: true });
+      return;
+    }
+    haptic('medium');
     button.disabled = true;
     button.classList.add('busy');
     button.textContent = '正在打开…';
-    try { tg.openLink(url); } catch (_) { /* 手势窗口过期等，忽略 */ }
     setTimeout(() => {
       button.disabled = false;
       button.classList.remove('busy');

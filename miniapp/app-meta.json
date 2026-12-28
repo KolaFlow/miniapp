@@ -1,7 +1,14 @@
 {
   "schemaVersion": 1,
-  "version": "4.2.6",
+  "version": "4.2.7",
   "changelog": [
+    {
+      "version": "4.2.7",
+      "date": "2026-12-28",
+      "items": [
+        "生产目录数据面切换至 active 模式，启用 R2 + DO 近实时自动同步与回滚保护"
+      ]
+    },
     {
       "version": "4.2.6",
       "date": "2026-12-28",

@@ -1586,8 +1586,7 @@
 
   window.KolaFlowOpenModule = openShelfModule;
 
-  function renderHome() {
-    if (!homeContentEl) return;
+  function homeRecentFallbackMarkup() {
     const byUpdated = (a, b) => {
       const av = String(a.updated || '');
       const bv = String(b.updated || '');
@@ -1597,6 +1596,23 @@
       return bv.localeCompare(av);
     };
     const recent = [...activeModules].sort(byUpdated).slice(0, 6);
+    return recent.length ? recent.map(tideHomeRow).join('') : '<p class="intro">目录中暂时没有可展示的模块。</p>';
+  }
+
+  function homeRecentSkeletonMarkup() {
+    const row = '<div class="tide-skeleton-row"><span class="tide-skeleton-bar tide-skeleton-icon" aria-hidden="true"></span><span class="tide-skeleton-lines" aria-hidden="true"><span class="tide-skeleton-bar is-title"></span><span class="tide-skeleton-bar is-sub"></span></span></div>';
+    return `<div class="tide-skeleton tide-loading" role="status" aria-label="正在加载全库最近更新">${row.repeat(4)}<div class="tide-skeleton-status"><span>正在读取全库最近更新…</span></div></div>`;
+  }
+
+  window.KolaFlowRenderHomeRecentFallback = () => {
+    const list = document.getElementById('home-recent-list');
+    if (!list) return;
+    list.innerHTML = homeRecentFallbackMarkup();
+    list.removeAttribute('aria-busy');
+  };
+
+  function renderHome() {
+    if (!homeContentEl) return;
     const simple = activeModules.filter((m) => m && m.mitm === '不需要' &&
       Array.isArray(m.abilities) && m.abilities.includes('Rule') &&
       !m.abilities.includes('Script') && !m.script);
@@ -1646,8 +1662,8 @@
         <h2>最近更新</h2>
         <button class="link tide-link" data-home-view="explore" type="button">全部模块${svgIcon('chevron-right')}</button>
       </div>
-      <div class="tide-home-list" id="home-recent-list">
-        ${recent.length ? recent.map(tideHomeRow).join('') : '<p class="intro">目录中暂时没有可展示的模块。</p>'}
+      <div class="tide-home-list" id="home-recent-list" aria-busy="true">
+        ${homeRecentSkeletonMarkup()}
       </div>
       <span class="sr-only" data-home-fav-count>收藏 ${activeFavoriteCount()} 个模块</span>`;
     if (window.KolaFlowHomeFeed && typeof window.KolaFlowHomeFeed.mount === 'function') {

@@ -59,10 +59,28 @@
     return s.startsWith('https://') ? s : '';
   }
 
+  function eventTimeIso(ev) {
+    if (!ev) return '';
+    if (ev.kind === 'added' || ev.kind === 'removed') {
+      return ev.detectedAt || ev.commitDate || ev.updatedAt || '';
+    }
+    return ev.commitDate || ev.updatedAt || ev.detectedAt || '';
+  }
+
   function eventTimestamp(ev) {
-    const raw = ev?.commitDate || ev?.updatedAt || ev?.detectedAt || '';
-    const ms = new Date(raw).getTime();
+    const ms = new Date(eventTimeIso(ev)).getTime();
     return Number.isFinite(ms) ? ms : 0;
+  }
+
+  function eventVariantLabel(ev) {
+    const url = String(ev?.rawUrl || '');
+    const m = url.match(/\/([^/?#]+)\.sgmodule(?:[?#]|$)/i);
+    if (m && m[1]) {
+      try { return decodeURIComponent(m[1]); } catch (_) { return m[1]; }
+    }
+    const id = String(ev?.id || '');
+    const idx = id.indexOf(':');
+    return idx >= 0 ? id.slice(idx + 1) : '';
   }
 
   function fmtTime(iso) {
@@ -153,15 +171,16 @@
     const tabs = surge.querySelector('.surge-tabs');
     const body = document.getElementById('surge-body');
     const syncBar = document.getElementById('sync-status-bar');
+    const shelfUpdates = document.getElementById('shelf-updates');
     if (tabs) tabs.hidden = !showSurge;
     if (body) body.hidden = !showSurge;
     if (syncBar) syncBar.hidden = state.tab === 'rulesets' || state.tab === 'following';
+    if (shelfUpdates) shelfUpdates.hidden = state.tab !== 'following';
   }
 
-  function renderStatusCards(status) {
+  function renderModuleStatusCards(status) {
     const cat = status?.catalog;
     const link = status?.linkCheck;
-    const rs = status?.ruleset;
     const cards = [];
 
     if (cat) {
@@ -182,7 +201,11 @@
 
     if (link) {
       const dead = Number(link.dead || 0);
-      const dotClass = dead > 0 ? 'cu-dot is-warn' : 'cu-dot';
+      const ok = Number(link.ok || 0);
+      const probed = Number(link.probed || 0);
+      const lastMs = Date.parse(link.lastSuccessAt || '');
+      const stale = !Number.isFinite(lastMs) || (Date.now() - lastMs) > 7 * 24 * 3600 * 1000;
+      const dotClass = (stale || probed <= 0 || ok <= 0) ? 'cu-dot is-warn' : 'cu-dot';
       cards.push(`
         <article class="cu-card">
           <div class="cu-card-head">
@@ -190,21 +213,8 @@
             <span class="${dotClass}" aria-hidden="true"></span>
           </div>
           <p class="cu-meta">${esc(fmtTime(link.lastSuccessAt))}</p>
-          <p class="cu-meta">探测 ${Number(link.probed || 0)} · 可达 ${Number(link.ok || 0)}</p>
+          <p class="cu-meta">探测 ${probed} · 可达 ${ok}</p>
           <p class="cu-meta">失联 ${dead} · 未定 ${Number(link.unknown || 0)}</p>
-        </article>
-      `);
-    }
-
-    if (rs) {
-      cards.push(`
-        <article class="cu-card">
-          <div class="cu-card-head">
-            <span>规则集索引</span>
-            <span class="cu-dot" aria-hidden="true"></span>
-          </div>
-          <p class="cu-meta">${esc(fmtTime(rs.lastSuccessAt))}</p>
-          <p class="cu-meta">${Number(rs.totalRulesets || 0)} 条 · ${Number(rs.totalSources || 0)} 源</p>
         </article>
       `);
     }
@@ -217,7 +227,27 @@
     `;
   }
 
-  function renderEventCard(ev, lastReadAt) {
+  function renderRulesetStatusCard(status) {
+    const rs = status?.ruleset;
+    if (!rs) return '';
+    const lastMs = Date.parse(rs.lastSuccessAt || '');
+    const stale = !Number.isFinite(lastMs) || (Date.now() - lastMs) > 14 * 24 * 3600 * 1000;
+    const dotClass = stale ? 'cu-dot is-warn' : 'cu-dot';
+    return `
+      <div class="cu-grid" style="margin-bottom:12px">
+        <article class="cu-card">
+          <div class="cu-card-head">
+            <span>规则集索引</span>
+            <span class="${dotClass}" aria-hidden="true"></span>
+          </div>
+          <p class="cu-meta">${esc(fmtTime(rs.lastSuccessAt))}</p>
+          <p class="cu-meta">${Number(rs.totalRulesets || 0)} 条 · ${Number(rs.totalSources || 0)} 源</p>
+        </article>
+      </div>
+    `;
+  }
+
+  function renderEventCard(ev, lastReadAt, duplicateNames) {
     const kind = ev.kind === 'added' ? 'added' : ev.kind === 'removed' ? 'removed' : 'updated';
     const kindLabel = kind === 'added' ? '新增' : kind === 'removed' ? '移除' : '更新';
     const url = safeUrl(ev.sourceUrl || ev.rawUrl);
@@ -225,6 +255,9 @@
       ? `<button class="cu-event-name" type="button" data-cu-open-event="${esc(ev.id || '')}" data-cu-ext-url="${esc(url)}"${url ? ' title="优先打开模块详情；无详情时确认后外跳"' : ''}>${esc(ev.name || ev.id)}${url ? '<span class="cu-ext-mark" aria-hidden="true"> ↗</span>' : ''}</button>`
       : `<span class="cu-event-name">${esc(ev.name || ev.id)}</span>`;
     const ver = ev.version ? `<span class="cu-badge">v${esc(String(ev.version).replace(/^v/i, ''))}</span>` : '';
+    const baseName = String(ev.name || ev.id || '').trim();
+    const variant = duplicateNames && duplicateNames.get(baseName) > 1 ? eventVariantLabel(ev) : '';
+    const variantBadge = variant && variant !== baseName ? `<span class="cu-badge">${esc(variant)}</span>` : '';
     const author = ev.sourceId ? state.authorsBySource.get(ev.sourceId) : null;
     const authorHtml = author
       ? (() => {
@@ -255,8 +288,11 @@
       }).join('')
       : '';
     const ts = eventTimestamp(ev);
-    const timeIso = ev.commitDate || ev.updatedAt || ev.detectedAt || '';
+    const timeIso = eventTimeIso(ev);
     const rel = fmtRelative(timeIso);
+    const timeSourceLabel = kind === 'added'
+      ? (timeIso === ev.detectedAt ? '同步收录' : (ev.commitDate ? '作者提交' : '同步检测'))
+      : (kind === 'removed' ? '同步检测' : (ev.commitDate ? '作者提交' : '同步检测'));
     const unread = lastReadAt > 0 && ts > lastReadAt ? ' is-unread' : '';
     const msg = ev.commitMessage && ev.commitMessage !== ev.changeSummary
       ? `<p class="cu-event-summary">${esc(ev.commitMessage)}</p>`
@@ -265,12 +301,13 @@
       <article class="cu-event${unread}">
         <div class="cu-event-top">
           ${nameHtml}
+          ${variantBadge}
           ${ver}
           <span class="cu-badge is-${kind}">${kindLabel}</span>
           ${deadBadge}
           ${authorHtml}
         </div>
-        ${rel ? `<p class="cu-event-meta">${esc(rel)}${ev.commitDate ? ' · 作者提交' : ' · 同步检测'}</p>` : ''}
+        ${rel ? `<p class="cu-event-meta">${esc(rel)} · ${timeSourceLabel}</p>` : ''}
         ${msg}
         ${ev.changeSummary ? `<p class="cu-event-summary">${esc(ev.changeSummary)}</p>` : ''}
         ${scopesHtml}
@@ -285,16 +322,21 @@
       return options.emptyHtml || '<p class="cu-empty">暂无近期模块变动记录。</p>';
     }
     const visible = events.slice(0, limit);
+    const duplicateNames = new Map();
+    for (const ev of visible) {
+      const k = String(ev?.name || ev?.id || '').trim();
+      if (k) duplicateNames.set(k, (duplicateNames.get(k) || 0) + 1);
+    }
     const groups = new Map();
     for (const ev of visible) {
-      const key = fmtDayKey(ev.commitDate || ev.updatedAt || ev.detectedAt);
+      const key = fmtDayKey(eventTimeIso(ev));
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(ev);
     }
 
     const blocks = [];
     for (const [day, items] of groups.entries()) {
-      blocks.push(`<div class="cu-day-head"><span>${esc(day)}</span><span>${items.length} 条</span></div>${items.map((ev) => renderEventCard(ev, options.lastReadAt || 0)).join('')}`);
+      blocks.push(`<div class="cu-day-head"><span>${esc(day)}</span><span>${items.length} 条</span></div>${items.map((ev) => renderEventCard(ev, options.lastReadAt || 0, duplicateNames)).join('')}`);
     }
 
     const rest = events.length - visible.length;
@@ -308,12 +350,13 @@
   function renderModulesTab() {
     const events = state.events;
     const deadCount = events.filter(isDeadEvent).length;
+    if (deadCount === 0 && state.filter !== 'all') state.filter = 'all';
     const filtered = state.filter === 'hide-dead'
       ? events.filter((ev) => !isDeadEvent(ev))
       : state.filter === 'only-dead'
         ? events.filter(isDeadEvent)
         : events;
-    const filterBar = state.deadUrls.size > 0
+    const filterBar = deadCount > 0
       ? `<div class="cu-filters" role="group" aria-label="按链接状态筛选">
           <button class="cu-filter-chip" type="button" data-cu-filter="all" aria-pressed="${state.filter === 'all'}">全部 (${events.length})</button>
           <button class="cu-filter-chip" type="button" data-cu-filter="hide-dead" aria-pressed="${state.filter === 'hide-dead'}">隐藏失联 (${events.length - deadCount})</button>
@@ -321,7 +364,7 @@
         </div>`
       : '';
     return `
-      ${renderStatusCards(state.status)}
+      ${renderModuleStatusCards(state.status)}
       <div class="cu-section-head">
         <p class="cu-section-title">模块更新 · 共 ${events.length} 条</p>
       </div>
@@ -413,11 +456,12 @@
   }
 
   function renderRulesetsTab() {
+    const statusCard = renderRulesetStatusCard(state.status);
     if (state.rulesetsLoading && !state.rulesets.length) {
-      return '<p class="cu-empty">正在读取规则集索引…</p>';
+      return `${statusCard}<p class="cu-empty">正在读取规则集索引…</p>`;
     }
     if (!state.rulesets.length) {
-      return '<p class="cu-empty">暂未获取到规则集索引，稍后重试。</p>';
+      return `${statusCard}<p class="cu-empty">暂未获取到规则集索引，稍后重试。</p>`;
     }
     const cats = [
       ['all', '全部'],
@@ -455,6 +499,7 @@
     }).join('');
 
     return `
+      ${statusCard}
       <div class="cu-rs-toolbar">
         <div class="cu-rs-chips" role="group" aria-label="按分类筛选规则集">${chips}</div>
         <label class="cu-rs-policy">

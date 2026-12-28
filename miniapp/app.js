@@ -687,7 +687,7 @@
 
   function shelfDisplayModule(id) {
     const own = shelfOwnModule(id);
-    if (own) return { kind: 'own', label: '自研', name: String(own.name || id), version: String(own.version || ''), author: String(own.author || 'KolaFlow'), id };
+    if (own) return { kind: 'own', label: 'KolaFlow', name: String(own.name || id), version: String(own.version || ''), author: String(own.author || 'KolaFlow'), id };
     const ext = shelfExternalModule(id);
     if (ext) return { kind: 'external', label: '外部', name: String(ext.name || id), version: String(ext.version || ''), author: String(ext.author || ''), id };
     return { kind: 'unknown', label: '模块', name: String(id), version: '', author: '', id };
@@ -735,7 +735,7 @@
       .slice(0, 3);
     const recentMarkup = recent.length ? `
         <div class="shelf-recent">
-          <p class="shelf-recent-title">最近自研版本</p>
+          <p class="shelf-recent-title">最近版本</p>
           <ul class="shelf-recent-list">
             ${recent.map((m) => `
               <li><button class="shelf-recent-item" type="button" data-shelf-open-module="${esc(readKey(m))}" aria-label="查看 ${esc(m.name)} 详情">
@@ -743,7 +743,7 @@
                 <span>${esc(m.version ? 'v' + String(m.version).replace(/^v/i, '') : '')}${m.updated ? ' · ' + esc(String(m.updated).slice(5)) : ''}</span>
               </button></li>`).join('')}
           </ul>
-        </div>` : '<p class="shelf-hint">暂无自研版本记录。</p>';
+        </div>` : '<p class="shelf-hint">暂无版本记录。</p>';
 
     let body = '';
     if (!enabled) {
@@ -774,7 +774,7 @@
       </div>`;
     } else {
       body = `<div class="shelf-empty">
-        <span>还没有关注模块。关注后，这里会显示自研与外部模块的真实版本差异。</span>
+        <span>还没有关注模块。关注后，这里会显示已关注模块的版本更新。</span>
         <button class="btn btn-sm btn-outline-primary" type="button" data-shelf-open-explore="all">去发现模块</button>
       </div>`;
     }
@@ -799,6 +799,8 @@
       panel.id = 'shelf-updates';
       panel.className = 'shelf-updates';
       panel.setAttribute('aria-label', '关注更新与最近版本');
+      const activeTab = document.querySelector('[data-cu-tab][aria-selected="true"]')?.getAttribute('data-cu-tab');
+      panel.hidden = activeTab !== 'following';
       const tabs = surgeEl.querySelector('.surge-tabs');
       if (tabs) surgeEl.insertBefore(panel, tabs);
       else surgeEl.insertBefore(panel, surgeEl.firstChild);
@@ -1026,7 +1028,7 @@
       const KS = window.KolaShelf;
       if (!KS || typeof KS.isValidId !== 'function' || !KS.isValidId(id)) { toast('无效的模块 ID'); return; }
       const isOn = state.has(id);
-      if (!isOn && !shelfExternalModule(id)) { toast('该外部模块暂不可收藏'); return; }
+      if (!isOn && !shelfExternalModule(id)) { toast('该模块暂不可收藏'); return; }
       const next = !isOn;
       if (!state.setExternalFav(id, next)) { haptic('error'); toast('保存失败，请稍后重试'); return; }
       haptic('selection');
@@ -1360,7 +1362,7 @@
 
   function moduleCardLabel(m, labels) {
     const count = externalVersionCount(m);
-    return ['查看 ' + m.name + ' 详情', 'KolaFlow 自研', '版本 ' + (m.version || ''),
+    return ['查看 ' + m.name + ' 详情', 'KolaFlow', '版本 ' + (m.version || ''),
       (MITM_LABEL[m.mitm]?.text || m.mitm || '不涉及'),
       count ? `另有 ${count} 个外部版本` : '', ...labels].filter(Boolean).join('，');
   }
@@ -1384,7 +1386,7 @@
             </span>
             <span class="module-meta">
               <span class="status-dot ${mitm.cls}"></span>
-              <span><span class="source-pill">KolaFlow 自研</span> · ${esc(mitm.text)}${(Array.isArray(m.abilities) ? m.abilities : []).filter((a) => a === 'Script' || a === 'Panel' || a === '可配参数').map((a) => ' · ' + esc(a === 'Script' ? '含脚本' : a === 'Panel' ? '含面板' : a)).join('')}${versionCount ? ` · 另有 ${versionCount} 个外部版本` : ''}</span>
+              <span><span class="source-pill">KolaFlow</span> · ${esc(mitm.text)}${(Array.isArray(m.abilities) ? m.abilities : []).filter((a) => a === 'Script' || a === 'Panel' || a === '可配参数').map((a) => ' · ' + esc(a === 'Script' ? '含脚本' : a === 'Panel' ? '含面板' : a)).join('')}${versionCount ? ` · 另有 ${versionCount} 个版本` : ''}</span>
             </span>
           </span>
         </button>
@@ -1601,7 +1603,7 @@
         const externalText = (availableExternalVersions(m) || [])
           .flatMap(({ item }) => [item.name, item.author, item.category])
           .join(' ');
-        return [m.name, m.desc, m.category, m.tag, m.mitm, 'KolaFlow 自研', externalText]
+        return [m.name, m.desc, m.category, m.tag, m.mitm, 'KolaFlow', externalText]
           .join(' ').toLowerCase().includes(q);
       });
     }
@@ -2185,10 +2187,10 @@
     // 列表主操作只进入核对详情；转交动作只能在详情完成静态核对或显式确认未核实后触发。
     const verify = `<button class="btn btn-primary ext-install ext-verify" type="button" data-ext-detail-id="${esc(key)}">${svgIcon('shield-lock', 'tabler-icon-sm')}核对并导入</button>`;
     const shelfFav = shelfKey
-      ? `<button class="mark ext-mark" type="button" data-shelf-fav="${esc(shelfKey)}" aria-label="${shelfHasExternal(shelfKey) ? '取消收藏' : '收藏'} ${esc(String(x.name || '外部模块'))}" aria-pressed="${shelfHasExternal(shelfKey)}">${svgIcon('bookmark')}</button>`
+      ? `<button class="mark ext-mark" type="button" data-shelf-fav="${esc(shelfKey)}" aria-label="${shelfHasExternal(shelfKey) ? '取消收藏' : '收藏'} ${esc(String(x.name || '模块'))}" aria-pressed="${shelfHasExternal(shelfKey)}">${svgIcon('bookmark')}</button>`
       : '';
     const shelfFollow = shelfKey
-      ? `<button class="mark ext-mark ext-follow" type="button" data-shelf-follow="${esc(shelfKey)}" aria-label="${shelfFollows(shelfKey) ? '取消关注' : '关注'} ${esc(String(x.name || '外部模块'))}" aria-pressed="${shelfFollows(shelfKey)}">${svgIcon('heart')}</button>`
+      ? `<button class="mark ext-mark ext-follow" type="button" data-shelf-follow="${esc(shelfKey)}" aria-label="${shelfFollows(shelfKey) ? '取消关注' : '关注'} ${esc(String(x.name || '模块'))}" aria-pressed="${shelfFollows(shelfKey)}">${svgIcon('heart')}</button>`
       : '';
     const authorMarkup = rawAuthor
       ? `<button class="ext-author text-secondary" type="button" data-explore-author="${esc(rawAuthor)}">${esc(rawAuthor)}</button>`
@@ -2198,8 +2200,8 @@
       : '';
     const owners = externalVersionOwners(stableKey);
     const ownerMarkup = owners.length ? `
-        <div class="ext-self-links" aria-label="已有 KolaFlow 自研版">
-          ${owners.map(({ module, relation }) => `<button class="ext-self-link" data-self-detail-id="${esc(readKey(module))}" type="button"><span>已有 KolaFlow 自研版</span><b>${esc(module.name)}</b><small>${esc(externalRelationLabel(relation))}</small></button>`).join('')}
+        <div class="ext-self-links" aria-label="KolaFlow 版本">
+          ${owners.map(({ module, relation }) => `<button class="ext-self-link" data-self-detail-id="${esc(readKey(module))}" type="button"><span>KolaFlow 版本</span><b>${esc(module.name)}</b><small>${esc(externalRelationLabel(relation))}</small></button>`).join('')}
         </div>` : '';
     const riskMarkup = riskBadgesMarkup(x);
     const variantOthers = sameAppOtherVariants(x);
@@ -2279,11 +2281,11 @@
       const isOfficial = v.sourceType === 'official' || String(v.id || '').startsWith('kolaflow:');
       const vb = extVersionBadge(v);
       const verLabel = vb.kind === 'version' || vb.kind === 'fingerprint' ? vb.text : '';
-      const meta = [isOfficial ? '自研优先' : (v.author || '第三方'), verLabel, v.updatedAt || ''].filter(Boolean).join(' · ');
+      const meta = [isOfficial ? 'KolaFlow' : (v.author || '社区'), verLabel, v.updatedAt || ''].filter(Boolean).join(' · ');
       const attr = isOfficial && v._selfRef
         ? `data-self-detail-id="${esc(readKey(v._selfRef))}"`
         : `data-variant-ext-id="${esc(extItemId(v))}"`;
-      return `<button class="variant-fold-row" type="button" ${attr}><span><b>${esc(v.name || '未命名模块')}</b><small>${esc(meta)}</small></span>${isOfficial ? '<em class="variant-fold-tag">自研</em>' : ''}</button>`;
+      return `<button class="variant-fold-row" type="button" ${attr}><span><b>${esc(v.name || '未命名模块')}</b><small>${esc(meta)}</small></span></button>`;
     }).join('');
     return `<details class="variant-fold"><summary><span>同 App 其他版本</span><span class="variant-fold-count">${others.length}</span></summary><div class="variant-fold-list">${rows}</div></details>`;
   }
@@ -2392,7 +2394,7 @@
     return `
       <section class="ext-priority" aria-labelledby="ext-priority-title">
         <div class="ext-priority-head">
-          <h3 id="ext-priority-title">KolaFlow 自研版优先</h3>
+          <h3 id="ext-priority-title">KolaFlow 维护版本</h3>
           <span>${priority.length} 个</span>
         </div>
         ${priority.map(({ module, relation }) => {
@@ -2401,7 +2403,7 @@
             ${moduleIconMarkup(module)}
             <span class="ext-priority-copy">
               <span class="ext-priority-name">${esc(module.name)}</span>
-              <span class="ext-priority-meta">KolaFlow 自研 · 优先推荐${count ? ` · 另有 ${count} 个外部版本` : ''}</span>
+              <span class="ext-priority-meta">KolaFlow${count ? ` · 另有 ${count} 个版本` : ''}</span>
             </span>
             <span class="ext-priority-relation">${esc(externalRelationLabel(relation))}</span>
             <span class="ver">${esc(module.version || '')}</span>
@@ -2517,7 +2519,7 @@
     const updated = extUpdatedLabel(item);
     const vb = extVersionBadge(item);
     const version = detailVersionText(item.version) || vb.text;
-    const name = String(item.name || '外部模块');
+    const name = String(item.name || '模块');
     const relation = externalRelationLabel(entry.relation);
     const itemId = extItemId(item);
     return `<button class="other-version-row" data-ext-version-id="${esc(itemId)}" data-ext-detail-id="${esc(itemId)}" type="button" aria-label="${esc(`${name}，作者 ${author || '未署名'}，版本 ${version || '未知'}，更新时间 ${updated}，实际能力未知，${relation}`)}">
@@ -2553,11 +2555,11 @@
       externalMarkup = '<div class="other-version-empty" role="status">正在读取外部版本，完成后会自动更新…</div>';
     } else if (available.length) {
       externalMarkup = group('外部同类版本', same, '同 App、同主要功能；仅作对照。')
-        + group('相关功能（非替代）', related, '仅关联参考，不替代当前自研版。');
+        + group('相关功能（非替代）', related, '仅关联参考，不替代当前版本。');
     } else if (extLoadFailed) {
       const failText = selfAvailable
-        ? '外部版本暂时不可用；当前仍可查看已加载的自研详情，可稍后单独重试外部版本。'
-        : '自研详情与外部版本均暂不可用；请分别重试上方详情与下方外部版本，已有内容不会因重试丢失。';
+        ? '其他版本暂时不可用；当前仍可查看已加载的详情，可稍后重试。'
+        : '详情与其他版本均暂不可用；请分别重试，已有内容不会丢失。';
       externalMarkup = `<div class="other-version-empty is-error" role="status">${esc(failText)}</div>
         <button class="btn btn-sm btn-outline-secondary other-version-retry" type="button" data-ext-retry>${svgIcon('refresh', 'tabler-icon-sm')}<span>重新读取外部版本</span></button>`;
     } else {
@@ -2576,13 +2578,13 @@
           ${summary ? `<span>${esc(summary)}</span>` : ''}
         </div>
         <p class="other-versions-note">外部版本来自第三方索引，作者、版本与更新时间如实列出；实际能力未核实，需进入详情核对原始配置。</p>
-        <div class="other-version-row is-self" aria-label="当前 KolaFlow 自研版，优先推荐">
+        <div class="other-version-row is-self" aria-label="当前版本">
           ${moduleIconMarkup(module)}
           <span class="other-version-copy">
             <span class="other-version-name">${esc(module.name)}</span>
-            <span class="other-version-meta">自研 · 优先推荐${module.category ? ' · ' + esc(module.category) : ''}</span>
+            <span class="other-version-meta">KolaFlow${module.category ? ' · ' + esc(module.category) : ''}</span>
           </span>
-          <span class="other-version-relation is-self">自研版</span>
+          <span class="other-version-relation is-self">当前</span>
           <span class="ver" title="${esc(detailVersionText(module.version))}">${esc(detailVersionText(module.version))}</span>
         </div>
         ${externalMarkup}
@@ -2670,7 +2672,7 @@
     const isFav = shelfHasExternal(stableId);
     const isFollow = shelfFollows(stableId);
     const followsAuthor = shelfFollowsAuthor(author);
-    const ownName = String(x.name || '外部模块');
+    const ownName = String(x.name || '模块');
     const descLong = [...desc].length > 80;
     extDetailModule = x;
     extDetailConfig = '';
@@ -2690,7 +2692,7 @@
         ${author ? `<button class="detail-shelf-btn" type="button" data-shelf-author="${esc(author)}" aria-pressed="${followsAuthor}" aria-label="关注作者 ${esc(author)}">${svgIcon('user')}<span>关注作者</span></button>` : ''}
       </div>` : '';
     const ownersMarkup = owners.length ? `
-      <div class="ext-self-links" aria-label="已有 KolaFlow 自研版">${owners.map(({ module, relation }) => `<button class="ext-self-link" data-self-detail-id="${esc(readKey(module))}" type="button"><span>已有 KolaFlow 自研版</span><b>${esc(module.name)}</b><small>${esc(externalRelationLabel(relation))}</small></button>`).join('')}</div>` : '';
+      <div class="ext-self-links" aria-label="KolaFlow 版本">${owners.map(({ module, relation }) => `<button class="ext-self-link" data-self-detail-id="${esc(readKey(module))}" type="button"><span>KolaFlow 版本</span><b>${esc(module.name)}</b><small>${esc(externalRelationLabel(relation))}</small></button>`).join('')}</div>` : '';
     const actionMarkup = verifiedSource
       ? `<section class="ext-confirm-card" id="ext-confirm-card" aria-labelledby="ext-confirm-title">
           <h3 id="ext-confirm-title">交给 Surge 前确认</h3>
@@ -3121,7 +3123,7 @@
   }
 
   function openExtFilter() {
-    if (!extLoaded) { toast('外部模块索引加载中，请稍候'); return; }
+    if (!extLoaded) { toast('模块索引加载中，请稍候'); return; }
     if (extFilterEl.open) return;
     extDraftCategory = extSelectedCategory;
     extDraftTag = extSelectedTag;
@@ -3293,8 +3295,8 @@
           extLoadFailed = true;
           extAll = [];
           extMoreEl.hidden = true;
-          extMetaEl.textContent = '外部索引加载失败';
-          extListEl.innerHTML = errorState('外部模块索引加载失败，请检查网络后重试', 'data-ext-retry', '重新加载');
+          extMetaEl.textContent = '模块索引加载失败';
+          extListEl.innerHTML = errorState('模块索引加载失败，请检查网络后重试', 'data-ext-retry', '重新加载');
           syncExternalGrouping();
           renderExplore();
           renderSyncStatusBar();
@@ -4866,7 +4868,7 @@
       : (abilities.includes('可配参数') ? '可配参数' : '参数未知');
     const versionValue = detailVersionText(latest.version || meta.version) || '未知';
     const dateValue = String(latest.date || meta.updated || '').trim() || '未知';
-    const sourceValue = `KolaFlow 自研${meta.author ? ' · ' + meta.author : ''}`;
+    const sourceValue = `KolaFlow${meta.author ? ' · ' + meta.author : ''}`;
     const conditionValue = detailConditionText(meta, { mitm: mitmLabel, script: scriptLabel, params: paramLabel });
     const st = d.stats && typeof d.stats === 'object' ? d.stats : null;
     let evidenceText;
@@ -5119,7 +5121,7 @@
     modalTitle.textContent = displayName;
     const versionValue = detailVersionText(latest?.version || meta.version);
     const dateValue = String(latest?.date || meta.updated || '').trim();
-    const subParts = ['KolaFlow 自研', meta.category || viewData.category, versionValue]
+    const subParts = ['KolaFlow', meta.category || viewData.category, versionValue]
       .filter(Boolean).map((item) => esc(item));
     if (dateValue) subParts.push(`<span class="modal-sub-nowrap">${esc(dateValue)}</span>`);
     if (stale) subParts.push('离线缓存');
@@ -5179,7 +5181,7 @@
     dismissConfigDialog();
     setModalIcon(module);
     modalTitle.textContent = displayName;
-    modalSub.textContent = ['KolaFlow 自研', resolved?.category, detailVersionText(resolved?.version), '正在读取版本、配置与权限']
+    modalSub.textContent = ['KolaFlow', resolved?.category, detailVersionText(resolved?.version), '正在读取版本、配置与权限']
       .filter(Boolean).join(' · ');
     modalBody.innerHTML = detailLoadingMarkup(resolved);
     openModal(trigger);
@@ -5214,7 +5216,7 @@
         renderDetailData(module, cached, true);
       } else {
         const metaForSub = resolved || resolveModule(module) || {};
-        modalSub.textContent = ['KolaFlow 自研', metaForSub.category, detailVersionText(metaForSub.version), '详情加载失败']
+        modalSub.textContent = ['KolaFlow', metaForSub.category, detailVersionText(metaForSub.version), '详情加载失败']
           .filter(Boolean).join(' · ');
         modalBody.innerHTML = detailFailureMarkup(module, resolved);
         document.getElementById('detail-retry')?.addEventListener('click', () => openDetail(module));
@@ -5500,9 +5502,9 @@
           : isExplore
             ? '搜索模块、作者与专题'
             : isLib
-              ? 'KolaFlow 自研模块'
+              ? 'KolaFlow 模块'
               : 'Surge 配置与模块';
-      if (pageTitleEl) pageTitleEl.textContent = isExt ? '外部库' : isSurge ? '更新' : isExplore ? '搜索与发现' : isLib ? '模块库' : isHome ? '发现' : '我的';
+      if (pageTitleEl) pageTitleEl.textContent = isExt ? '模块库' : isSurge ? '更新' : isExplore ? '搜索与发现' : isLib ? '模块库' : isHome ? '发现' : '我的';
       const pageHeading = document.getElementById('page-heading');
       if (pageHeading) pageHeading.hidden = isHome || isMe || isExplore;
       tabsEl.hidden = !isLib;
@@ -5979,22 +5981,20 @@
   function renderSyncStatusBar() {
     const bar = document.getElementById('sync-status-bar');
     if (!bar) return;
-    const ownDate = latestDateShort((Array.isArray(data) ? data : []).map((m) => m?.updated));
-    const ownState = Array.isArray(data) && data.length ? 'is-ok' : 'is-warn';
-    const ownTime = ownDate || (Array.isArray(data) && data.length ? `${data.length} 项` : '空目录');
+    const ownDates = (Array.isArray(data) ? data : []).map((m) => m?.updated);
 
-    let extState = 'is-loading';
-    let extTime = '同步中';
+    let libState = 'is-loading';
+    let libTime = '同步中';
     if (extLoadFailed) {
-      extState = 'is-error';
-      extTime = '加载失败';
+      libState = 'is-warn';
+      libTime = '加载失败';
     } else if (extSnapshotStale) {
-      extState = 'is-warn';
-      extTime = '离线缓存';
+      libState = 'is-warn';
+      libTime = '离线缓存';
     } else if (extLoaded) {
-      extState = 'is-ok';
+      libState = 'is-ok';
       const visible = extDirectoryItems();
-      extTime = latestDateShort(visible.map((x) => x?.updatedAt)) || `${visible.length} 项`;
+      libTime = latestDateShort([...ownDates, ...visible.map((x) => x?.updatedAt)]) || `${visible.length} 项`;
     }
 
     let surgeState = 'is-loading';
@@ -6008,7 +6008,7 @@
 
     const pill = (state, label, time) =>
       `<span class="sync-pill ${state}"><span class="sync-dot" aria-hidden="true"></span><span class="sync-pill-label">${esc(label)}</span><span class="sync-pill-time">${esc(time)}</span></span>`;
-    bar.innerHTML = pill(ownState, '自研库', ownTime) + pill(extState, '外部库', extTime) + pill(surgeState, 'Surge 日志', surgeTime);
+    bar.innerHTML = pill(libState, '模块库', libTime) + pill(surgeState, 'Surge 日志', surgeTime);
   }
 
   function renderSurge() {

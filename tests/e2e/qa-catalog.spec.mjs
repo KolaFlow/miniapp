@@ -53,8 +53,14 @@ test('QA 窗口凭短期会话读取目录，旧深链与收藏均保留迁移�
   await expect(notice).toContainText(old);
   await expect(notice).toContainText(target);
   await expect(notice).toContainText('建议重新导入');
-  await detail.locator('[data-ext-detail-copy]').click();
+  const copyBtn = detail.locator('[data-ext-detail-copy]');
+  await copyBtn.click();
   await expect.poll(() => calls.filter(([path]) => path === '/ext-copy')).toEqual([['/ext-copy', target]]);
+  await expect(copyBtn).toHaveClass(/is-ready/);
+  await expect(copyBtn.locator('.sheet-cta-copy-text')).toHaveText('再点复制');
+  const readyToast = app.locator('#toast.toast-strong');
+  await expect(readyToast).toBeVisible();
+  await expect(readyToast).toContainText('链接已就绪，请再点一次复制');
   await detail.locator('#ext-detail-close').click();
   await app.locator('#dock [data-view="me"]').click();
   await app.locator('[data-entry="favs"]').click();

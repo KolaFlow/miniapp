@@ -125,8 +125,9 @@
 
   const STYLE = `
   .cl-root { position: fixed; inset: 0; z-index: 90; overflow-y: auto; background: var(--bg); color: var(--text);
-    padding: max(16px, env(safe-area-inset-top)) 16px max(96px, env(safe-area-inset-bottom)); font-family: inherit; }
+    padding: max(16px, env(safe-area-inset-top), var(--tg-content-safe-area-inset-top, 0px)) 16px max(96px, env(safe-area-inset-bottom)); font-family: inherit; }
   .cl-root[hidden] { display: none !important; }
+  .cl-root.cl-native-back .cl-back { display: none; }
   .cl-head { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
   .cl-back { min-inline-size: 44px; min-block-size: 44px; border-radius: 12px; background: var(--bg-elev); color: var(--text);
     display: grid; place-items: center; cursor: pointer; }
@@ -385,6 +386,8 @@
         };
         tg.BackButton.onClick(tgBackHandler);
         tg.BackButton.show();
+        // 原生返回胶囊与自研 #cl-back 同屏会互相遮挡，原生可用时隐藏自研按钮并让标题避开原生头部栏。
+        root.className = 'cl-root cl-native-back';
       } catch (_) { /* 旧客户端无原生返回键 */ }
     }
   }

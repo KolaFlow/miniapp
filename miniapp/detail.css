@@ -678,11 +678,23 @@ dialog#modal:has(.sheet-sticky-cta) {
 .sheet-cta-icon:disabled { opacity: .45; cursor: default; }
 .sheet-cta-icon .tabler-icon { inline-size: 19px; block-size: 19px; }
 
+.sheet-cta-icon .sheet-cta-copy-text { display: none; }
+
 .sheet-cta-icon.is-ready {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  inline-size: auto;
+  padding-inline: 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
   color: var(--accent);
   border-color: color-mix(in oklab, var(--accent) 45%, transparent);
   background: var(--accent-soft);
 }
+.sheet-cta-icon.is-ready .sheet-cta-copy-text { display: inline; }
 .sheet-cta-icon[aria-pressed="true"] {
   border-color: color-mix(in srgb, var(--accent, #006e69) 38%, transparent);
   background: var(--accent-soft, #dbf3ee);

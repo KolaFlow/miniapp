@@ -831,7 +831,17 @@
   .ext-detail-copy { min-inline-size: 0; }
   .ext-detail-copy h2 { font-size: 20px; line-height: 1.25; letter-spacing: -.025em; overflow-wrap: anywhere; }
   .ext-detail-sub { margin-block-start: 5px; color: var(--hint); font-size: 12px; }
-  .ext-detail-close { flex: 0 0 auto; }
+  .ext-detail-close {
+    flex: 0 0 auto;
+    border-color: color-mix(in oklab, var(--accent) 38%, transparent);
+    background: var(--accent-soft);
+    color: var(--accent);
+    transition: background-color .15s, color .15s, border-color .15s, transform .14s;
+  }
+  .ext-detail-close:active { transform: scale(.94); }
+  @media (hover: hover) {
+    .ext-detail-close:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  }
   .ext-detail-body { min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; padding-block-start: 16px; }
   .ext-detail-meta {
     display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
@@ -1725,8 +1735,12 @@
     backdrop-filter: saturate(1.8) blur(20px);
     font-size: 13px; font-weight: 500; padding: 9px 16px; border-radius: 999px;
     white-space: nowrap; opacity: 0;
-    transition: opacity .2s, transform .2s, overlay .2s allow-discrete, display .2s allow-discrete;
-    &:popover-open { opacity: 1; transform: translate(-50%, 0); }
+    transition: opacity .2s, transform .2s;
+    &:popover-open { display: block; opacity: 1; transform: translate(-50%, 0); }
+    &.toast-strong {
+      background: var(--text); color: var(--bg); border-color: var(--text);
+      box-shadow: 0 10px 30px oklch(0 0 0 / .28); font-weight: 600;
+    }
   }
 
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

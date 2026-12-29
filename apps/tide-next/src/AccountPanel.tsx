@@ -12,6 +12,7 @@ import {
   start,
   unlink,
 } from './auth';
+import { SyncPanel } from './SyncPanel';
 import { useAppStore } from './state/app';
 
 const messages: Record<string, string> = {
@@ -210,6 +211,13 @@ export function AccountPanel() {
             ))
           )}
         </>
+      )}
+      {!query.isError && !query.isFetching && (
+        <SyncPanel
+          key={account?.account_id ?? 'guest'}
+          accountId={account?.account_id ?? null}
+          embedded={insideTelegram}
+        />
       )}
     </section>
   );

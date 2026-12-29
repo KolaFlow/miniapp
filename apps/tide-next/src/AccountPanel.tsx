@@ -15,6 +15,7 @@ import {
 import { Button } from './components/Button';
 import { Card } from './components/Card';
 import { TextField } from './components/TextField';
+import { promiseTry } from './lib/es-compat';
 import { useAppStore } from './state/app';
 
 const messages: Record<string, string> = {
@@ -68,7 +69,7 @@ export function AccountPanel() {
     setNotice('');
     setBusy(true);
     try {
-      await Promise.try(operation);
+      await promiseTry(operation);
     } catch (e) {
       setError(e instanceof AuthError ? e.message : 'provider_error');
     } finally {

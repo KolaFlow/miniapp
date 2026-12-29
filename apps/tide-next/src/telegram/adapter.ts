@@ -48,17 +48,13 @@ export function subscribeSystemColorScheme(
   const media = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
   const listener = (event: MediaQueryListEvent) => onChange(event.matches ? 'dark' : 'light');
   media?.addEventListener('change', listener);
-  const cleanup = Object.assign(
-    () => {
-      media?.removeEventListener('change', listener);
-    },
-    {
-      [Symbol.dispose]() {
-        media?.removeEventListener('change', listener);
-      },
-    },
-  );
-  return cleanup;
+  const dispose = () => {
+    media?.removeEventListener('change', listener);
+  };
+  if (typeof Symbol.dispose === 'symbol') {
+    Object.defineProperty(dispose, Symbol.dispose, { value: dispose });
+  }
+  return dispose as DisposableCleanup;
 }
 
 export function initTelegram(): TelegramSession {

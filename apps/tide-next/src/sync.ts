@@ -1,4 +1,5 @@
 import schema from '../sync-contract.json';
+import { setDifference, setIntersection } from './lib/es-compat';
 import { contractValidator } from './lib/schema';
 
 export const RECENT_SEARCHES_KEY = 'tide-next:recent-searches';
@@ -174,13 +175,10 @@ export function loadLocalHistory(storage: Storage = localStorage): LocalHistoryE
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed
-      .values()
-      .filter(
-        (x): x is LocalHistoryEntry =>
-          Boolean(x) && typeof x.id === 'string' && typeof x.at === 'number',
-      )
-      .toArray();
+    return parsed.filter(
+      (x): x is LocalHistoryEntry =>
+        Boolean(x) && typeof x.id === 'string' && typeof x.at === 'number',
+    );
   } catch {
     return [];
   }
@@ -191,7 +189,7 @@ export function saveLocalHistory(
   storage: Storage = localStorage,
 ): void {
   try {
-    storage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(entries.values().take(60).toArray()));
+    storage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(entries.slice(0, 60)));
   } catch {
     // 隐私模式或存储配额耗尽时忽略
   }
@@ -204,10 +202,7 @@ export function loadRecentSearches(storage: Storage = localStorage): string[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed
-      .values()
-      .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
-      .toArray();
+    return parsed.filter((x): x is string => typeof x === 'string' && x.trim().length > 0);
   } catch {
     return [];
   }
@@ -215,7 +210,7 @@ export function loadRecentSearches(storage: Storage = localStorage): string[] {
 
 export function saveRecentSearches(items: string[], storage: Storage = localStorage): void {
   try {
-    storage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(items.values().take(20).toArray()));
+    storage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(items.slice(0, 20)));
   } catch {
     // 隐私模式或存储配额耗尽时忽略
   }
@@ -236,9 +231,7 @@ export function loadGuestFavs(storage: Storage = localStorage): string[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return [
-      ...new Set(parsed.values().filter((x): x is string => typeof x === 'string' && x.length > 0)),
-    ];
+    return [...new Set(parsed.filter((x): x is string => typeof x === 'string' && x.length > 0))];
   } catch {
     return [];
   }
@@ -263,16 +256,13 @@ export function previewGuestImport(
   serverState: SyncState,
 ): GuestImportPreview {
   const guest = new Set(guestFavs);
-  const active = new Set(serverState.favorites.values().map((f) => f.item_id));
+  const active = new Set(serverState.favorites.map((f) => f.item_id));
   const tombstonedSet = new Set(
-    serverState.tombstones
-      .values()
-      .filter((t) => t.entity === 'favorite')
-      .map((t) => t.key),
+    serverState.tombstones.filter((t) => t.entity === 'favorite').map((t) => t.key),
   );
-  const tombstoned = [...guest.intersection(tombstonedSet)];
-  const remaining = guest.difference(tombstonedSet);
-  const alreadySynced = [...remaining.intersection(active)];
-  const toAdd = [...remaining.difference(active)];
+  const tombstoned = [...setIntersection(guest, tombstonedSet)];
+  const remaining = setDifference(guest, tombstonedSet);
+  const alreadySynced = [...setIntersection(remaining, active)];
+  const toAdd = [...setDifference(remaining, active)];
   return { toAdd, alreadySynced, tombstoned };
 }

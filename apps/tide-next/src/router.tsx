@@ -11,6 +11,7 @@ import { Button } from './components/Button';
 import { Card } from './components/Card';
 import { Icon } from './components/Icon';
 import styles from './Layout.module.css';
+import { isError } from './lib/es-compat';
 import { exploreSearchSchema } from './lib/search';
 import { HomePage } from './pages/Home';
 import { useAppStore } from './state/app';
@@ -74,7 +75,7 @@ function NotFoundPage() {
 }
 
 function RouteErrorPage({ error, reset }: ErrorComponentProps) {
-  const message = Error.isError(error) ? error.message : '发生未知错误。';
+  const message = isError(error) ? error.message : '发生未知错误。';
   return (
     <Card title="页面加载失败" actions={<Button onClick={() => reset()}>重试</Button>}>
       <p role="alert">{message}</p>

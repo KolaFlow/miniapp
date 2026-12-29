@@ -35,10 +35,9 @@ export function HomePage() {
   const manifest = useQuery({ queryKey: ['build-manifest'], queryFn: fetchManifest, retry: false });
 
   const entry = manifest.data?.files['index.html'];
-  const asyncChunks = Object.entries(manifest.data?.files ?? {})
-    .values()
-    .filter(([name, file]) => name.startsWith('assets/') && name.endsWith('.js') && file.bytes > 0)
-    .toArray();
+  const asyncChunks = Object.entries(manifest.data?.files ?? {}).filter(
+    ([name, file]) => name.startsWith('assets/') && name.endsWith('.js') && file.bytes > 0,
+  );
 
   return (
     <section className={styles.home}>

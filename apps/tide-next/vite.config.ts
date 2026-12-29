@@ -8,7 +8,9 @@ export default defineConfig({
   build: {
     outDir: '../../dist-next',
     emptyOutDir: true,
-    target: 'es2026',
+    // 兼容基线：iOS Safari / Telegram WKWebView 17.5+（Baseline Widely Available）
+    // 运行期 ES2026 API 由 src/lib/es-compat.ts 做特征检测与零依赖回退
+    target: 'es2023',
     rolldownOptions: {
       output: {
         codeSplitting: {

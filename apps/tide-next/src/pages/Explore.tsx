@@ -5,6 +5,7 @@ import { catalogIndexQueryOptions } from '../catalog';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { TextField } from '../components/TextField';
+import { prependUnique } from '../lib/es-compat';
 import type { ExploreSearch } from '../lib/search';
 import { loadRecentSearches, saveRecentSearches } from '../sync';
 import { telegram } from '../telegram/adapter';
@@ -90,16 +91,7 @@ function ExplorePage() {
             const value = keyword.trim();
             setSearch({ kw: value || undefined });
             if (value) {
-              saveRecentSearches(
-                Iterator.concat(
-                  [value],
-                  loadRecentSearches()
-                    .values()
-                    .filter((x) => x !== value),
-                )
-                  .take(20)
-                  .toArray(),
-              );
+              saveRecentSearches(prependUnique(value, loadRecentSearches(), 20));
               telegram.hideKeyboard();
               telegram.impactFeedback('light');
             }

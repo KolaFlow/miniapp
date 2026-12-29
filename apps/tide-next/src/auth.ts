@@ -92,6 +92,11 @@ export function clearAccount(client: QueryClient) {
   useAppStore.getState().setSession({ ...BROWSER_SESSION });
   sessionStorage.removeItem('tma.js/launch-params');
   sessionStorage.removeItem('__telegram__initParams');
+  try {
+    localStorage.removeItem('tide-next:recent-searches');
+  } catch {
+    // 隐私模式或禁用存储时忽略
+  }
 }
 
 export async function logout(client: QueryClient, embedded: boolean) {

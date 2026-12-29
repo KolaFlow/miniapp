@@ -2,30 +2,30 @@
   "schemaVersion": 1,
   "generator": "tide-next",
   "files": {
+    "assets/About-DtGyNYuA.js": {
+      "sha256": "ce5925482ee5ed55d31f68c62d9285f5494b60a0507912dbd9872c3520b3c595",
+      "bytes": 57705,
+      "gzipBytes": 19250
+    },
     "assets/About-VCO7FweC.css": {
       "sha256": "555c6a44a7a6e04211c957c6efe43cf1001154275e36fcf70ee37568daa0789e",
       "bytes": 670,
       "gzipBytes": 370
-    },
-    "assets/About-c9FfzP0s.js": {
-      "sha256": "2c25070693b84a3ead4267dd3bd71b6ca09a4773145acb3f8f1c3bd9543b4617",
-      "bytes": 57705,
-      "gzipBytes": 19249
     },
     "assets/index-Cvq0Hjft.css": {
       "sha256": "7f75f39588594c664b88a11f4cd72d1986b14dc0cf80a2918885ec0cec6e69d8",
       "bytes": 1609,
       "gzipBytes": 695
     },
-    "assets/index-INCxODtg.js": {
-      "sha256": "d69bf6a86d9e0b93258b985aeac27af9232341f1d85ff9a80be0427338c5ba04",
-      "bytes": 503233,
-      "gzipBytes": 154149
+    "assets/index-s4WOwcDK.js": {
+      "sha256": "2460bef276b338984ecfefbae061ee16ff218109b06a4898392edd37fc38ea34",
+      "bytes": 503298,
+      "gzipBytes": 154174
     },
     "index.html": {
-      "sha256": "05b4322e32c329a4e6573da04eb27fb7116c194c7dd0c540ee5384d045a1a16e",
+      "sha256": "ab3be0f84f5b62417b8e011ebe6535fc9b46e70ce6ee4314309faa18c62e319a",
       "bytes": 468,
-      "gzipBytes": 293
+      "gzipBytes": 296
     },
     "telegram-web-app.js": {
       "sha256": "baa788a6f686f4238db1b82ce8e76470930af7411b18b521ebb95a2c1480a267",

@@ -7,7 +7,7 @@ runs:
       shell: bash
       run: |
         node <<'JS'
-        const { node, npm } = require('./.github/toolchain/package.json').devDependencies;
+        const { node, npm } = require('./toolchain/package.json').devDependencies;
         if (!/^26\.\d+\.\d+$/.test(node) || !/^\d+\.\d+\.\d+$/.test(npm)) {
           throw new Error('Expected Node.js 26 and exact stable versions');
         }

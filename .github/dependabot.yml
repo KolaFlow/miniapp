@@ -15,34 +15,11 @@ updates:
       typescript:
         patterns:
           - "typescript"
-      react:
-        patterns:
-          - "react"
-          - "react-dom"
-          - "@types/react"
-          - "@types/react-dom"
-      vite:
-        patterns:
-          - "vite"
-          - "@vitejs/plugin-react"
-          - "vitest"
-          - "jsdom"
-      tide-next:
-        patterns:
-          - "@radix-ui/react-dialog"
-          - "@tanstack/react-query"
-          - "@tanstack/react-router"
-          - "@tma.js/sdk"
-          - "zustand"
-          - "zod"
-      development:
-        patterns:
-          - "@biomejs/biome"
-          - "@playwright/test"
-          - "@types/node"
-      transitive:
+      npm-dependencies:
         patterns:
           - "*"
+        exclude-patterns:
+          - "typescript"
     labels:
       - "dependencies"
     commit-message:

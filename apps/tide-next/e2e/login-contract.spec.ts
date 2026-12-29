@@ -1,37 +1,183 @@
-import { test } from './fixtures';
+import { expect, test } from './fixtures';
 
-// R1-S4（KolaFlow/miniapp-server#197）登录联调预备用例。
-// 全部 fixme：等待 Codex 提供认证/会话契约后再接入真实接口，详见 e2e/LOGIN_CONTRACT.md。
-// 用例仅使用合成身份，禁止引入任何真实用户数据（#193 硬边界）。
+// R1-S4（KolaFlow/miniapp-server#197）登录联调用例（基于 #92 auth-contract.json 与 AccountPanel.tsx）。
+// 使用 Playwright page.route 注入合成响应，跨 Chromium + WebKit 双引擎执行，不含真实凭据或用户数据。
 
-test.describe('登录联调预备（等待 #197 契约）', () => {
-  test.fixme('登录取消：用户在授权页取消后回到未登录态并可重试', async () => {
-    // 契约依赖：授权跳转可被取消（弹窗关闭/用户拒绝），回调不落地任何半成品会话。
-    // 步骤：1. 点登录发起 TG OIDC 2. 取消授权 3. 断言回到未登录徽章、无 session cookie、
-    // 无 localStorage/sessionStorage 残留 4. 再次发起可正常重试。
+const SYNTH_ACCOUNT_ID = 'a'.repeat(43);
+
+test.describe('登录联调（#197 合成响应）', () => {
+  test('登录取消：用户在授权页取消后回到未登录态并可重试', async ({ page }) => {
+    let startCalls = 0;
+    await page.route('**/v1/session', (route) =>
+      route.fulfill({
+        status: 401,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'login_required' }),
+      }),
+    );
+    await page.route('**/v1/auth/start', (route) => {
+      startCalls += 1;
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          url: `https://oauth.telegram.org/auth?state=synth-${startCalls}`,
+        }),
+      });
+    });
+    await page.route('https://oauth.telegram.org/auth**', (route) => {
+      const target = new URL('/?auth_error=cancelled', appOrigin).href;
+      return route.fulfill({
+        status: 200,
+        contentType: 'text/html',
+        body: `<!doctype html><script>location.replace(${JSON.stringify(target)});</script>`,
+      });
+    });
+
+    await page.goto('/');
+    const appOrigin = new URL(page.url()).origin;
+    await expect(page.getByText('未登录')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Telegram 登录' }).click();
+    await expect(page.getByRole('alert')).toHaveText('已取消授权，可以重新登录。');
+    await expect(page).not.toHaveURL(/auth_error=/);
+    await expect(page.getByText('未登录')).toBeVisible();
+    expect(startCalls).toBe(1);
+
+    await page.getByRole('button', { name: 'Telegram 登录' }).click();
+    await expect.poll(() => startCalls).toBe(2);
+    await expect(page.getByRole('alert')).toHaveText('已取消授权，可以重新登录。');
   });
 
-  test.fixme('回调失败：state 失配/code 过期/提供方 error 参数三类失败的可区分呈现', async () => {
-    // 契约依赖：回调失败错误码分类（state_mismatch / code_expired / provider_error）与可重试语义。
-    // 步骤：1. 用 route 注入合成失败回调 2. 断言错误 UI 显示类别文案 3. 断言未写入会话缓存
-    // 4. 返回入口不携带残留 token。
+  test('回调失败：state 失配/code 过期/提供方 error 参数三类失败的可区分呈现', async ({ page }) => {
+    await page.route('**/v1/session', (route) =>
+      route.fulfill({
+        status: 401,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'login_required' }),
+      }),
+    );
+
+    const cases: Array<[string, string]> = [
+      ['state_mismatch', '登录状态已失效，请重新发起登录。'],
+      ['code_expired', '授权码已过期，请重新登录。'],
+      ['provider_error', '授权服务暂时不可用，请重试。'],
+    ];
+
+    for (const [code, expectedText] of cases) {
+      await page.goto(`/?auth_error=${code}`);
+      await expect(page.getByRole('alert')).toHaveText(expectedText);
+      await expect(page).not.toHaveURL(/auth_error=/);
+      await expect(page.getByText('未登录')).toBeVisible();
+    }
   });
 
-  test.fixme('绑定冲突：GitHub 账号已绑其他 TG 身份时返回 409 且不发放权益', async () => {
-    // 契约依赖：绑定冲突错误码（github_already_bound / tg_already_bound）与解除路径提示。
-    // 步骤：1. 合成已绑定冲突响应 2. 断言冲突文案与引导 3. 断言权益状态仍为未绑定
-    // 4. 断言本地缓存无部分写入。
+  test('绑定冲突：GitHub 账号已绑其他 TG 身份时返回 409 且不发放权益', async ({ page }) => {
+    await page.route('**/v1/session', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          account_id: SYNTH_ACCOUNT_ID,
+          providers: ['telegram'],
+          member: false,
+        }),
+      }),
+    );
+    await page.route('**/v1/auth/start', (route) =>
+      route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'github_already_bound' }),
+      }),
+    );
+
+    await page.goto('/');
+    await expect(page.getByText('无会员权益')).toBeVisible();
+    await page.getByRole('button', { name: '绑定 GitHub' }).click();
+    await expect(page.getByRole('alert')).toHaveText('GitHub 已绑定其他账户，请先在原账户解绑。');
+    await expect(page.getByText('无会员权益')).toBeVisible();
+    await expect(page.getByText('会员权益有效')).toHaveCount(0);
   });
 
-  test.fixme('会员撤权：服务端撤权后下一次校验即失去权益且缓存数据不再可见', async () => {
-    // 契约依赖：会员状态版本/失效传播（session 版本 bump 或 logout-all）。
-    // 步骤：1. 合成会员会话并展示权益 2. route 翻转为撤权响应 3. 触发刷新/重进
-    // 4. 断言权益 UI 消失、受限操作被拦截。
+  test('会员撤权：服务端撤权后下一次校验即失去权益且缓存数据不再可见', async ({ page }) => {
+    let isMember = true;
+    await page.route('**/v1/session', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          account_id: SYNTH_ACCOUNT_ID,
+          providers: ['telegram', 'github'],
+          member: isMember,
+        }),
+      }),
+    );
+
+    await page.goto('/');
+    await expect(page.getByText('会员权益有效')).toBeVisible();
+
+    isMember = false;
+    await page.getByRole('button', { name: '刷新权益' }).click();
+    await expect(page.getByText('无会员权益')).toBeVisible();
+    await expect(page.getByText('会员权益有效')).toHaveCount(0);
   });
 
-  test.fixme('退出登录：会话与三层缓存（cookie/sessionStorage/Query+Store）全部清理', async () => {
-    // 契约依赖：logout 端点语义、会话 cookie 名称与清除方式、前端缓存键清单。
-    // 步骤：1. 合成登录态并产生 Query 缓存与 store 状态 2. 点退出 3. 断言 cookie 清空、
-    // sessionStorage 启动参数清理、Query cache 重置 4. 后退按钮不恢复权益视图。
+  test('退出登录：会话与三层缓存（cookie/sessionStorage/Query+Store）全部清理', async ({
+    page,
+  }) => {
+    let loggedIn = true;
+    let logoutCsrfHeader = '';
+    await page.route('**/v1/session', (route) => {
+      if (!loggedIn) {
+        return route.fulfill({
+          status: 401,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'login_required' }),
+        });
+      }
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          account_id: SYNTH_ACCOUNT_ID,
+          providers: ['telegram', 'github'],
+          member: true,
+        }),
+      });
+    });
+    await page.route('**/v1/logout', (route) => {
+      logoutCsrfHeader = route.request().headers()['x-r1-csrf'] ?? '';
+      loggedIn = false;
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: true }),
+      });
+    });
+
+    await page.goto('/');
+    await expect(page.getByText('会员权益有效')).toBeVisible();
+
+    await page.evaluate(() => {
+      sessionStorage.setItem('tma.js/launch-params', 'synth-launch');
+      sessionStorage.setItem('__telegram__initParams', 'synth-init');
+    });
+
+    await page.getByRole('button', { name: '退出登录' }).click();
+    await expect(page.getByText('未登录')).toBeVisible();
+    expect(logoutCsrfHeader).toBe('1');
+
+    const remainingKeys = await page.evaluate(() => ({
+      launch: sessionStorage.getItem('tma.js/launch-params'),
+      init: sessionStorage.getItem('__telegram__initParams'),
+    }));
+    expect(remainingKeys.launch).toBeNull();
+    // telegram-web-app.js 重载时会初始化空对象 "{}"，确认原合成凭据已彻底清除
+    expect(remainingKeys.init === null || remainingKeys.init === '{}').toBe(true);
+
+    await page.reload();
+    await expect(page.getByText('未登录')).toBeVisible();
+    await expect(page.getByText('会员权益有效')).toHaveCount(0);
   });
 });

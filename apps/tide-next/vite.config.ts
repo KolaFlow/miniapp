@@ -9,6 +9,24 @@ export default defineConfig({
     outDir: '../../dist-next',
     emptyOutDir: true,
     target: 'es2022',
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'vendor-router',
+              test: /node_modules\/@tanstack\//,
+              priority: 20,
+            },
+            {
+              name: 'vendor-zod',
+              test: /node_modules\/zod\//,
+              priority: 10,
+            },
+          ],
+        },
+      },
+    },
   },
   preview: {
     host: '127.0.0.1',
@@ -17,6 +35,8 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    globals: true,
+    setupFiles: ['./src/test-setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
   },
 });

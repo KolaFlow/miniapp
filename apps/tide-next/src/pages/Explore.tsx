@@ -1,0 +1,133 @@
+import { useQuery } from '@tanstack/react-query';
+import {
+  createLazyRoute,
+  Link,
+  useNavigate,
+  useRouterState,
+  useSearch,
+} from '@tanstack/react-router';
+import { useState } from 'react';
+import { fetchCatalogIndex } from '../catalog';
+import { Button } from '../components/Button';
+import { Card } from '../components/Card';
+import { TextField } from '../components/TextField';
+import type { ExploreSearch } from '../lib/search';
+import { loadRecentSearches, saveRecentSearches } from '../sync';
+import styles from './Explore.module.css';
+
+const STATUS_OPTIONS = [
+  { value: 'all', label: '全部' },
+  { value: 'new', label: '新增' },
+  { value: 'updated', label: '更新' },
+  { value: 'beta', label: 'Beta' },
+  { value: 'favs', label: '收藏' },
+] as const;
+
+function ExplorePage() {
+  const search = useSearch({ from: '/explore' });
+  const navigate = useNavigate({ from: '/explore' });
+  const href = useRouterState({ select: (state) => state.location.href });
+  const [keyword, setKeyword] = useState(search.kw ?? '');
+  const catalog = useQuery({
+    queryKey: ['catalog-index'],
+    queryFn: fetchCatalogIndex,
+    retry: false,
+    staleTime: 60_000,
+  });
+
+  function setSearch(patch: Partial<ExploreSearch>) {
+    const next: ExploreSearch = { ...search, ...patch };
+    if (next.ch !== 'beta') next.day = undefined;
+    void navigate({ to: '/explore', search: next });
+  }
+
+  return (
+    <section className={styles.explore}>
+      <h1>发现</h1>
+
+      <nav className={styles.filters} aria-label="筛选状态">
+        {STATUS_OPTIONS.map((option) => (
+          <Link
+            key={option.value}
+            to="/explore"
+            search={(prev) => ({
+              s: option.value,
+              ch: prev.ch ?? 'stable',
+              kw: prev.kw,
+              day: prev.ch === 'beta' ? prev.day : undefined,
+            })}
+            className={styles.filter}
+          >
+            {option.label}
+          </Link>
+        ))}
+      </nav>
+
+      <div className={styles.row}>
+        {(['stable', 'beta'] as const).map((channel) => (
+          <Button
+            key={channel}
+            variant={search.ch === channel ? 'primary' : 'ghost'}
+            onClick={() => setSearch({ ch: channel })}
+          >
+            {channel === 'beta' ? 'Beta 通道' : '稳定通道'}
+          </Button>
+        ))}
+        {search.ch === 'beta' ? (
+          <TextField
+            label="更新日期"
+            type="date"
+            value={search.day ?? ''}
+            onChange={(event) => setSearch({ day: event.target.value || undefined })}
+          />
+        ) : null}
+      </div>
+
+      <form
+        className={styles.row}
+        onSubmit={(event) => {
+          event.preventDefault();
+          const value = keyword.trim();
+          setSearch({ kw: value || undefined });
+          if (value) {
+            saveRecentSearches([value, ...loadRecentSearches().filter((x) => x !== value)]);
+          }
+        }}
+      >
+        <TextField
+          label="搜索模块"
+          value={keyword}
+          placeholder="关键词"
+          onChange={(event) => setKeyword(event.target.value)}
+        />
+        <Button type="submit" variant="primary" disabled={!keyword.trim()}>
+          搜索
+        </Button>
+      </form>
+
+      <p className={styles.share} data-testid="explore-href">
+        当前筛选可分享深链：<code>{href}</code>
+      </p>
+
+      <Card
+        title="目录索引"
+        actions={
+          catalog.isError ? <Button onClick={() => void catalog.refetch()}>重试</Button> : null
+        }
+      >
+        {catalog.isPending ? <p>读取目录索引…</p> : null}
+        {catalog.isError ? <p>目录数据暂不可用（静态预览无后端，属预期降级）。</p> : null}
+        {catalog.data ? (
+          <ul className={styles.summary}>
+            <li>模块总数：{catalog.data.summary.totalModules}</li>
+            <li>来源总数：{catalog.data.summary.totalSources}</li>
+            <li>分片数：{catalog.data.shards.length}</li>
+            <li>快照版本：{catalog.data.snapshotVersion}</li>
+          </ul>
+        ) : null}
+      </Card>
+    </section>
+  );
+}
+
+export default createLazyRoute('/explore')({ component: ExplorePage });

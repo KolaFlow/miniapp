@@ -1,10 +1,9 @@
 import { createRootRoute, createRoute, Link, Outlet } from '@tanstack/react-router';
-import { lazy, Suspense, useEffect } from 'react';
+import { useEffect } from 'react';
 import styles from './Layout.module.css';
+import { exploreSearchSchema } from './lib/search';
 import { HomePage } from './pages/Home';
 import { useAppStore } from './state/app';
-
-const AboutPage = lazy(() => import('./pages/About'));
 
 function RootLayout() {
   const colorScheme = useAppStore((state) => state.session.colorScheme);
@@ -20,6 +19,13 @@ function RootLayout() {
         <nav className={styles.nav}>
           <Link to="/" activeOptions={{ exact: true }} activeProps={{ className: styles.active }}>
             首页
+          </Link>
+          <Link
+            to="/explore"
+            activeProps={{ className: styles.active }}
+            search={(prev) => ({ ...prev, s: prev.s ?? 'all', ch: prev.ch ?? 'stable' })}
+          >
+            发现
           </Link>
           <Link to="/about" activeProps={{ className: styles.active }}>
             关于
@@ -41,14 +47,15 @@ const indexRoute = createRoute({
   component: HomePage,
 });
 
+const exploreRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/explore',
+  validateSearch: exploreSearchSchema.parse,
+}).lazy(() => import('./pages/Explore').then((m) => m.default));
+
 const aboutRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/about',
-  component: () => (
-    <Suspense fallback={<p>加载中…</p>}>
-      <AboutPage />
-    </Suspense>
-  ),
-});
+}).lazy(() => import('./pages/About').then((m) => m.default));
 
-export const routeTree = rootRoute.addChildren([indexRoute, aboutRoute]);
+export const routeTree = rootRoute.addChildren([indexRoute, exploreRoute, aboutRoute]);

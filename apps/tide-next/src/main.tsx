@@ -14,7 +14,14 @@ if (bounce) {
 }
 
 const queryClient = new QueryClient();
-const router = createRouter({ routeTree });
+const router = createRouter({
+  routeTree,
+  defaultPreload: 'intent',
+  defaultViewTransition: true,
+  scrollRestoration: true,
+  defaultPendingMs: 0,
+  defaultPendingComponent: () => <p>加载中…</p>,
+});
 
 declare module '@tanstack/react-router' {
   interface Register {

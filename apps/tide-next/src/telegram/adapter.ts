@@ -14,6 +14,13 @@ export const BROWSER_SESSION: TelegramSession = {
   platform: null,
 };
 
+type OfficialWebApp = { colorScheme?: string };
+
+function officialColorScheme(): 'light' | 'dark' | null {
+  const webApp = (globalThis as { Telegram?: { WebApp?: OfficialWebApp } }).Telegram?.WebApp;
+  return webApp?.colorScheme === 'dark' ? 'dark' : webApp?.colorScheme === 'light' ? 'light' : null;
+}
+
 export function initTelegram(): TelegramSession {
   try {
     const launchParams = retrieveLaunchParams();
@@ -21,7 +28,7 @@ export function initTelegram(): TelegramSession {
     miniApp.ready();
     return {
       insideTelegram: true,
-      colorScheme: miniApp.isDark() ? 'dark' : 'light',
+      colorScheme: officialColorScheme() ?? (miniApp.isDark() ? 'dark' : 'light'),
       initDataRaw: initData.raw() ?? null,
       platform: launchParams.tgWebAppPlatform,
     };

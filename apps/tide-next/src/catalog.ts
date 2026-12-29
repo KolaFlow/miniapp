@@ -16,7 +16,7 @@ export interface CatalogIndex {
     totalSources: number;
     unmappedCount: number;
     excludedByReview: number;
-    fallbackSources: number;
+    fallbackSources: unknown[];
   };
 }
 

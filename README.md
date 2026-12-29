@@ -53,7 +53,7 @@ KolaFlow Telegram Mini App（Tide · 潮汐）的**开源前端与构建工具**
 ## 环境要求
 
 - Go 1.27+（`go.mod` 声明 `go 1.27` / `toolchain go1.27.5`）
-- Node.js 26.x（仅用于本地演示服务器与测试，无 npm 依赖）
+- Node.js 26.x（仅用于本地演示服务器与测试，无需安装第三方包）
 
 ## 快速开始
 
@@ -66,7 +66,7 @@ go run ./cmd/kolaflow build --check
 go run ./cmd/kolaflow build --input <输入根> --output <输出目录> --extension local-ext.js --release-meta release.json
 
 # 2. 启动本地演示（默认 http://127.0.0.1:8787/）
-node demo/server.mjs            # 或 npm run demo
+node demo/server.mjs            # 或 pnpm run demo
 ```
 
 演示模式通过查询参数设置，写入 cookie 后重定向回页面：
@@ -108,9 +108,9 @@ node demo/server.mjs            # 或 npm run demo
 ## 测试与验证
 
 ```bash
-npm run verify        # build --check + go test ./... + node --test tests/*.test.mjs
-npm run test:go       # Go 单元与集成测试
-npm run test:node     # Node 测试
+pnpm run verify        # build --check + go test ./... + node --test tests/*.test.mjs
+pnpm run test:go       # Go 单元与集成测试
+pnpm run test:node     # Node 测试
 ```
 
 测试覆盖：模块表解析与能力推导、元数据校验、构建确定性与漂移收敛、manifest 摘要清单、schema 漂移拒绝、公开源码无私仓标识/真实快照检查、版本元数据一致性（`app-meta.json` 与 `APP_VERSION`/`APP_CHANGELOG` 及 index 缓存键）、目录核心（外部模块白名单与 strict rawUrl）、本地书架 UID 隔离、只读用户控制台、演示服务器全部模拟接口与四种状态。

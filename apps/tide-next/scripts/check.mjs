@@ -46,11 +46,11 @@ const committed = JSON.parse(committedRaw.toString('utf8')).files;
 const committedKeys = Object.keys(committed).sort().join('\n');
 const freshKeys = Object.keys(first.files).sort().join('\n');
 if (committedKeys !== freshKeys) {
-  fail('dist-next 文件清单与干净构建不一致，请运行 npm run build:next 更新产物');
+  fail('dist-next 文件清单与干净构建不一致，请运行 pnpm run build:next 更新产物');
 }
 for (const key of Object.keys(first.files)) {
   if (committed[key].sha256 !== first.files[key].sha256) {
-    fail(`${key} 内容与干净构建不一致，请运行 npm run build:next 更新产物`);
+    fail(`${key} 内容与干净构建不一致，请运行 pnpm run build:next 更新产物`);
   }
 }
 

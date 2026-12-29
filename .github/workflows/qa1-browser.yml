@@ -20,10 +20,10 @@ jobs:
       - uses: ./.github/actions/setup-toolchain
 
       - name: Install Playwright
-        run: npm ci && npx playwright install --with-deps chromium
+        run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium
 
       - name: Run QA1 browser regression
-        run: npm run test:e2e
+        run: pnpm run test:e2e
 
       - name: Upload QA1 screenshots and failure traces
         if: always()

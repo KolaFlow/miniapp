@@ -2,14 +2,20 @@ import { expect, recordRepro, test } from './fixtures';
 
 test.describe('发现页类型安全筛选（chromium + webkit 双引擎）', () => {
   test('深链 /explore?s=favs 直接激活收藏筛选', async ({ page }, testInfo) => {
-    recordRepro(testInfo, '1. 直接打开 /explore?s=favs 2. 断言收藏筛选 aria-current=page 3. 断言可分享深链展示');
+    recordRepro(
+      testInfo,
+      '1. 直接打开 /explore?s=favs 2. 断言收藏筛选 aria-current=page 3. 断言可分享深链展示',
+    );
     await page.goto('/explore?s=favs');
     await expect(page.getByRole('link', { name: '收藏' })).toHaveAttribute('aria-current', 'page');
     await expect(page.getByTestId('explore-href')).toContainText('s=favs');
   });
 
   test('非法筛选值回退默认且不阻断页面', async ({ page }, testInfo) => {
-    recordRepro(testInfo, '1. 打开 /explore?s=bogus 2. 断言 zod catch 回退激活「全部」3. 断言标题正常渲染');
+    recordRepro(
+      testInfo,
+      '1. 打开 /explore?s=bogus 2. 断言 zod catch 回退激活「全部」3. 断言标题正常渲染',
+    );
     await page.goto('/explore?s=bogus');
     await expect(page.getByRole('heading', { name: '发现' })).toBeVisible();
     await expect(page.getByRole('link', { name: '全部' })).toHaveAttribute('aria-current', 'page');
@@ -32,7 +38,10 @@ test.describe('发现页类型安全筛选（chromium + webkit 双引擎）', ()
   });
 
   test('静态预览无后端时目录索引优雅降级', async ({ page }, testInfo) => {
-    recordRepro(testInfo, '1. 打开 /explore（preview 静态服务，/catalog/index 404）2. 断言降级文案 3. 断言筛选仍可用');
+    recordRepro(
+      testInfo,
+      '1. 打开 /explore（preview 静态服务，/catalog/index 404）2. 断言降级文案 3. 断言筛选仍可用',
+    );
     await page.goto('/explore');
     await expect(page.getByText(/目录数据暂不可用/)).toBeVisible();
     await page.getByRole('link', { name: '新增' }).click();

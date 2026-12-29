@@ -1,6 +1,6 @@
 version: 2
 updates:
-  # The root lockfile covers the npm workspace apps/tide-next.
+  # The root pnpm lockfile covers the workspace apps/tide-next (Dependabot tracks pnpm under the npm ecosystem).
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
@@ -17,7 +17,7 @@ updates:
       typescript:
         patterns:
           - "typescript"
-      npm-dependencies:
+      pnpm-dependencies:
         patterns:
           - "*"
         exclude-patterns:
@@ -38,9 +38,9 @@ updates:
       node-runtime:
         patterns:
           - "node"
-      npm-cli:
+      pnpm-cli:
         patterns:
-          - "npm"
+          - "pnpm"
     ignore:
       - dependency-name: "node"
         update-types:

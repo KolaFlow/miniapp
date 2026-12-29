@@ -1,0 +1,5 @@
+packages:
+  - apps/tide-next
+
+onlyBuiltDependencies:
+  - fsevents

@@ -15,15 +15,62 @@ updates:
       typescript:
         patterns:
           - "typescript"
-      npm-dependencies:
+      react:
+        patterns:
+          - "react"
+          - "react-dom"
+          - "@types/react"
+          - "@types/react-dom"
+      vite:
+        patterns:
+          - "vite"
+          - "@vitejs/plugin-react"
+          - "vitest"
+          - "jsdom"
+      tide-next:
+        patterns:
+          - "@radix-ui/react-dialog"
+          - "@tanstack/react-query"
+          - "@tanstack/react-router"
+          - "@tma.js/sdk"
+          - "zustand"
+          - "zod"
+      development:
+        patterns:
+          - "@biomejs/biome"
+          - "@playwright/test"
+          - "@types/node"
+      transitive:
         patterns:
           - "*"
-        exclude-patterns:
-          - "typescript"
     labels:
       - "dependencies"
     commit-message:
       prefix: "chore(deps)"
+
+  - package-ecosystem: "npm"
+    directory: "/.github/toolchain"
+    schedule:
+      interval: "daily"
+      time: "09:00"
+      timezone: "Asia/Shanghai"
+    versioning-strategy: "increase"
+    groups:
+      node-runtime:
+        patterns:
+          - "node"
+      npm-cli:
+        patterns:
+          - "npm"
+    ignore:
+      - dependency-name: "node"
+        update-types:
+          - "version-update:semver-major"
+    labels:
+      - "dependencies"
+      - "ci"
+    commit-message:
+      prefix: "chore(toolchain)"
 
   - package-ecosystem: "github-actions"
     directory: "/"

@@ -1,0 +1,36 @@
+.shell {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0 16px;
+  border-bottom: 1px solid var(--tn-border);
+}
+
+.brand {
+  font-weight: 700;
+}
+
+.nav {
+  display: flex;
+  gap: 12px;
+}
+
+.nav a {
+  color: var(--tn-muted);
+  text-decoration: none;
+}
+
+.nav a.active {
+  color: var(--tn-accent);
+  font-weight: 600;
+}
+
+.main {
+  padding-top: 20px;
+}

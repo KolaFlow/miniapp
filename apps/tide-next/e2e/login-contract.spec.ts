@@ -6,6 +6,13 @@ import { expect, test } from './fixtures';
 const SYNTH_ACCOUNT_ID = 'a'.repeat(43);
 
 test.describe('登录联调（#197 合成响应）', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/v1/sync/state', (route) =>
+      route.fulfill({
+        json: { revision: 0, favorites: [], follows: [], read_cursors: [], tombstones: [] },
+      }),
+    );
+  });
   test('登录取消：用户在授权页取消后回到未登录态并可重试', async ({ page }) => {
     let startCalls = 0;
     await page.route('**/v1/session', (route) =>
@@ -39,14 +46,18 @@ test.describe('登录联调（#197 合成响应）', () => {
     await expect(page.getByText('未登录')).toBeVisible();
 
     await page.getByRole('button', { name: 'Telegram 登录' }).click();
-    await expect(page.getByRole('alert')).toHaveText('已取消授权，可以重新登录。');
+    await expect(page.getByRole('region', { name: '账户' }).getByRole('alert')).toHaveText(
+      '已取消授权，可以重新登录。',
+    );
     await expect(page).not.toHaveURL(/auth_error=/);
     await expect(page.getByText('未登录')).toBeVisible();
     expect(startCalls).toBe(1);
 
     await page.getByRole('button', { name: 'Telegram 登录' }).click();
     await expect.poll(() => startCalls).toBe(2);
-    await expect(page.getByRole('alert')).toHaveText('已取消授权，可以重新登录。');
+    await expect(page.getByRole('region', { name: '账户' }).getByRole('alert')).toHaveText(
+      '已取消授权，可以重新登录。',
+    );
   });
 
   test('回调失败：state 失配/code 过期/提供方 error 参数三类失败的可区分呈现', async ({ page }) => {
@@ -66,7 +77,9 @@ test.describe('登录联调（#197 合成响应）', () => {
 
     for (const [code, expectedText] of cases) {
       await page.goto(`/?auth_error=${code}`);
-      await expect(page.getByRole('alert')).toHaveText(expectedText);
+      await expect(page.getByRole('region', { name: '账户' }).getByRole('alert')).toHaveText(
+        expectedText,
+      );
       await expect(page).not.toHaveURL(/auth_error=/);
       await expect(page.getByText('未登录')).toBeVisible();
     }
@@ -95,7 +108,9 @@ test.describe('登录联调（#197 合成响应）', () => {
     await page.goto('/');
     await expect(page.getByText('无会员权益')).toBeVisible();
     await page.getByRole('button', { name: '绑定 GitHub' }).click();
-    await expect(page.getByRole('alert')).toHaveText('GitHub 已绑定其他账户，请先在原账户解绑。');
+    await expect(page.getByRole('region', { name: '账户' }).getByRole('alert')).toHaveText(
+      'GitHub 已绑定其他账户，请先在原账户解绑。',
+    );
     await expect(page.getByText('无会员权益')).toBeVisible();
     await expect(page.getByText('会员权益有效')).toHaveCount(0);
   });

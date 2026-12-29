@@ -134,9 +134,7 @@
   "$defs": {
     "authRequest": {
       "type": "object",
-      "required": [
-        "initData"
-      ],
+      "required": ["initData"],
       "properties": {
         "initData": {
           "type": "string",
@@ -147,9 +145,7 @@
     },
     "authResponse": {
       "type": "object",
-      "required": [
-        "ok"
-      ],
+      "required": ["ok"],
       "properties": {
         "ok": {
           "type": "boolean"
@@ -159,15 +155,10 @@
     },
     "catalogHealthResponse": {
       "type": "object",
-      "required": [
-        "status"
-      ],
+      "required": ["status"],
       "properties": {
         "status": {
-          "type": [
-            "object",
-            "null"
-          ]
+          "type": ["object", "null"]
         }
       },
       "additionalProperties": true
@@ -243,12 +234,7 @@
     },
     "catalogSourceResponse": {
       "type": "object",
-      "required": [
-        "v",
-        "sourceId",
-        "fields",
-        "rows"
-      ],
+      "required": ["v", "sourceId", "fields", "rows"],
       "properties": {
         "v": {
           "type": "number"
@@ -267,11 +253,7 @@
     },
     "catalogVersionResponse": {
       "type": "object",
-      "required": [
-        "schemaVersion",
-        "snapshotVersion",
-        "generation"
-      ],
+      "required": ["schemaVersion", "snapshotVersion", "generation"],
       "properties": {
         "schemaVersion": {
           "type": "number"
@@ -287,14 +269,7 @@
     },
     "detailResponse": {
       "type": "object",
-      "required": [
-        "name",
-        "category",
-        "desc",
-        "overview",
-        "history",
-        "stats"
-      ],
+      "required": ["name", "category", "desc", "overview", "history", "stats"],
       "properties": {
         "name": {
           "type": "string"
@@ -313,12 +288,7 @@
         },
         "stats": {
           "type": "object",
-          "required": [
-            "ruleCount",
-            "sections",
-            "mitm",
-            "script"
-          ],
+          "required": ["ruleCount", "sections", "mitm", "script"],
           "properties": {
             "ruleCount": {
               "type": "number"
@@ -340,9 +310,7 @@
     },
     "extCopyResponse": {
       "type": "object",
-      "required": [
-        "url"
-      ],
+      "required": ["url"],
       "properties": {
         "url": {
           "type": "string"
@@ -352,20 +320,13 @@
     },
     "meFeedbackResponse": {
       "type": "object",
-      "required": [
-        "tickets"
-      ],
+      "required": ["tickets"],
       "properties": {
         "tickets": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": [
-              "id",
-              "status",
-              "createdAt",
-              "updatedAt"
-            ],
+            "required": ["id", "status", "createdAt", "updatedAt"],
             "properties": {
               "id": {
                 "type": "string"
@@ -388,15 +349,7 @@
     },
     "meResponse": {
       "type": "object",
-      "required": [
-        "uid",
-        "name",
-        "username",
-        "photo",
-        "whitelisted",
-        "member",
-        "role"
-      ],
+      "required": ["uid", "name", "username", "photo", "whitelisted", "member", "role"],
       "properties": {
         "uid": {
           "type": "string"
@@ -415,11 +368,7 @@
         },
         "member": {
           "type": "object",
-          "required": [
-            "group",
-            "channel",
-            "bot"
-          ],
+          "required": ["group", "channel", "bot"],
           "properties": {
             "group": {
               "type": "boolean"
@@ -441,10 +390,7 @@
     },
     "shareMessageResponse": {
       "type": "object",
-      "required": [
-        "id",
-        "expirationDate"
-      ],
+      "required": ["id", "expirationDate"],
       "properties": {
         "id": {
           "type": "string"
@@ -457,10 +403,7 @@
     },
     "shareSurgeResponse": {
       "type": "object",
-      "required": [
-        "id",
-        "expirationDate"
-      ],
+      "required": ["id", "expirationDate"],
       "properties": {
         "id": {
           "type": "string"

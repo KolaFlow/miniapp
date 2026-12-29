@@ -14,8 +14,14 @@ npm run build:next:check  # 两次干净构建摘要一致 + 与已提交 dist-n
 npm run lint:next         # Biome ci
 npm run typecheck:next    # tsc --noEmit
 npm run test:next         # Vitest 单测
-npm run test:next:e2e     # Playwright chromium（vite preview  serve dist-next，独立 QA 入口）
+npm run test:next:e2e     # Playwright chromium + webkit（vite preview serve dist-next，独立 QA 入口）
 ```
+
+e2e 说明：`e2e/core.spec.ts` 覆盖独立入口、合成 TG 容器启动、旧深链回跳、刷新与前进后退；
+`e2e/weaknet.spec.ts` 用 route 注入模拟弱网/断连降级；`e2e/login-contract.spec.ts` 为 #197
+登录联调预备用例（fixme，契约见 `e2e/LOGIN_CONTRACT.md`）。每个用例自动登记浏览器版本与
+网络条件，`node scripts/report.mjs` 从 results.json 生成 `test-results/qa-report.md`
+（含失败截图与复现步骤）。弱网为浏览器无关的 route 级延迟/abort，不等价于真机弱网。
 
 ## 边界
 

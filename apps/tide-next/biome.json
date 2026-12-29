@@ -18,6 +18,17 @@
     "enabled": true,
     "rules": {
       "preset": "recommended"
+    },
+    "domains": {
+      "react": "recommended",
+      "tanstackQuery": "recommended",
+      "playwright": "recommended",
+      "test": "recommended"
+    }
+  },
+  "css": {
+    "linter": {
+      "enabled": true
     }
   },
   "assist": {

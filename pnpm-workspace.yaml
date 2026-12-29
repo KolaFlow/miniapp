@@ -1,0 +1,8 @@
+packages:
+  - apps/tide-next
+
+permissions:
+  '@tanstack/react-router':
+    skills: false
+  fsevents:
+    build: true

@@ -20,4 +20,4 @@ jobs:
           go-version-file: go.mod
       - uses: ./.github/actions/setup-toolchain
       - name: 校验构建产物与测试
-        run: npm run verify
+        run: pnpm run verify

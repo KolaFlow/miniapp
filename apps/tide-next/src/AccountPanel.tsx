@@ -12,6 +12,10 @@ import {
   start,
   unlink,
 } from './auth';
+import { Button } from './components/Button';
+import { Card } from './components/Card';
+import { TextField } from './components/TextField';
+import { promiseTry } from './lib/es-compat';
 import { useAppStore } from './state/app';
 
 const messages: Record<string, string> = {
@@ -65,7 +69,7 @@ export function AccountPanel() {
     setNotice('');
     setBusy(true);
     try {
-      await operation();
+      await promiseTry(operation);
     } catch (e) {
       setError(e instanceof AuthError ? e.message : 'provider_error');
     } finally {
@@ -74,23 +78,19 @@ export function AccountPanel() {
   }
   const providers = ['telegram', 'github'] as const;
   return (
-    <section aria-label="账户">
+    <Card title="账户" label="账户">
       {error && <p role="alert">{messages[error] ?? '操作失败，请重试。'}</p>}
       {notice && <p role="status">{notice}</p>}
       {query.isError ? (
-        <button type="button" onClick={() => query.refetch()}>
-          重试账户检查
-        </button>
+        <Button onClick={() => void query.refetch()}>重试账户检查</Button>
       ) : query.isFetching ? (
         <p>正在检查登录状态…</p>
       ) : account ? (
         <>
           <p>{account.member ? '会员权益有效' : '无会员权益'}</p>
-          <button type="button" onClick={() => query.refetch()}>
-            刷新权益
-          </button>
-          <button
-            type="button"
+          <Button onClick={() => void query.refetch()}>刷新权益</Button>
+          <Button
+            variant="danger"
             disabled={busy}
             onClick={() =>
               run(async () => {
@@ -101,22 +101,18 @@ export function AccountPanel() {
             }
           >
             退出登录
-          </button>
+          </Button>
           {!insideTelegram &&
             providers.map((provider) => {
               const label = provider === 'github' ? 'GitHub' : 'Telegram';
               return account.providers.includes(provider) ? (
                 <div key={provider}>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => run(() => start(provider, 'reauth'))}
-                  >
+                  <Button disabled={busy} onClick={() => run(() => start(provider, 'reauth'))}>
                     重新验证 {label}
-                  </button>
+                  </Button>
                   {account.providers.length > 1 && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="danger"
                       disabled={busy}
                       onClick={() =>
                         run(async () => {
@@ -127,18 +123,17 @@ export function AccountPanel() {
                       }
                     >
                       解绑 {label}
-                    </button>
+                    </Button>
                   )}
                 </div>
               ) : (
-                <button
+                <Button
                   key={provider}
-                  type="button"
                   disabled={busy}
                   onClick={() => run(() => start(provider, 'bind'))}
                 >
                   绑定 {label}
-                </button>
+                </Button>
               );
             })}
           {!insideTelegram && account.providers.includes('telegram') && (
@@ -153,17 +148,15 @@ export function AccountPanel() {
                 });
               }}
             >
-              <label>
-                双端绑定码
-                <input
-                  value={ticket}
-                  onChange={(e) => setTicket(e.target.value)}
-                  autoComplete="off"
-                />
-              </label>
-              <button type="submit" disabled={busy || !ticket}>
+              <TextField
+                label="双端绑定码"
+                value={ticket}
+                onChange={(e) => setTicket(e.target.value)}
+                autoComplete="off"
+              />
+              <Button type="submit" variant="primary" disabled={busy || !ticket}>
                 确认绑定
-              </button>
+              </Button>
             </form>
           )}
         </>
@@ -172,8 +165,8 @@ export function AccountPanel() {
           <p>未登录</p>
           {insideTelegram && initDataRaw ? (
             <>
-              <button
-                type="button"
+              <Button
+                variant="primary"
                 disabled={busy}
                 onClick={() =>
                   run(async () => {
@@ -183,14 +176,13 @@ export function AccountPanel() {
                 }
               >
                 在 Telegram 登录
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
                 disabled={busy}
                 onClick={() => run(async () => setTicket(await createLink(initDataRaw)))}
               >
                 生成双端绑定码
-              </button>
+              </Button>
               {ticket && (
                 <p>
                   仅在自己的网页账户中使用，五分钟内有效。<code>{ticket}</code>
@@ -199,18 +191,18 @@ export function AccountPanel() {
             </>
           ) : (
             providers.map((provider) => (
-              <button
-                type="button"
+              <Button
                 key={provider}
+                variant={provider === 'telegram' ? 'primary' : 'ghost'}
                 disabled={busy}
                 onClick={() => run(() => start(provider, 'login'))}
               >
                 {provider === 'github' ? 'GitHub' : 'Telegram'} 登录
-              </button>
+              </Button>
             ))
           )}
         </>
       )}
-    </section>
+    </Card>
   );
 }

@@ -1,3 +1,5 @@
+import { isValidIsoCalendarDate } from './es-compat';
+
 export const LEGACY_ENTRY = 'https://kolaflow.github.io/miniapp/';
 
 // 旧版冷启动深链参数键（基线 4256481190 app.js 盘点）：view/cat/sort/filter/status/q/
@@ -63,16 +65,6 @@ export interface ReplayDeepLinkResult {
 }
 
 const VALID_STATUSES: readonly StatusFilter[] = ['new', 'updated', 'beta', 'favs'];
-
-function isValidCalendarDate(raw: string): boolean {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
-  if (!m) return false;
-  const year = Number(m[1]);
-  const month = Number(m[2]);
-  const day = Number(m[3]);
-  const d = new Date(Date.UTC(year, month - 1, day));
-  return d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day;
-}
 
 export function sanitizeInternalPendingTarget(
   raw: string | null,
@@ -213,7 +205,7 @@ export function replayDeepLink(
   if (calRaw) {
     if (result.channel !== 'beta') {
       droppedNotices.push('cal 参数仅在 Beta 通道生效，已忽略');
-    } else if (!isValidCalendarDate(calRaw)) {
+    } else if (!isValidIsoCalendarDate(calRaw)) {
       droppedNotices.push(`日期 ${calRaw} 不存在，已忽略`);
     } else {
       result.calendarDate = calRaw;

@@ -27,7 +27,7 @@
 
 ## 版本化
 
-`tabler.css` 内部两个 `@import` 的 `?v=` 与 `index.html` 的 CSS link 由 `go run ./cmd/kolaflow build` 按**文件内容哈希**生成，`go run ./cmd/kolaflow build --check` 与 `npm run verify` 都会校验。不要手写这些值，否则浏览器或 CDN 的 `immutable` 缓存会继续命中旧文件。
+`tabler.css` 内部两个 `@import` 的 `?v=` 与 `index.html` 的 CSS link 由 `go run ./cmd/kolaflow build` 按**文件内容哈希**生成，`go run ./cmd/kolaflow build --check` 与 `pnpm run verify` 都会校验。不要手写这些值，否则浏览器或 CDN 的 `immutable` 缓存会继续命中旧文件。
 
 ## tabler-icons.svg
 
@@ -43,7 +43,7 @@
 
 - Mini App 是纯静态页面，由任意静态服务器（或本地 `node demo/server.mjs`）从 `miniapp/` 同源托管；运行时不允许依赖第三方 CDN。
 - Telegram 客户端与部分网络环境下第三方 CDN 可达性不稳定，CDN 故障会直接让页面丢失样式与图标。
-- 同源资产可以纳入自己的缓存策略，也能通过构建检查（`npm run verify`）核对版本号。
+- 同源资产可以纳入自己的缓存策略，也能通过构建检查（`pnpm run verify`）核对版本号。
 
 ## 升级步骤
 
@@ -53,7 +53,7 @@
 4. 运行 `go run ./cmd/kolaflow build`：自动把 `miniapp/index.html` 的 CSS link 与 `vendor/tabler.css` 内部两个 `@import` 的 `?v=` 改成文件内容哈希（不是 Tabler 版本号）。
 5. 上游许可证如有变化，同步更新 `LICENSE.tabler`。
 6. 图标升级时，按新版本 `@tabler/icons` 重新抓取 outline 图标并重新生成 `../tabler-icons.svg`，同步更新本节的版本号、图标数量与 SHA256。
-7. 跑一次 `npm run verify` 确认同源资产与 CSS 版本检查通过。
+7. 跑一次 `pnpm run verify` 确认同源资产与 CSS 版本检查通过。
 
 ## 许可
 

@@ -67,7 +67,7 @@ const lines = [
   '',
   '## 复现步骤',
   '',
-  '> 本地复现：仓库根 `npm ci && npm run build:next && npm run test:next:e2e`（需先 `npx playwright install chromium webkit`）。逐用例步骤如下。',
+  '> 本地复现：仓库根 `pnpm install && pnpm run build:next && pnpm run test:next:e2e`（需先 `pnpm exec playwright install chromium webkit`）。逐用例步骤如下。',
   '',
   ...rows.filter((r) => r.repro).map((r) => `- **[${r.project}] ${r.title}**：${r.repro}`),
   '',

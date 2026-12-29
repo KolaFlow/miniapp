@@ -15,10 +15,12 @@ describe('useAppStore', () => {
       colorScheme: 'dark',
       initDataRaw: 'user=test',
       platform: 'ios',
+      webAppVersion: '9.1',
     });
     const { session } = useAppStore.getState();
     expect(session.insideTelegram).toBe(true);
     expect(session.colorScheme).toBe('dark');
     expect(session.platform).toBe('ios');
+    expect(session.webAppVersion).toBe('9.1');
   });
 });

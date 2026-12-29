@@ -8,7 +8,27 @@ export default defineConfig({
   build: {
     outDir: '../../dist-next',
     emptyOutDir: true,
-    target: 'es2022',
+    // 兼容基线：iOS Safari / Telegram WKWebView 17.5+（Baseline Widely Available）
+    // 运行期 ES2026 API 由 src/lib/es-compat.ts 做特征检测与零依赖回退
+    target: 'es2023',
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'vendor-tanstack',
+              test: /[\\/]node_modules[\\/]@tanstack[\\/]/,
+              priority: 20,
+            },
+            {
+              name: 'vendor-zod',
+              test: /[\\/]node_modules[\\/]zod[\\/]/,
+              priority: 10,
+            },
+          ],
+        },
+      },
+    },
   },
   preview: {
     host: '127.0.0.1',
@@ -17,6 +37,8 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    globals: true,
+    setupFiles: ['./src/test-setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
   },
 });

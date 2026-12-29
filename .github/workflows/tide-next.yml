@@ -18,21 +18,21 @@ jobs:
 
       - uses: ./.github/actions/setup-toolchain
 
-      - name: Install dependencies (npm ci)
-        run: npm ci
+      - name: Install dependencies (pnpm)
+        run: pnpm install --frozen-lockfile
 
       - name: Biome / TypeScript / Vitest
-        run: npm run lint:next && npm run typecheck:next && npm run test:next
+        run: pnpm run lint:next && pnpm run typecheck:next && pnpm run test:next
 
       - name: 双次干净构建摘要一致性校验
-        run: npm run build:next:check
+        run: pnpm run build:next:check
 
       - name: Install Playwright chromium + webkit
-        run: npx playwright install --with-deps chromium webkit
+        run: pnpm exec playwright install --with-deps chromium webkit
         working-directory: apps/tide-next
 
       - name: Tide Next browser QA（独立入口 dist-next，双引擎 + 弱网）
-        run: npm run test:next:e2e
+        run: pnpm run test:next:e2e
 
       - name: 生成 QA 测试报告
         if: always()

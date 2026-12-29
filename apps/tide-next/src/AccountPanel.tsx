@@ -68,7 +68,7 @@ export function AccountPanel() {
     setNotice('');
     setBusy(true);
     try {
-      await operation();
+      await Promise.try(operation);
     } catch (e) {
       setError(e instanceof AuthError ? e.message : 'provider_error');
     } finally {

@@ -11,23 +11,21 @@ const committedDir = path.resolve(appDir, '../../dist-next');
 const manifestScript = path.join(appDir, 'scripts/manifest.mjs');
 
 async function cleanBuild(label) {
+  await using cleanup = new AsyncDisposableStack();
   const dir = await mkdtemp(path.join(os.tmpdir(), `tide-next-${label}-`));
-  try {
-    await build({
-      root: appDir,
-      configFile: path.join(appDir, 'vite.config.ts'),
-      logLevel: 'warn',
-      build: { outDir: dir, emptyOutDir: true },
-    });
-    execFileSync(process.execPath, [manifestScript, dir], { cwd: appDir, stdio: 'inherit' });
-    const manifestRaw = await readFile(path.join(dir, 'manifest.json'));
-    return {
-      digest: createHash('sha256').update(manifestRaw).digest('hex'),
-      files: JSON.parse(manifestRaw.toString('utf8')).files,
-    };
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
+  cleanup.defer(() => rm(dir, { recursive: true, force: true }));
+  await build({
+    root: appDir,
+    configFile: path.join(appDir, 'vite.config.ts'),
+    logLevel: 'warn',
+    build: { outDir: dir, emptyOutDir: true },
+  });
+  execFileSync(process.execPath, [manifestScript, dir], { cwd: appDir, stdio: 'inherit' });
+  const manifestRaw = await readFile(path.join(dir, 'manifest.json'));
+  return {
+    digest: createHash('sha256').update(manifestRaw).digest('hex'),
+    files: JSON.parse(manifestRaw.toString('utf8')).files,
+  };
 }
 
 function fail(message) {

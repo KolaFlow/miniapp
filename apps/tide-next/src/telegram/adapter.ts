@@ -40,14 +40,25 @@ export function detectBrowserColorScheme(): 'light' | 'dark' {
   return globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
+export type DisposableCleanup = (() => void) & Disposable;
+
 export function subscribeSystemColorScheme(
   onChange: (scheme: 'light' | 'dark') => void,
-): () => void {
+): DisposableCleanup {
   const media = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
-  if (!media) return () => {};
   const listener = (event: MediaQueryListEvent) => onChange(event.matches ? 'dark' : 'light');
-  media.addEventListener('change', listener);
-  return () => media.removeEventListener('change', listener);
+  media?.addEventListener('change', listener);
+  const cleanup = Object.assign(
+    () => {
+      media?.removeEventListener('change', listener);
+    },
+    {
+      [Symbol.dispose]() {
+        media?.removeEventListener('change', listener);
+      },
+    },
+  );
+  return cleanup;
 }
 
 export function initTelegram(): TelegramSession {

@@ -8,7 +8,7 @@ export default defineConfig({
   build: {
     outDir: '../../dist-next',
     emptyOutDir: true,
-    target: 'es2023',
+    target: 'es2026',
     rolldownOptions: {
       output: {
         codeSplitting: {

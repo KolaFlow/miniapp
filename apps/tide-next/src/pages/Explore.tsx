@@ -90,7 +90,16 @@ function ExplorePage() {
             const value = keyword.trim();
             setSearch({ kw: value || undefined });
             if (value) {
-              saveRecentSearches([value, ...loadRecentSearches().filter((x) => x !== value)]);
+              saveRecentSearches(
+                Iterator.concat(
+                  [value],
+                  loadRecentSearches()
+                    .values()
+                    .filter((x) => x !== value),
+                )
+                  .take(20)
+                  .toArray(),
+              );
               telegram.hideKeyboard();
               telegram.impactFeedback('light');
             }

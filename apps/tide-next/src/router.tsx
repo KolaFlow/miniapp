@@ -74,7 +74,7 @@ function NotFoundPage() {
 }
 
 function RouteErrorPage({ error, reset }: ErrorComponentProps) {
-  const message = error instanceof Error ? error.message : '发生未知错误。';
+  const message = Error.isError(error) ? error.message : '发生未知错误。';
   return (
     <Card title="页面加载失败" actions={<Button onClick={() => reset()}>重试</Button>}>
       <p role="alert">{message}</p>

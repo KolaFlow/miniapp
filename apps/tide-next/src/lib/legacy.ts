@@ -65,13 +65,13 @@ export interface ReplayDeepLinkResult {
 const VALID_STATUSES: readonly StatusFilter[] = ['new', 'updated', 'beta', 'favs'];
 
 function isValidCalendarDate(raw: string): boolean {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
-  if (!m) return false;
-  const year = Number(m[1]);
-  const month = Number(m[2]);
-  const day = Number(m[3]);
-  const d = new Date(Date.UTC(year, month - 1, day));
-  return d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return false;
+  try {
+    Temporal.PlainDate.from(raw, { overflow: 'reject' });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function sanitizeInternalPendingTarget(

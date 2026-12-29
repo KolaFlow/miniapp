@@ -35,14 +35,12 @@ it('退出清理账户、启动参数和查询缓存', async () => {
   vi.stubGlobal('fetch', fetcher);
   sessionStorage.setItem('tma.js/launch-params', 'fixture');
   sessionStorage.setItem('__telegram__initParams', 'fixture');
-  useAppStore
-    .getState()
-    .setSession({
-      insideTelegram: true,
-      initDataRaw: 'fixture',
-      platform: 'ios',
-      colorScheme: 'dark',
-    });
+  useAppStore.getState().setSession({
+    insideTelegram: true,
+    initDataRaw: 'fixture',
+    platform: 'ios',
+    colorScheme: 'dark',
+  });
   await logout(client, true);
   expect(fetcher).toHaveBeenCalledWith(
     '/v1/tg/logout',

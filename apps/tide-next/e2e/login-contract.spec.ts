@@ -60,7 +60,7 @@ test.describe('登录联调（#197 合成响应）', () => {
     );
   });
 
-  test('回调失败：state 失配/code 过期/提供方 error 参数三类失败的可区分呈现', async ({ page }) => {
+  test('回调失败：区分状态失配、授权码过期、提供方错误与重新验证许可过期', async ({ page }) => {
     await page.route('**/v1/session', (route) =>
       route.fulfill({
         status: 401,
@@ -73,6 +73,7 @@ test.describe('登录联调（#197 合成响应）', () => {
       ['state_mismatch', '登录状态已失效，请重新发起登录。'],
       ['code_expired', '授权码已过期，请重新登录。'],
       ['provider_error', '授权服务暂时不可用，请重试。'],
+      ['reauth_required', '请先重新验证已有登录方式。'],
     ];
 
     for (const [code, expectedText] of cases) {

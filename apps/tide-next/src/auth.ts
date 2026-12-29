@@ -1,28 +1,20 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { z } from 'zod';
 import schema from '../auth-contract.json';
+import type { AuthContract } from './generated/auth-contract';
+import { contractValidator } from './lib/schema';
 import { useAppStore } from './state/app';
 import { clearRecentSearches } from './sync';
-import { BROWSER_SESSION } from './telegram/adapter';
+import { BROWSER_SESSION, bindTelegramSession } from './telegram/adapter';
 
-export type Provider = 'telegram' | 'github';
-export type Action = 'login' | 'reauth' | 'bind';
-export interface Account {
-  account_id: string;
-  providers: Provider[];
-  member: boolean;
-}
+export type Provider = AuthContract['provider'];
+export type Action = AuthContract['start']['action'];
+export type Account = AuthContract['session'];
 
-function validator<T>(key: keyof typeof schema.$defs) {
-  const input = { ...schema, $ref: `#/$defs/${key}` };
-  return z.fromJSONSchema(input as Parameters<typeof z.fromJSONSchema>[0]) as z.ZodType<T>;
-}
-
-const session = validator<Account>('session');
-const error = validator<{ error: string }>('error');
-const authorization = validator<{ url: string }>('authorization');
-const ok = validator<{ ok: true }>('ok');
-const ticket = validator<{ ticket: string }>('link');
+const session = contractValidator(schema, 'session');
+const error = contractValidator(schema, 'error');
+const authorization = contractValidator(schema, 'authorization');
+const ok = contractValidator(schema, 'ok');
+const ticket = contractValidator(schema, 'link');
 
 export class AuthError extends Error {}
 
@@ -37,7 +29,12 @@ async function api(path: string, body?: object) {
       body: JSON.stringify(body),
     }),
   });
-  const payload = await response.json();
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new AuthError('provider_error');
+  }
   if (!response.ok) throw new AuthError(error.parse(payload).error);
   return payload;
 }
@@ -90,7 +87,9 @@ export async function unlink(provider: Provider) {
 
 export function clearAccount(client: QueryClient) {
   client.clear();
-  useAppStore.getState().setSession({ ...BROWSER_SESSION });
+  const nextSession = { ...BROWSER_SESSION };
+  useAppStore.getState().setSession(nextSession);
+  bindTelegramSession(nextSession);
   sessionStorage.removeItem('tma.js/launch-params');
   sessionStorage.removeItem('__telegram__initParams');
   clearRecentSearches();

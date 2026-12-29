@@ -22,6 +22,9 @@
 }
 
 .nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   color: var(--tn-muted);
   text-decoration: none;
 }
@@ -33,4 +36,5 @@
 
 .main {
   padding-top: 20px;
+  view-transition-name: tide-page;
 }

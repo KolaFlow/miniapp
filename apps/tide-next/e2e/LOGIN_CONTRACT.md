@@ -1,27 +1,15 @@
-# 登录联调契约需求（等待 #197 / Codex）
+# R1 登录联调
 
-本文件是 `login-contract.spec.ts` 五个预备用例的契约依赖清单。Codex 侧契约就绪后，按此表接入真实接口并把 fixme 用例转为可执行；未列语义视为未约定，先补契约再改测试。
+`login-contract.spec.ts` 通过 Playwright 路由注入合成响应。字段和错误码以 [auth-contract.json](../auth-contract.json) 为准。测试不连接真实身份提供方。
 
-## 端点与流程
+| 场景     | 客户端预期                                                                                                                              |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 取消登录 | `POST /v1/auth/start` 返回授权 URL。模拟提供方返回 `/?auth_error=cancelled`，账户区显示取消提示并允许重试。                             |
+| 回调异常 | 区分 `state_mismatch`、`code_expired`、`provider_error`、`reauth_required`，显示提示并从地址栏清除错误码。                              |
+| 绑定冲突 | 模拟 409 响应，显示身份已占用，保持原账户权益。真实授权回调中的冲突由服务端用例验证。                                                   |
+| 会员撤权 | 刷新权益重新读取 `GET /v1/session`，以最新的 `member` 为准。                                                                            |
+| 退出     | `POST /v1/logout` 携带 `X-R1-CSRF: 1`。退出后检查启动参数清理和刷新后的访客态。Query、Zustand 及最近搜索的清理另见 `src/auth.test.ts`。 |
 
-| 项                    | 需要约定                                                                                                           | 关联用例     |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------ |
-| TG OIDC 登录          | 发起端点、跳转 URL 形态、取消行为（关闭弹窗/拒绝授权的可观测信号）                                                 | 登录取消     |
-| GitHub OAuth 测试登录 | 发起端点、回调路由、`error`/`error_description` 参数语义                                                           | 回调失败     |
-| 回调失败分类          | `state_mismatch` / `code_expired` / `provider_error` 的错误码与前端文案映射；失败后是否允许同一会话重试            | 回调失败     |
-| 账户绑定              | 绑定端点、冲突错误码（`github_already_bound` / `tg_already_bound`）、解除/换绑路径（#193 硬边界：禁昵称/邮件归并） | 绑定冲突     |
-| 会员状态              | 权益判定来源（服务端快照或 token claim）、撤权传播方式（session 版本 bump / logout-all / TTL）                     | 会员撤权     |
-| 退出登录              | logout 端点、会话 cookie 名称与属性、服务端失效与前端缓存清理的先后关系                                            | 退出缓存清理 |
+Web 与 Telegram 分别使用 `/v1/session` 和 `/v1/tg/session`。绑定前应先重新验证当前账户已有的登录方式。缺少许可时，服务端在发起授权前返回 409 和 `reauth_required`。跳转期间许可过期时回到首页显示相同提示。
 
-## 前端缓存键清单（logout 必须清理）
-
-- Cookie：会话 cookie（名称待定）
-- sessionStorage：TG 启动参数缓存（tma.js SDK 会保存 launch params）
-- TanStack Query 缓存：`build-manifest` 与后续同步类查询键
-- Zustand：账户/权益状态（切片接入后补键名）
-
-## 测试环境约束
-
-- 仅合成身份：固定测试 Bot + 合成 user id / hash，禁用真实用户数据与生产凭据。
-- 失败注入优先用 Playwright `page.route`（跨 chromium/webkit 可用），不依赖 CDP。
-- 深链回跳契约（`legacy.ts`）在登录态下同样生效：登录后旧深链仍应回跳旧入口并保留参数。
+真实 OAuth、Telegram initData 验签、跨端 Cookie 隔离和会员撤权传播需要在隔离环境用获准的测试身份验证。浏览器桩不提供这些验收证据。

@@ -1,5 +1,56 @@
 version: 2
 updates:
+  # The root pnpm lockfile covers the workspace apps/tide-next (Dependabot tracks pnpm under the npm ecosystem).
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "daily"
+      time: "09:00"
+      timezone: "Asia/Shanghai"
+    versioning-strategy: "increase"
+    open-pull-requests-limit: 5
+    allow:
+      - dependency-type: "all"
+    ignore:
+      - dependency-name: "apps/tide-next"
+    groups:
+      typescript:
+        patterns:
+          - "typescript"
+      pnpm-dependencies:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "typescript"
+    labels:
+      - "dependencies"
+    commit-message:
+      prefix: "chore(deps)"
+
+  - package-ecosystem: "npm"
+    directory: "/toolchain"
+    schedule:
+      interval: "daily"
+      time: "09:00"
+      timezone: "Asia/Shanghai"
+    versioning-strategy: "increase"
+    groups:
+      node-runtime:
+        patterns:
+          - "node"
+      pnpm-cli:
+        patterns:
+          - "pnpm"
+    ignore:
+      - dependency-name: "node"
+        update-types:
+          - "version-update:semver-major"
+    labels:
+      - "dependencies"
+      - "ci"
+    commit-message:
+      prefix: "chore(toolchain)"
+
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

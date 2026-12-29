@@ -1,31 +1,37 @@
-# Tide Next（R1-S3 隔离 PoC 脚手架）
+# Tide Next（R1 隔离 PoC）
 
-独立 Web 入口，产物输出到仓库根 `dist-next/`，不写入旧 `miniapp/` 目录，Pages 旧上传路径不变。
+独立 Web 和 Telegram 入口。产物写入仓库根 `dist-next/`，旧 `miniapp/` 和 Pages 上传路径不变。首页的「同步测试目录」只包含三条合成记录。
 
-## 技术栈
+## 本地验证
 
-TS strict · React 19 · Vite 8 · CSS Modules + CSS Variables · TMA.js SDK 4（自包 `public/telegram-web-app.js` adapter）· TanStack Router/Query · Zustand · Zod · Radix（按需，当前仅 About 页 Dialog）· Vitest · Playwright · Biome。依赖精确锁定，传递依赖见根 `package-lock.json`，CI 用 `npm ci`。
-
-## 常用命令（仓库根目录）
+使用 `toolchain/package.json` 锁定的 Node.js 和 pnpm，在仓库根目录运行。
 
 ```bash
-npm run build:next        # 构建到 dist-next/ 并生成 manifest.json（含逐文件 sha256 与 gzip 尺寸）
-npm run build:next:check  # 两次干净构建摘要一致 + 与已提交 dist-next 逐文件比对
-npm run lint:next         # Biome ci
-npm run typecheck:next    # tsc --noEmit
-npm run test:next         # Vitest 单测
-npm run test:next:e2e     # Playwright chromium + webkit（vite preview serve dist-next，独立 QA 入口）
+pnpm install --frozen-lockfile
+pnpm run contracts:next:check
+pnpm run lint:next
+pnpm run typecheck:next
+pnpm run test:next
+pnpm run build:next
+pnpm run build:next:check
+pnpm -F tide-next exec playwright install chromium webkit
+pnpm run test:next:e2e
+pnpm -F tide-next exec node scripts/report.mjs
 ```
 
-e2e 说明：`e2e/core.spec.ts` 覆盖独立入口、合成 TG 容器启动、旧深链回跳、刷新与前进后退；
-`e2e/weaknet.spec.ts` 用 route 注入模拟弱网/断连降级；`e2e/login-contract.spec.ts` 为 #197
-登录联调预备用例（fixme，契约见 `e2e/LOGIN_CONTRACT.md`）。每个用例自动登记浏览器版本与
-网络条件，`node scripts/report.mjs` 从 results.json 生成 `test-results/qa-report.md`
-（含失败截图与复现步骤）。弱网为浏览器无关的 route 级延迟/abort，不等价于真机弱网。
+`build:next:check` 比较两次干净构建的清单摘要，并重新读取已提交的目录，核对文件集合、每个文件的 SHA-256、字节数和 gzip 大小。此命令不改写产物。
 
-## 边界
+## 契约更新
 
-- 生产凭据与真实用户数据不进 PoC；本入口仅供 QA 与后续切片开发。
-- 非 Telegram 环境自动回退浏览器会话（浅色、无 initData）。
-- `telegram-web-app.js` 来源版本登记见根 `THIRD_PARTY_NOTICES.md`。
-- 真机 / TG 容器验收不在本切片范围，属阶段出口门禁 D1–D6。
+`auth-contract.json`、`sync-contract.json` 和 `tide-next-api.json` 的 `$defs` 同时提供客户端静态类型和运行时校验规则。更新契约后运行 `pnpm run contracts:next`，将 JSON 和 `src/generated/` 一并提交。生成器只在开发阶段使用，不加载外部引用。生成文件带源文件摘要，长度、正则等不会体现在 TS 类型中的约束发生变化时也需重新生成。
+
+`contractValidator(schema, key)` 根据文档和定义名推导输出类型，并用 Zod 从同一份 JSON Schema 创建校验器。CI 单独执行只读检查，缺失或过期的类型文件都会阻断测试。跨仓修改仍须与服务端契约对账。
+
+## 浏览器验收
+
+- `core.spec.ts`、`explore.spec.ts` 和 `weaknet.spec.ts` 覆盖入口、合成 Telegram 启动、旧深链回跳、筛选刷新与路由级延迟或断连。
+- `login-contract.spec.ts` 使用[合成认证响应](e2e/LOGIN_CONTRACT.md)。`sync-panel.spec.ts` 验证访客收藏先预览后确认、删除冲突不重试和本地记录保留。仅运行 Vite 静态预览时没有账户后端。
+- `performance.spec.ts` 使用独立浏览器上下文、禁用 HTTP 缓存、本地预览与合成访客会话。按首页实际请求的 JS 路径去重，累加构建清单中的 gzip 字节数（含 Telegram SDK 和共享依赖）。从导航开始计时至访客收藏按钮首次启用，再实际点击验证。结果写入 `test-results/qa-report.md`。
+- 维护者确认阈值后，可在 GitHub Actions 仓库变量或本地环境中设置 `TIDE_NEXT_JS_GZIP_BYTES` 和 `TIDE_NEXT_GUEST_READY_MS`。每项未设置时只报告，已设置时必须为正整数，超过上限则测试失败。该测量不代表真机 WebView、完整可交互时间或线上网络表现。
+
+生产凭据和真实用户数据不进 PoC。真机登录、撤权、性能预算确认和发布审批仍须单独验收。Telegram 脚本来源见仓库根 `THIRD_PARTY_NOTICES.md`。

@@ -1,10 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { Button } from './components/Button';
+import { Card } from './components/Card';
 import styles from './SyncPanel.module.css';
 import {
   fetchLegacyProjection,
   fetchSyncState,
   loadGuestFavs,
+  type MutateRequest,
   mutateSync,
   previewGuestImport,
   SyncError,
@@ -41,17 +44,19 @@ export function SyncPanel({
   });
   const state = query.data;
   const write = useMutation({
-    mutationFn: (input: { op_id: string; base_revision: number; operations: SyncOperation[] }) =>
-      mutateSync(input, embedded),
-    retry: (n, e) => n < 1 && !(e instanceof SyncError),
-    onSuccess: ({ state: updated }, input) => {
+    mutationFn: ({ request }: { request: MutateRequest; importIds?: string[] }) =>
+      mutateSync(request, embedded),
+    retry: (n, e) => n < 1 && e instanceof TypeError,
+    onSuccess: ({ state: updated }, { importIds }) => {
+      if (!client.getQueryState(key)) return;
       projection.reset();
       client.setQueryData<SyncState>(key, (old) =>
         old && old.revision > updated.revision ? old : updated,
       );
-      if (input.operations.every((op) => op.type === 'fav_add')) {
+      if (importIds) {
         const saved = new Set(updated.favorites.map((item) => item.item_id));
-        const pending = loadGuestFavs().filter((id) => !saved.has(id));
+        const imported = new Set(importIds.filter((id) => saved.has(id)));
+        const pending = loadGuestFavs().filter((id) => !imported.has(id));
         saveGuestFavs(pending);
         setGuest(pending);
       }
@@ -59,10 +64,13 @@ export function SyncPanel({
       setMessage('已同步');
     },
     onError: (error) => {
+      if (!client.getQueryState(key)) return;
       projection.reset();
       if (error instanceof SyncError && error.conflict) {
         const conflict = error.conflict;
-        client.setQueryData(key, conflict.server_state);
+        client.setQueryData<SyncState>(key, (old) =>
+          old && old.revision > conflict.server_state.revision ? old : conflict.server_state,
+        );
         const changed = conflict.diff_preview.map((item) => item.key).join('、');
         setMessage(
           '其他设备已更新，已载入最新状态。' +
@@ -77,10 +85,13 @@ export function SyncPanel({
   });
   const projection = useMutation({ mutationFn: fetchLegacyProjection });
   const busy = write.isPending || query.isFetching;
-  function submit(operations: SyncOperation[]) {
+  function submit(operations: SyncOperation[], importIds?: string[]) {
     if (!state || busy || !operations.length) return;
     setMessage('');
-    write.mutate({ op_id: crypto.randomUUID(), base_revision: state.revision, operations });
+    write.mutate({
+      request: { op_id: crypto.randomUUID(), base_revision: state.revision, operations },
+      importIds,
+    });
   }
   function toggleFavorite(id: string, active: boolean) {
     if (accountId) {
@@ -93,22 +104,26 @@ export function SyncPanel({
   }
   const pending = state ? previewGuestImport(guest, state) : null;
   return (
-    <section className={styles.panel} aria-label="同步测试目录">
-      <header>
-        <h2>同步测试目录</h2>
-        {accountId && (
-          <button
-            type="button"
+    <Card
+      className={styles.panel}
+      title="同步测试目录"
+      label="同步测试目录"
+      actions={
+        accountId && (
+          <Button
             disabled={busy}
             onClick={() => {
               setMessage('');
+              projection.reset();
+              setPreview(false);
               void query.refetch();
             }}
           >
             刷新同步
-          </button>
-        )}
-      </header>
+          </Button>
+        )
+      }
+    >
       {accountId && query.isError ? (
         <p role="alert">无法读取同步状态，请刷新。</p>
       ) : accountId && !state ? (
@@ -119,24 +134,26 @@ export function SyncPanel({
           {message && <p role="status">{message}</p>}
           {pending && guest.length > 0 && (
             <div>
-              <button type="button" onClick={() => setPreview(!preview)} disabled={busy}>
+              <Button onClick={() => setPreview(!preview)} disabled={busy}>
                 预览访客收藏
-              </button>
+              </Button>
               {preview && (
                 <>
                   <p>
                     可导入 {pending.toAdd.join('、') || '无'} · 已收藏{' '}
                     {pending.alreadySynced.length} · 已删除 {pending.tombstoned.length}
                   </p>
-                  <button
-                    type="button"
+                  <Button
                     disabled={busy || !pending.toAdd.length}
                     onClick={() =>
-                      submit(pending.toAdd.map((item_id) => ({ type: 'fav_add', item_id })))
+                      submit(
+                        pending.toAdd.map((item_id) => ({ type: 'fav_add', item_id })),
+                        pending.toAdd,
+                      )
                     }
                   >
                     确认导入
-                  </button>
+                  </Button>
                 </>
               )}
             </div>
@@ -158,18 +175,16 @@ export function SyncPanel({
                   {item.author} · v{version}
                 </span>
                 <div className={styles.actions}>
-                  <button
-                    type="button"
+                  <Button
                     aria-pressed={saved}
                     disabled={busy}
                     onClick={() => toggleFavorite(item.id, saved)}
                   >
                     {saved ? '取消收藏' : '收藏'}
-                  </button>
+                  </Button>
                   {state && (
                     <>
-                      <button
-                        type="button"
+                      <Button
                         aria-pressed={followed}
                         disabled={busy}
                         onClick={() =>
@@ -186,14 +201,13 @@ export function SyncPanel({
                         }
                       >
                         {followed ? '取消关注' : '关注模块'}
-                      </button>
-                      <button
-                        type="button"
+                      </Button>
+                      <Button
                         disabled={busy || read}
                         onClick={() => submit([{ type: 'mark_read', item_id: item.id, version }])}
                       >
                         {read ? '已读' : '标为已读'}
-                      </button>
+                      </Button>
                     </>
                   )}
                 </div>
@@ -206,9 +220,8 @@ export function SyncPanel({
                 (f) => f.kind === 'author' && f.target_id === author,
               );
               return (
-                <button
+                <Button
                   key={author}
-                  type="button"
                   disabled={busy}
                   aria-pressed={followed}
                   onClick={() =>
@@ -218,18 +231,14 @@ export function SyncPanel({
                   }
                 >
                   {followed ? '取消关注' : '关注作者'} {author}
-                </button>
+                </Button>
               );
             })}
           {state && !embedded && (
             <div>
-              <button
-                type="button"
-                disabled={projection.isPending || busy}
-                onClick={() => projection.mutate()}
-              >
+              <Button disabled={projection.isPending || busy} onClick={() => projection.mutate()}>
                 读取旧版投影
-              </button>
+              </Button>
               {projection.isError && <p role="alert">旧版投影读取失败。</p>}
               {projection.data && (
                 <p>
@@ -245,6 +254,6 @@ export function SyncPanel({
           )}
         </>
       )}
-    </section>
+    </Card>
   );
 }

@@ -1,0 +1,37 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.9rem;
+}
+
+.label {
+  color: var(--tn-muted);
+  font-weight: 600;
+}
+
+.input {
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border: 1px solid var(--tn-border);
+  border-radius: var(--tn-radius);
+  background: var(--tn-bg);
+  color: var(--tn-fg);
+  font: inherit;
+  font-size: max(1rem, 1em);
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--tn-accent);
+  outline-offset: 1px;
+}
+
+.hint {
+  color: var(--tn-muted);
+  font-size: 0.8rem;
+}
+
+.error {
+  color: var(--tn-danger);
+  font-size: 0.8rem;
+}

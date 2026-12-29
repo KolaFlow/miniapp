@@ -7,6 +7,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "contracts": "node scripts/contracts.mjs",
+    "contracts:check": "node scripts/contracts.mjs --check",
     "build": "node scripts/check-slugs.mjs && vite build && node scripts/manifest.mjs ../../dist-next",
     "build:check": "node scripts/check-slugs.mjs && node scripts/check.mjs",
     "preview": "vite preview",
@@ -28,12 +30,16 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
     "@playwright/test": "1.66.1",
+    "@testing-library/jest-dom": "8.0.0",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.15",
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.4.0",
     "jsdom": "31.3.0",
-    "typescript": "5.9.3",
+    "json-schema-to-typescript": "17.0.2",
+    "typescript": "7.1.2",
     "vite": "8.4.6",
     "vitest": "5.1.2"
   }

@@ -54,7 +54,7 @@ SOFTWARE.
 - SHA256：`baa788a6f686f4238db1b82ce8e76470930af7411b18b521ebb95a2c1480a267`
 - 版本登记：上游脚本不携带版本号；以上述抓取日期与 SHA256 作为来源登记，且与旧版内嵌副本 `miniapp/telegram-web-app.js` 逐字节一致。
 - 版权：© Telegram FZ-LLC，不属于本项目 MIT 许可范围，使用须遵守 Telegram 服务条款与 Bot 平台规则。
-- 说明：Tide Next 的 npm 依赖（React、Vite、TMA.js SDK 等）在 `apps/tide-next/package.json` 精确锁定，传递依赖由根 `package-lock.json` 锁定，CI 使用 `npm ci` 安装。
+- 说明：Tide Next 的 pnpm 依赖（React、Vite、TMA.js SDK 等）在 `apps/tide-next/package.json` 精确锁定，传递依赖由根 `pnpm-lock.yaml` 锁定，CI 使用 `pnpm install --frozen-lockfile` 安装。
 
 ## KolaFlow 品牌素材与分享卡
 

@@ -1,26 +1,14 @@
 .panel {
-  padding: 16px;
-  border: 1px solid var(--tn-border);
-  border-radius: var(--tn-radius);
-  background: var(--tn-card);
-  margin-top: 16px;
   overflow-wrap: anywhere;
 }
-.panel header,
 .actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
 }
-.panel header {
-  justify-content: space-between;
-}
-.panel h2,
 .panel p {
   margin: 0;
-}
-.panel p {
   padding: 8px 0;
   color: var(--tn-muted);
 }
@@ -36,25 +24,10 @@
 .actions {
   margin-top: 8px;
 }
-.panel button {
-  border: 1px solid var(--tn-border);
-  background: var(--tn-bg);
-  color: var(--tn-fg);
-  border-radius: 8px;
-  padding: 8px 10px;
-  min-height: 40px;
-  cursor: pointer;
-  font: inherit;
-  font-size: 0.9rem;
-}
 .panel > button {
   margin: 0 8px 10px 0;
 }
 .panel button[aria-pressed="true"] {
   color: var(--tn-accent);
   border-color: var(--tn-accent);
-}
-.panel button:disabled {
-  opacity: 0.66;
-  cursor: default;
 }

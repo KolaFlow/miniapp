@@ -12,7 +12,7 @@ Requirements:
 Run the synthetic local demo:
 
 ```bash
-npm run demo
+pnpm run demo
 ```
 
 ## Verification
@@ -20,8 +20,8 @@ npm run demo
 Before opening a pull request, run:
 
 ```bash
-npm run build   # Only needed if templates/assets/scripts changed
-npm run verify  # Runs build:check, Go tests, and Node tests
+pnpm run build   # Only needed if templates/assets/scripts changed
+pnpm run verify  # Runs build:check, Go tests, and Node tests
 ```
 
 ## Pull Request Guidelines

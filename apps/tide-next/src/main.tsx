@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { legacyBounceUrl } from './lib/legacy';
 import { routeTree } from './router';
 import { useAppStore } from './state/app';
-import { initTelegram } from './telegram/adapter';
+import { bindTelegramSession, initTelegram } from './telegram/adapter';
 import './styles/tokens.css';
 
 const bounce = legacyBounceUrl(window.location.href);
@@ -13,8 +13,22 @@ if (bounce) {
   window.location.replace(bounce);
 }
 
-const queryClient = new QueryClient();
-const router = createRouter({ routeTree });
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+    },
+  },
+});
+const router = createRouter({
+  routeTree,
+  context: { queryClient },
+  defaultPreload: 'intent',
+  defaultViewTransition: true,
+  scrollRestoration: true,
+  defaultPendingMs: 0,
+  defaultPendingComponent: () => <p role="status">加载中…</p>,
+});
 
 declare module '@tanstack/react-router' {
   interface Register {
@@ -23,7 +37,9 @@ declare module '@tanstack/react-router' {
 }
 
 if (!bounce) {
-  useAppStore.getState().setSession(initTelegram());
+  const session = initTelegram();
+  bindTelegramSession(session);
+  useAppStore.getState().setSession(session);
 
   const container = document.getElementById('root');
   if (!container) {

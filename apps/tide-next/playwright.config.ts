@@ -20,7 +20,7 @@ export default defineConfig({
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
   ],
   webServer: {
-    command: 'npm run preview',
+    command: 'pnpm run preview',
     url: 'http://127.0.0.1:4173',
     reuseExistingServer: !process.env.CI,
   },

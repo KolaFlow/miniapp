@@ -12,6 +12,10 @@ import {
   start,
   unlink,
 } from './auth';
+import { Button } from './components/Button';
+import { Card } from './components/Card';
+import { TextField } from './components/TextField';
+import { promiseTry } from './lib/es-compat';
 import { SyncPanel } from './SyncPanel';
 import { useAppStore } from './state/app';
 
@@ -66,7 +70,7 @@ export function AccountPanel() {
     setNotice('');
     setBusy(true);
     try {
-      await operation();
+      await promiseTry(operation);
     } catch (e) {
       setError(e instanceof AuthError ? e.message : 'provider_error');
     } finally {
@@ -75,150 +79,140 @@ export function AccountPanel() {
   }
   const providers = ['telegram', 'github'] as const;
   return (
-    <section aria-label="账户">
-      {error && <p role="alert">{messages[error] ?? '操作失败，请重试。'}</p>}
-      {notice && <p role="status">{notice}</p>}
-      {query.isError ? (
-        <button type="button" onClick={() => query.refetch()}>
-          重试账户检查
-        </button>
-      ) : query.isFetching ? (
-        <p>正在检查登录状态…</p>
-      ) : account ? (
-        <>
-          <p>{account.member ? '会员权益有效' : '无会员权益'}</p>
-          <button type="button" onClick={() => query.refetch()}>
-            刷新权益
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() =>
-              run(async () => {
-                setTicket('');
-                await logout(client, insideTelegram);
-                location.replace('/');
-              })
-            }
-          >
-            退出登录
-          </button>
-          {!insideTelegram &&
-            providers.map((provider) => {
-              const label = provider === 'github' ? 'GitHub' : 'Telegram';
-              return account.providers.includes(provider) ? (
-                <div key={provider}>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => run(() => start(provider, 'reauth'))}
-                  >
-                    重新验证 {label}
-                  </button>
-                  {account.providers.length > 1 && (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() =>
-                        run(async () => {
-                          await unlink(provider);
-                          clearAccount(client);
-                          location.replace('/');
-                        })
-                      }
-                    >
-                      解绑 {label}
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <button
-                  key={provider}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => run(() => start(provider, 'bind'))}
-                >
-                  绑定 {label}
-                </button>
-              );
-            })}
-          {!insideTelegram && account.providers.includes('telegram') && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void run(async () => {
-                  await finishLink(ticket);
+    <>
+      <Card title="账户" label="账户">
+        {error && <p role="alert">{messages[error] ?? '操作失败，请重试。'}</p>}
+        {notice && <p role="status">{notice}</p>}
+        {query.isError ? (
+          <Button onClick={() => void query.refetch()}>重试账户检查</Button>
+        ) : query.isFetching ? (
+          <p>正在检查登录状态…</p>
+        ) : account ? (
+          <>
+            <p>{account.member ? '会员权益有效' : '无会员权益'}</p>
+            <Button onClick={() => void query.refetch()}>刷新权益</Button>
+            <Button
+              variant="danger"
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
                   setTicket('');
-                  setNotice('双端绑定已确认。');
-                  await query.refetch();
-                });
-              }}
+                  await logout(client, insideTelegram);
+                  location.replace('/');
+                })
+              }
             >
-              <label>
-                双端绑定码
-                <input
+              退出登录
+            </Button>
+            {!insideTelegram &&
+              providers.map((provider) => {
+                const label = provider === 'github' ? 'GitHub' : 'Telegram';
+                return account.providers.includes(provider) ? (
+                  <div key={provider}>
+                    <Button disabled={busy} onClick={() => run(() => start(provider, 'reauth'))}>
+                      重新验证 {label}
+                    </Button>
+                    {account.providers.length > 1 && (
+                      <Button
+                        variant="danger"
+                        disabled={busy}
+                        onClick={() =>
+                          run(async () => {
+                            await unlink(provider);
+                            clearAccount(client);
+                            location.replace('/');
+                          })
+                        }
+                      >
+                        解绑 {label}
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  <Button
+                    key={provider}
+                    disabled={busy}
+                    onClick={() => run(() => start(provider, 'bind'))}
+                  >
+                    绑定 {label}
+                  </Button>
+                );
+              })}
+            {!insideTelegram && account.providers.includes('telegram') && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void run(async () => {
+                    await finishLink(ticket);
+                    setTicket('');
+                    setNotice('双端绑定已确认。');
+                    await query.refetch();
+                  });
+                }}
+              >
+                <TextField
+                  label="双端绑定码"
                   value={ticket}
                   onChange={(e) => setTicket(e.target.value)}
                   autoComplete="off"
                 />
-              </label>
-              <button type="submit" disabled={busy || !ticket}>
-                确认绑定
-              </button>
-            </form>
-          )}
-        </>
-      ) : (
-        <>
-          <p>未登录</p>
-          {insideTelegram && initDataRaw ? (
-            <>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  run(async () => {
-                    await signInEmbedded(initDataRaw);
-                    await query.refetch();
-                  })
-                }
-              >
-                在 Telegram 登录
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => run(async () => setTicket(await createLink(initDataRaw)))}
-              >
-                生成双端绑定码
-              </button>
-              {ticket && (
-                <p>
-                  仅在自己的网页账户中使用，五分钟内有效。<code>{ticket}</code>
-                </p>
-              )}
-            </>
-          ) : (
-            providers.map((provider) => (
-              <button
-                type="button"
-                key={provider}
-                disabled={busy}
-                onClick={() => run(() => start(provider, 'login'))}
-              >
-                {provider === 'github' ? 'GitHub' : 'Telegram'} 登录
-              </button>
-            ))
-          )}
-        </>
-      )}
+                <Button type="submit" variant="primary" disabled={busy || !ticket}>
+                  确认绑定
+                </Button>
+              </form>
+            )}
+          </>
+        ) : (
+          <>
+            <p>未登录</p>
+            {insideTelegram && initDataRaw ? (
+              <>
+                <Button
+                  variant="primary"
+                  disabled={busy}
+                  onClick={() =>
+                    run(async () => {
+                      await signInEmbedded(initDataRaw);
+                      await query.refetch();
+                    })
+                  }
+                >
+                  在 Telegram 登录
+                </Button>
+                <Button
+                  disabled={busy}
+                  onClick={() => run(async () => setTicket(await createLink(initDataRaw)))}
+                >
+                  生成双端绑定码
+                </Button>
+                {ticket && (
+                  <p>
+                    仅在自己的网页账户中使用，五分钟内有效。<code>{ticket}</code>
+                  </p>
+                )}
+              </>
+            ) : (
+              providers.map((provider) => (
+                <Button
+                  key={provider}
+                  variant={provider === 'telegram' ? 'primary' : 'ghost'}
+                  disabled={busy}
+                  onClick={() => run(() => start(provider, 'login'))}
+                >
+                  {provider === 'github' ? 'GitHub' : 'Telegram'} 登录
+                </Button>
+              ))
+            )}
+          </>
+        )}
+      </Card>
       {!query.isError && !query.isFetching && (
         <SyncPanel
-          key={account?.account_id ?? 'guest'}
+          key={JSON.stringify([insideTelegram, account?.account_id])}
           accountId={account?.account_id ?? null}
           embedded={insideTelegram}
         />
       )}
-    </section>
+    </>
   );
 }

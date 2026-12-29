@@ -1,0 +1,70 @@
+name: Dependabot Auto-Merge
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  dependabot-auto-merge:
+    runs-on: ubuntu-latest
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]'
+    steps:
+      - name: Verify Dependabot metadata and enable auto-merge for minor/patch PRs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          node <<'JS'
+          const { execFileSync } = require('node:child_process');
+          const { REPO, OWNER, HEAD_BRANCH, HEAD_SHA } = process.env;
+
+          const gh = (args) => execFileSync('gh', args, { encoding: 'utf8' }).trim();
+          const prs = JSON.parse(gh(['api', `repos/${REPO}/pulls?state=open&head=${OWNER}:${HEAD_BRANCH}&base=main`]));
+          const pr = prs.find((p) => p.user?.login === 'dependabot[bot]' && p.head?.sha === HEAD_SHA && p.head?.repo?.full_name === REPO);
+          if (!pr) {
+            console.log('No matching open Dependabot PR for', HEAD_BRANCH, HEAD_SHA);
+            process.exit(0);
+          }
+
+          const commits = JSON.parse(gh(['api', `repos/${REPO}/pulls/${pr.number}/commits`]));
+          if (!commits.length || commits.some((c) => c.author?.login !== 'dependabot[bot]' || !c.commit?.verification?.verified)) {
+            console.log(`Skipping PR #${pr.number}: unverified or non-Dependabot commit detected`);
+            process.exit(0);
+          }
+
+          const updateTypes = [];
+          for (const c of commits) {
+            const msg = c.commit?.message || '';
+            const match = msg.match(/---\n([\s\S]*?)\n\.\.\./);
+            if (!match) continue;
+            for (const m of match[1].matchAll(/^\s*update-type:\s*(\S+)\s*$/gm)) {
+              updateTypes.push(m[1]);
+            }
+          }
+
+          if (!updateTypes.length) {
+            console.log(`Skipping PR #${pr.number}: no Dependabot update-type metadata found`);
+            process.exit(0);
+          }
+
+          const allowed = new Set(['version-update:semver-minor', 'version-update:semver-patch']);
+          const allAllowed = updateTypes.every((t) => allowed.has(t));
+          console.log(`PR #${pr.number} update types:`, updateTypes.join(', '));
+          if (!allAllowed) {
+            console.log(`Skipping PR #${pr.number}: contains non-minor/patch update`);
+            process.exit(0);
+          }
+
+          execFileSync('gh', ['pr', 'merge', '--auto', '--squash', pr.html_url], { stdio: 'inherit' });
+          JS

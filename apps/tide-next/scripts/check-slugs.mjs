@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/;
 
@@ -28,10 +29,10 @@ export function checkDuplicateSlugs(catalogPath) {
   return errors;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const target = resolve(
-    process.argv[2] ?? new URL('../../../miniapp/module-catalog.json', import.meta.url).pathname,
-  );
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const target = process.argv[2]
+    ? resolve(process.argv[2])
+    : fileURLToPath(new URL('../../../miniapp/module-catalog.json', import.meta.url));
   const errors = checkDuplicateSlugs(target);
   if (errors.length > 0) {
     console.error('slug 检查失败：');

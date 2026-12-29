@@ -97,10 +97,18 @@ describe('replayDeepLink (R1-S5 八项裁决回放)', () => {
     expect(stableCal.droppedNotices.some((n) => n.includes('Beta'))).toBe(true);
   });
 
-  it('⑥ 生成限 64、解析保留 512，超长明确提示且不建短链服务', () => {
+  it('⑥ 生成限 64、解析保留 512，超长按参数边界截断并提示且不建短链服务', () => {
     const gen = formatDeepLinkQuery({ q: 'a'.repeat(DEEP_LINK_GENERATE_LIMIT + 10) });
-    expect(gen.query.length).toBe(DEEP_LINK_GENERATE_LIMIT);
+    expect(gen.query).toBe('');
     expect(gen.truncatedNotice).toContain('64');
+
+    const partial = formatDeepLinkQuery({
+      view: 'explore',
+      cat: '工具',
+      q: 'a'.repeat(DEEP_LINK_GENERATE_LIMIT),
+    });
+    expect(partial.query).toBe('view=explore&cat=%E5%B7%A5%E5%85%B7');
+    expect(partial.truncatedNotice).toContain('参数边界');
 
     const overParse = replayDeepLink(`https://r1.invalid/?q=${'x'.repeat(DEEP_LINK_PARSE_LIMIT)}`);
     expect(overParse.exceededParseLimit).toBe(true);

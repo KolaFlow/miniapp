@@ -100,14 +100,20 @@ export function formatDeepLinkQuery(params: Record<string, string>): {
   query: string;
   truncatedNotice: string | null;
 } {
-  const sp = new URLSearchParams(params);
-  const full = sp.toString();
+  const full = new URLSearchParams(params).toString();
   if (full.length <= DEEP_LINK_GENERATE_LIMIT) {
     return { query: full, truncatedNotice: null };
   }
+  const kept = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    const candidate = new URLSearchParams(kept);
+    candidate.set(k, v);
+    if (candidate.toString().length > DEEP_LINK_GENERATE_LIMIT) break;
+    kept.set(k, v);
+  }
   return {
-    query: full.slice(0, DEEP_LINK_GENERATE_LIMIT),
-    truncatedNotice: `深链超过生成上限 ${DEEP_LINK_GENERATE_LIMIT} 字符，不建短链服务`,
+    query: kept.toString(),
+    truncatedNotice: `深链超过生成上限 ${DEEP_LINK_GENERATE_LIMIT} 字符，已按参数边界截断，不建短链服务`,
   };
 }
 

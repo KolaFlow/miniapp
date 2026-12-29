@@ -181,7 +181,11 @@ export function saveLocalHistory(
   entries: LocalHistoryEntry[],
   storage: Storage = localStorage,
 ): void {
-  storage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(entries.slice(0, 60)));
+  try {
+    storage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(entries.slice(0, 60)));
+  } catch {
+    // 隐私模式或存储配额耗尽时忽略
+  }
 }
 
 // Recent searches (cleared on logout).
@@ -198,11 +202,19 @@ export function loadRecentSearches(storage: Storage = localStorage): string[] {
 }
 
 export function saveRecentSearches(items: string[], storage: Storage = localStorage): void {
-  storage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(items.slice(0, 20)));
+  try {
+    storage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(items.slice(0, 20)));
+  } catch {
+    // 隐私模式或存储配额耗尽时忽略
+  }
 }
 
 export function clearRecentSearches(storage: Storage = localStorage): void {
-  storage.removeItem(RECENT_SEARCHES_KEY);
+  try {
+    storage.removeItem(RECENT_SEARCHES_KEY);
+  } catch {
+    // 隐私模式或禁用存储时忽略
+  }
 }
 
 // Guest temporary favorites: preview before user explicitly confirms import after login.
@@ -219,7 +231,11 @@ export function loadGuestFavs(storage: Storage = localStorage): string[] {
 }
 
 export function saveGuestFavs(ids: string[], storage: Storage = localStorage): void {
-  storage.setItem(GUEST_FAVS_KEY, JSON.stringify([...new Set(ids)]));
+  try {
+    storage.setItem(GUEST_FAVS_KEY, JSON.stringify([...new Set(ids)]));
+  } catch {
+    // 隐私模式或存储配额耗尽时忽略
+  }
 }
 
 export interface GuestImportPreview {

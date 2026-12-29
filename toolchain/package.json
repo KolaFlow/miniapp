@@ -3,6 +3,6 @@
   "private": true,
   "devDependencies": {
     "node": "26.15.1",
-    "npm": "11.21.3"
+    "npm": "12.2.3"
   }
 }

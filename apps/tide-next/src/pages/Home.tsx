@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
+import { AccountPanel } from '../AccountPanel';
 import { parseLaunchQuery } from '../lib/launch';
 import { useAppStore } from '../state/app';
 import styles from './Home.module.css';
@@ -38,6 +39,7 @@ export function HomePage() {
   return (
     <section className={styles.home}>
       <h1>Tide Next</h1>
+      <AccountPanel />
       <p className={styles.subtitle}>R1 隔离 PoC 脚手架 · 独立入口，不影响旧版 Tide</p>
 
       <ul className={styles.badges}>

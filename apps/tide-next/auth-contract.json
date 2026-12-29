@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "provider": { "enum": ["telegram", "github"] },
+    "start": {
+      "type": "object",
+      "required": ["provider", "action"],
+      "additionalProperties": false,
+      "properties": {
+        "provider": { "$ref": "#/$defs/provider" },
+        "action": { "enum": ["login", "reauth", "bind"] }
+      }
+    },
+    "authorization": {
+      "type": "object",
+      "required": ["url"],
+      "additionalProperties": false,
+      "properties": { "url": { "type": "string", "pattern": "^https://" } }
+    },
+    "session": {
+      "type": "object",
+      "required": ["account_id", "providers", "member"],
+      "additionalProperties": false,
+      "properties": {
+        "account_id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" },
+        "providers": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/provider" }
+        },
+        "member": { "type": "boolean" }
+      }
+    },
+    "error": {
+      "type": "object",
+      "required": ["error"],
+      "additionalProperties": false,
+      "properties": {
+        "error": {
+          "enum": [
+            "cancelled",
+            "state_mismatch",
+            "code_expired",
+            "provider_error",
+            "github_already_bound",
+            "tg_already_bound",
+            "reauth_required",
+            "wrong_identity",
+            "login_required",
+            "binding_required",
+            "invalid_proof",
+            "replay",
+            "unlink_denied",
+            "csrf",
+            "forbidden",
+            "invalid_flow",
+            "invalid_body",
+            "authentication_unavailable",
+            "not_found",
+            "invalid_link",
+            "link_conflict"
+          ]
+        }
+      }
+    },
+    "ok": {
+      "type": "object",
+      "required": ["ok"],
+      "additionalProperties": false,
+      "properties": { "ok": { "const": true } }
+    },
+    "link": {
+      "type": "object",
+      "required": ["ticket"],
+      "additionalProperties": false,
+      "properties": { "ticket": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" } }
+    },
+    "initData": {
+      "type": "object",
+      "required": ["initData"],
+      "additionalProperties": false,
+      "properties": { "initData": { "type": "string", "minLength": 1 } }
+    },
+    "unlink": {
+      "type": "object",
+      "required": ["provider"],
+      "additionalProperties": false,
+      "properties": { "provider": { "$ref": "#/$defs/provider" } }
+    }
+  }
+}

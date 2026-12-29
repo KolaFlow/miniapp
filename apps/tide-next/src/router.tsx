@@ -1,5 +1,6 @@
 import { createRootRoute, createRoute, Link, Outlet } from '@tanstack/react-router';
 import { useEffect } from 'react';
+import { Icon } from './components/Icon';
 import styles from './Layout.module.css';
 import { exploreSearchSchema } from './lib/search';
 import { HomePage } from './pages/Home';
@@ -18,6 +19,7 @@ function RootLayout() {
         <span className={styles.brand}>Tide Next</span>
         <nav className={styles.nav}>
           <Link to="/" activeOptions={{ exact: true }} activeProps={{ className: styles.active }}>
+            <Icon id="ti-home" />
             首页
           </Link>
           <Link
@@ -25,9 +27,11 @@ function RootLayout() {
             activeProps={{ className: styles.active }}
             search={(prev) => ({ ...prev, s: prev.s ?? 'all', ch: prev.ch ?? 'stable' })}
           >
+            <Icon id="ti-layout-grid" />
             发现
           </Link>
           <Link to="/about" activeProps={{ className: styles.active }}>
+            <Icon id="ti-info-circle" />
             关于
           </Link>
         </nav>

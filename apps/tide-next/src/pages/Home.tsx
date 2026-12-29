@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { AccountPanel } from '../AccountPanel';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { Icon } from '../components/Icon';
 import { parseLaunchQuery } from '../lib/launch';
 import { useAppStore } from '../state/app';
 import styles from './Home.module.css';
@@ -45,8 +46,15 @@ export function HomePage() {
       <p className={styles.subtitle}>R1 隔离 PoC 脚手架 · 独立入口，不影响旧版 Tide</p>
 
       <ul className={styles.badges}>
-        <li>{session.insideTelegram ? 'Telegram 容器' : '普通浏览器'}</li>
-        <li>配色 {session.colorScheme === 'dark' ? '深色' : '浅色'}</li>
+        <li>
+          <Icon id={session.insideTelegram ? 'ti-brand-telegram' : 'ti-world'} />
+          {session.insideTelegram ? ' Telegram 容器' : ' 普通浏览器'}
+        </li>
+        <li>
+          <Icon id={session.colorScheme === 'dark' ? 'ti-moon' : 'ti-sun'} />
+          {' 配色 '}
+          {session.colorScheme === 'dark' ? '深色' : '浅色'}
+        </li>
         {session.platform ? <li>平台 {session.platform}</li> : null}
         {session.webAppVersion ? <li>WebApp {session.webAppVersion}</li> : null}
         {launch.tgWebAppStartParam ? <li>startapp {launch.tgWebAppStartParam}</li> : null}

@@ -18,6 +18,9 @@
 }
 
 .badges li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   background: var(--tn-card);
   border: 1px solid var(--tn-border);
   border-radius: 999px;

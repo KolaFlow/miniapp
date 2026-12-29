@@ -4,6 +4,7 @@
 
 | 文件 | 说明 |
 | --- | --- |
+| `tide-next-api.schema.json` | R1 前端业务操作公开子集。按服务端合并提交 `sourceCommit` 生成，19 项操作中 11 项有响应定义，另含登录请求定义。按索引引用的 `$defs` 验证载荷 |
 | `miniapp.schema.json` | `miniapp/app-meta.json` 契约：版本、更新日志、安装基地址与链接配置；`links.bot` 为可选字段 |
 | `module-catalog.schema.json` | `miniapp/module-catalog.json` 与 `modules-data.js` 的模块展示字段契约 |
 | `module-meta.schema.json` | `contracts/module-meta.json`（模块元数据输入）契约 |

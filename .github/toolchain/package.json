@@ -1,0 +1,8 @@
+{
+  "name": "kolaflow-ci-toolchain",
+  "private": true,
+  "devDependencies": {
+    "node": "26.14.0",
+    "npm": "11.21.3"
+  }
+}

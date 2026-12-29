@@ -1,0 +1,40 @@
+{
+  "name": "tide-next",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tide Next — R1 隔离 PoC 前端脚手架（不写入旧 miniapp/ 目录）",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node scripts/manifest.mjs ../../dist-next",
+    "build:check": "node scripts/check.mjs",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "lint": "biome ci ."
+  },
+  "dependencies": {
+    "@radix-ui/react-dialog": "1.3.8",
+    "@tanstack/react-query": "5.109.0",
+    "@tanstack/react-router": "1.172.1",
+    "@tma.js/sdk": "4.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7",
+    "zustand": "5.1.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@playwright/test": "1.66.1",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "jsdom": "31.3.0",
+    "typescript": "5.9.3",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,48 @@
+name: Tide Next QA
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, ready_for_review, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  tide-next-qa:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+
+      - name: Install dependencies (npm ci)
+        run: npm ci
+
+      - name: Biome / TypeScript / Vitest
+        run: npm run lint:next && npm run typecheck:next && npm run test:next
+
+      - name: 双次干净构建摘要一致性校验
+        run: npm run build:next:check
+
+      - name: Install Playwright chromium
+        run: npx playwright install --with-deps chromium
+        working-directory: apps/tide-next
+
+      - name: Tide Next browser QA（独立入口 dist-next）
+        run: npm run test:next:e2e
+
+      - name: Upload Tide Next QA evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tide-next-qa-evidence
+          retention-days: 7
+          path: |
+            dist-next/
+            apps/tide-next/test-results/
+            apps/tide-next/playwright-report/

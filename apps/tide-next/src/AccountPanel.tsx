@@ -33,10 +33,14 @@ const messages: Record<string, string> = {
 export function AccountPanel() {
   const client = useQueryClient();
   const { insideTelegram, initDataRaw } = useAppStore((s) => s.session);
-  const [error, setError] = useState(callbackError);
+  const [error, setError] = useState<string | null>(null);
   const [ticket, setTicket] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  useEffect(() => {
+    const code = callbackError();
+    if (code) setError(code);
+  }, []);
   const query = useQuery({
     queryKey: ['r1-session', insideTelegram],
     queryFn: () => readSession(insideTelegram),

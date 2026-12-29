@@ -2,28 +2,28 @@
   "schemaVersion": 1,
   "generator": "tide-next",
   "files": {
+    "assets/About-DtyDzV6Q.js": {
+      "sha256": "540572321939ec1da7dd255ca71be47ef1a713d212a09a6e6dac68acb4ff63e3",
+      "bytes": 57705,
+      "gzipBytes": 19251
+    },
     "assets/About-VCO7FweC.css": {
       "sha256": "555c6a44a7a6e04211c957c6efe43cf1001154275e36fcf70ee37568daa0789e",
       "bytes": 670,
       "gzipBytes": 370
-    },
-    "assets/About-c9FfzP0s.js": {
-      "sha256": "2c25070693b84a3ead4267dd3bd71b6ca09a4773145acb3f8f1c3bd9543b4617",
-      "bytes": 57705,
-      "gzipBytes": 19249
     },
     "assets/index-Cvq0Hjft.css": {
       "sha256": "7f75f39588594c664b88a11f4cd72d1986b14dc0cf80a2918885ec0cec6e69d8",
       "bytes": 1609,
       "gzipBytes": 695
     },
-    "assets/index-INCxODtg.js": {
-      "sha256": "d69bf6a86d9e0b93258b985aeac27af9232341f1d85ff9a80be0427338c5ba04",
-      "bytes": 503233,
-      "gzipBytes": 154149
+    "assets/index-N8h7k8f8.js": {
+      "sha256": "23a53c44ee92d3ded0031f4da4fca5fc9c33ef07d6f11c5b05cb1dd83c933270",
+      "bytes": 503280,
+      "gzipBytes": 154164
     },
     "index.html": {
-      "sha256": "05b4322e32c329a4e6573da04eb27fb7116c194c7dd0c540ee5384d045a1a16e",
+      "sha256": "c388ada2a023a51ecd317bb0babbb998d8e390c488a58d954f2755ea2c1b7ef3",
       "bytes": 468,
       "gzipBytes": 293
     },

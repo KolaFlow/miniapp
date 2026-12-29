@@ -48,6 +48,7 @@ export function HomePage() {
         <li>{session.insideTelegram ? 'Telegram 容器' : '普通浏览器'}</li>
         <li>配色 {session.colorScheme === 'dark' ? '深色' : '浅色'}</li>
         {session.platform ? <li>平台 {session.platform}</li> : null}
+        {session.webAppVersion ? <li>WebApp {session.webAppVersion}</li> : null}
         {launch.tgWebAppStartParam ? <li>startapp {launch.tgWebAppStartParam}</li> : null}
       </ul>
 

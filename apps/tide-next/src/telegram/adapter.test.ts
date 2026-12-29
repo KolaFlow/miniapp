@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BROWSER_SESSION, initTelegram } from './adapter';
+import { BROWSER_SESSION, bindTelegramSession, initTelegram, telegram } from './adapter';
 
 describe('initTelegram', () => {
   it('无 Telegram 环境时回退到浏览器会话', () => {
@@ -42,5 +42,31 @@ describe('initTelegram', () => {
       Reflect.deleteProperty(window, 'TelegramWebviewProxy');
       Reflect.deleteProperty(window, 'Telegram');
     }
+  });
+});
+
+describe('Bot API 10.5 能力层', () => {
+  it('webAppVersion 从启动参数透出', () => {
+    Object.defineProperty(window, 'TelegramWebviewProxy', {
+      configurable: true,
+      value: { postEvent() {} },
+    });
+    window.location.hash =
+      '#tgWebAppData=auth_date%3D1767139200&tgWebAppPlatform=ios&tgWebAppVersion=9.1';
+    try {
+      const session = initTelegram();
+      expect(session.webAppVersion).toBe('9.1');
+    } finally {
+      window.location.hash = '';
+      Reflect.deleteProperty(window, 'TelegramWebviewProxy');
+    }
+  });
+
+  it('浏览器环境下全部能力显式降级', async () => {
+    bindTelegramSession(BROWSER_SESSION);
+    expect(telegram.hideKeyboard()).toBe(false);
+    expect(telegram.impactFeedback('light')).toBe(false);
+    expect(await telegram.showPopup({ message: 'x', buttons: [] })).toBeNull();
+    expect(await telegram.homeScreenStatus()).toBeNull();
   });
 });

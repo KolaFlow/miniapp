@@ -42,6 +42,7 @@ it('退出清理账户、启动参数和查询缓存', async () => {
     initDataRaw: 'fixture',
     platform: 'ios',
     colorScheme: 'dark',
+    webAppVersion: '9.1',
   });
   await logout(client, true);
   expect(fetcher).toHaveBeenCalledWith(

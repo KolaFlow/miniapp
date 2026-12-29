@@ -13,6 +13,7 @@ import { Card } from '../components/Card';
 import { TextField } from '../components/TextField';
 import type { ExploreSearch } from '../lib/search';
 import { loadRecentSearches, saveRecentSearches } from '../sync';
+import { telegram } from '../telegram/adapter';
 import styles from './Explore.module.css';
 
 const STATUS_OPTIONS = [
@@ -91,6 +92,8 @@ function ExplorePage() {
           setSearch({ kw: value || undefined });
           if (value) {
             saveRecentSearches([value, ...loadRecentSearches().filter((x) => x !== value)]);
+            telegram.hideKeyboard();
+            telegram.impactFeedback('light');
           }
         }}
       >

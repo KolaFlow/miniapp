@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { legacyBounceUrl } from './lib/legacy';
 import { routeTree } from './router';
 import { useAppStore } from './state/app';
-import { initTelegram } from './telegram/adapter';
+import { bindTelegramSession, initTelegram } from './telegram/adapter';
 import './styles/tokens.css';
 
 const bounce = legacyBounceUrl(window.location.href);
@@ -30,7 +30,9 @@ declare module '@tanstack/react-router' {
 }
 
 if (!bounce) {
-  useAppStore.getState().setSession(initTelegram());
+  const session = initTelegram();
+  bindTelegramSession(session);
+  useAppStore.getState().setSession(session);
 
   const container = document.getElementById('root');
   if (!container) {

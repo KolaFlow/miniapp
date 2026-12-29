@@ -20,7 +20,7 @@ export interface CatalogIndex {
   };
 }
 
-const catalogIndexSchema = contractValidator<CatalogIndex, typeof schema>(
+export const catalogIndexSchema = contractValidator<CatalogIndex, typeof schema>(
   schema,
   'catalogIndexResponse',
 );

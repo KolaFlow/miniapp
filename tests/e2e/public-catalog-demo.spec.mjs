@@ -122,12 +122,15 @@ test.describe('Pages 公开目录预览', () => {
     const installBtn = page.locator('#ext-install-confirm');
     await expect(installBtn).toBeEnabled();
     await expect(installBtn).toContainText('在 Telegram 小程序中打开');
-    await page.route('https://t.me/**', route => route.abort());
+    // The popup's initial navigation belongs to the browser context, not the opener.
+    await page.context().route('https://t.me/**', route =>
+      route.fulfill({ contentType: 'text/html', body: '<title>Telegram deep link</title>' }),
+    );
     const [popup] = await Promise.all([
       page.context().waitForEvent('page'),
       installBtn.click(),
     ]);
-    expect(popup.url()).toMatch(/^https:\/\/t\.me\/kolaflow_bot\?startapp=ext_[A-Za-z0-9_-]+$/);
+    await expect(popup).toHaveURL(/^https:\/\/t\.me\/kolaflow_bot\?startapp=ext_[A-Za-z0-9_-]+$/);
     expect(popup.url().length).toBeLessThanOrEqual('https://t.me/kolaflow_bot?startapp='.length + 64);
     const deepLinkUrl = popup.url();
     await popup.close();

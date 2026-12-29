@@ -6,7 +6,9 @@
   --tn-border: #d8e0ea;
   --tn-accent: #0f6fde;
   --tn-accent-fg: #ffffff;
+  --tn-danger: #c2453d;
   --tn-radius: 12px;
+  --tn-motion: 0.18s;
   color-scheme: light;
 }
 
@@ -19,6 +21,30 @@
   --tn-accent: #4c9aff;
   --tn-accent-fg: #0f151c;
   color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --tn-motion: 0s;
+  }
+}
+
+/* 跨文档导航（刷新/外链进入）渐进增强；同文档导航由 Router 的 defaultViewTransition 驱动 */
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-old(tide-page),
+::view-transition-new(tide-page) {
+  animation-duration: var(--tn-motion);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
 }
 
 body {

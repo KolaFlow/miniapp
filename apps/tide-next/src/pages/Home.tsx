@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { AccountPanel } from '../AccountPanel';
+import { Button } from '../components/Button';
+import { Card } from '../components/Card';
 import { parseLaunchQuery } from '../lib/launch';
 import { useAppStore } from '../state/app';
 import styles from './Home.module.css';
@@ -49,8 +51,12 @@ export function HomePage() {
         {launch.tgWebAppStartParam ? <li>startapp {launch.tgWebAppStartParam}</li> : null}
       </ul>
 
-      <div className={styles.card}>
-        <h2>构建产物</h2>
+      <Card
+        title="构建产物"
+        actions={
+          manifest.isError ? <Button onClick={() => void manifest.refetch()}>重试</Button> : null
+        }
+      >
         {manifest.isPending ? <p>读取产物清单…</p> : null}
         {manifest.isError ? <p>产物清单不可用（开发模式或清单缺失）。</p> : null}
         {entry ? (
@@ -67,7 +73,7 @@ export function HomePage() {
             ))}
           </ul>
         ) : null}
-      </div>
+      </Card>
     </section>
   );
 }

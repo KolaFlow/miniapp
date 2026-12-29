@@ -33,4 +33,5 @@
 
 .main {
   padding-top: 20px;
+  view-transition-name: tide-page;
 }

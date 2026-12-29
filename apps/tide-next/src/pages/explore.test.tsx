@@ -2,15 +2,20 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { routeTree } from '../router';
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 function renderExplore(url: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createRouter({
     routeTree,
+    context: { queryClient: client },
     history: createMemoryHistory({ initialEntries: [url] }),
   });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
@@ -46,13 +51,46 @@ describe('发现页 URL 筛选参数', () => {
     expect(screen.getByTestId('explore-href')).toHaveTextContent('s=updated');
   });
 
-  it('Beta 通道显示日期筛选，切回稳定通道后 day 参数被清除', async () => {
+  it('Beta 通道显示日期筛选，切回稳定通道后 day 参数被清除且 aria-pressed 同步', async () => {
     const user = userEvent.setup();
     const router = renderExplore('/explore?ch=beta&day=2026-12-01');
     expect(await screen.findByLabelText('更新日期')).toHaveValue('2026-12-01');
+    expect(screen.getByRole('button', { name: 'Beta 通道' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: '稳定通道' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
     await user.click(screen.getByRole('button', { name: '稳定通道' }));
     expect(router.state.location.search).not.toHaveProperty('day');
     expect(screen.queryByLabelText('更新日期')).not.toBeInTheDocument();
+  });
+
+  it('非法日历日期（如 2026-02-31）经 z.iso.date() 丢弃', async () => {
+    const router = renderExplore('/explore?ch=beta&day=2026-02-31');
+    expect(await screen.findByLabelText('更新日期')).toHaveValue('');
+    expect(router.state.location.search).not.toHaveProperty('day');
+  });
+
+  it('稳定通道深链携带 day 参数时自动规范化移除', async () => {
+    const router = renderExplore('/explore?ch=stable&day=2026-12-01');
+    await screen.findByRole('button', { name: '稳定通道' });
+    expect(router.state.location.search).not.toHaveProperty('day');
+  });
+
+  it('搜索关键词写入 URL 并可通过清除按钮移除', async () => {
+    const user = userEvent.setup();
+    const router = renderExplore('/explore');
+    const input = await screen.findByRole('searchbox', { name: '搜索模块' });
+    await user.type(input, 'surge');
+    await user.click(screen.getByRole('button', { name: '搜索' }));
+    expect(router.state.location.search).toMatchObject({ kw: 'surge' });
+
+    await user.click(screen.getByRole('button', { name: '清除' }));
+    expect(router.state.location.search).not.toHaveProperty('kw');
+    expect(input).toHaveValue('');
   });
 });
 
@@ -72,6 +110,5 @@ describe('发现页目录降级', () => {
     expect(await screen.findByText(/目录数据暂不可用/)).toBeInTheDocument();
     await user.click(await screen.findByRole('link', { name: '新增' }));
     expect(screen.getByRole('link', { name: '新增' })).toHaveAttribute('aria-current', 'page');
-    vi.unstubAllGlobals();
   });
 });

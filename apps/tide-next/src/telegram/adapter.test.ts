@@ -1,4 +1,6 @@
+import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
+import { clearAccount } from '../auth';
 import { BROWSER_SESSION, bindTelegramSession, initTelegram, telegram } from './adapter';
 
 describe('initTelegram', () => {
@@ -68,5 +70,18 @@ describe('Bot API 10.5 能力层', () => {
     expect(telegram.impactFeedback('light')).toBe(false);
     expect(await telegram.showPopup({ message: 'x', buttons: [] })).toBeNull();
     expect(await telegram.homeScreenStatus()).toBeNull();
+  });
+
+  it('clearAccount 会重置适配器会话引用，避免退出后残留 TG 上下文', () => {
+    bindTelegramSession({
+      insideTelegram: true,
+      colorScheme: 'dark',
+      initDataRaw: 'fixture',
+      platform: 'ios',
+      webAppVersion: '9.1',
+    });
+    clearAccount(new QueryClient());
+    expect(telegram.hideKeyboard()).toBe(false);
+    expect(telegram.impactFeedback('light')).toBe(false);
   });
 });

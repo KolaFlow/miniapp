@@ -1,35 +1,22 @@
-.trigger,
-.triggerSheet {
-  border: 1px solid var(--tn-border);
-  border-radius: var(--tn-radius);
-  background: var(--tn-card);
-  color: var(--tn-fg);
-  padding: 8px 14px;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.trigger:hover,
-.triggerSheet:hover {
-  border-color: var(--tn-accent);
-}
-
 .overlay {
   position: fixed;
   inset: 0;
+  z-index: var(--tn-z-modal);
   background: rgb(10 16 24 / 55%);
   animation: fade var(--tn-motion) ease;
 }
 
 .content {
+  box-sizing: border-box;
   position: fixed;
   top: 50%;
   left: 50%;
+  z-index: var(--tn-z-modal);
   transform: translate(-50%, -50%);
   width: min(92vw, 420px);
-  max-height: 80vh;
+  max-height: 80dvh;
   overflow: auto;
+  overscroll-behavior: contain;
   background: var(--tn-card);
   border: 1px solid var(--tn-border);
   border-radius: var(--tn-radius);
@@ -40,10 +27,10 @@
 .sheet {
   top: auto;
   bottom: 0;
-  left: 0;
+  inset-inline: 0;
   transform: none;
-  width: 100vw;
-  max-height: 85vh;
+  width: auto;
+  max-height: 85dvh;
   border-radius: var(--tn-radius) var(--tn-radius) 0 0;
   padding-bottom: calc(20px + env(safe-area-inset-bottom));
   animation: slide-up var(--tn-motion) ease;
@@ -59,17 +46,6 @@
   color: var(--tn-muted);
   font-size: 0.92rem;
   margin: 0 0 16px;
-}
-
-.close {
-  border: 1px solid var(--tn-border);
-  border-radius: var(--tn-radius);
-  background: transparent;
-  color: var(--tn-fg);
-  padding: 8px 14px;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
 }
 
 @keyframes fade {

@@ -8,19 +8,19 @@ export default defineConfig({
   build: {
     outDir: '../../dist-next',
     emptyOutDir: true,
-    target: 'es2022',
+    target: 'es2023',
     rolldownOptions: {
       output: {
         codeSplitting: {
           groups: [
             {
-              name: 'vendor-router',
-              test: /node_modules\/@tanstack\//,
+              name: 'vendor-tanstack',
+              test: /[\\/]node_modules[\\/]@tanstack[\\/]/,
               priority: 20,
             },
             {
               name: 'vendor-zod',
-              test: /node_modules\/zod\//,
+              test: /[\\/]node_modules[\\/]zod[\\/]/,
               priority: 10,
             },
           ],

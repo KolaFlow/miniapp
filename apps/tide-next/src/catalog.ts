@@ -1,16 +1,13 @@
-import { z } from 'zod';
+import { queryOptions } from '@tanstack/react-query';
 import schema from '../tide-next-api.json';
-
-function validator<T>(key: keyof typeof schema.$defs) {
-  const input = { ...schema, $ref: `#/$defs/${key}` };
-  return z.fromJSONSchema(input as Parameters<typeof z.fromJSONSchema>[0]) as z.ZodType<T>;
-}
+import { contractValidator } from './lib/schema';
 
 export interface CatalogIndex {
   schemaVersion: number;
   snapshotVersion: string;
   generatedAt: string;
   taxonomyVersion: string;
+  taxonomySha256: string;
   categories: unknown[];
   sourceTypes: unknown[];
   shards: unknown[];
@@ -23,7 +20,10 @@ export interface CatalogIndex {
   };
 }
 
-const catalogIndexSchema = validator<CatalogIndex>('catalogIndexResponse');
+const catalogIndexSchema = contractValidator<CatalogIndex, typeof schema>(
+  schema,
+  'catalogIndexResponse',
+);
 
 export async function fetchCatalogIndex(): Promise<CatalogIndex> {
   const response = await fetch('/catalog/index', {
@@ -34,3 +34,10 @@ export async function fetchCatalogIndex(): Promise<CatalogIndex> {
   if (!response.ok) throw new Error(`catalog/index HTTP ${response.status}`);
   return catalogIndexSchema.parse(await response.json());
 }
+
+export const catalogIndexQueryOptions = queryOptions({
+  queryKey: ['catalog-index'],
+  queryFn: fetchCatalogIndex,
+  retry: false,
+  staleTime: 60_000,
+});

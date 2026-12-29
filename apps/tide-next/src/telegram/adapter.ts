@@ -36,6 +36,20 @@ function officialColorScheme(): 'light' | 'dark' | null {
   return webApp?.colorScheme === 'dark' ? 'dark' : webApp?.colorScheme === 'light' ? 'light' : null;
 }
 
+export function detectBrowserColorScheme(): 'light' | 'dark' {
+  return globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+export function subscribeSystemColorScheme(
+  onChange: (scheme: 'light' | 'dark') => void,
+): () => void {
+  const media = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
+  if (!media) return () => {};
+  const listener = (event: MediaQueryListEvent) => onChange(event.matches ? 'dark' : 'light');
+  media.addEventListener('change', listener);
+  return () => media.removeEventListener('change', listener);
+}
+
 export function initTelegram(): TelegramSession {
   try {
     const launchParams = retrieveLaunchParams();
@@ -49,7 +63,7 @@ export function initTelegram(): TelegramSession {
       webAppVersion: launchParams.tgWebAppVersion ?? null,
     };
   } catch {
-    return { ...BROWSER_SESSION };
+    return { ...BROWSER_SESSION, colorScheme: detectBrowserColorScheme() };
   }
 }
 
@@ -92,26 +106,22 @@ export const telegram: TelegramCapabilities = {
     return true;
   },
   impactFeedback(style) {
-    if (!insideTelegram()) return false;
+    if (!insideTelegram() || !hapticFeedback.isSupported()) return false;
     hapticFeedback.impactOccurred(style);
     return true;
   },
   async showPopup(request) {
-    if (!insideTelegram()) return null;
-    try {
-      const pressed = await popup.show({
-        title: request.title,
-        message: request.message,
-        buttons: request.buttons.map((button) => ({
-          id: button.id,
-          text: button.text,
-          type: button.type ?? 'default',
-        })),
-      });
-      return pressed ?? null;
-    } catch {
-      return null;
-    }
+    if (!insideTelegram() || !popup.isSupported()) return null;
+    const result = await popup.safeShow({
+      title: request.title,
+      message: request.message,
+      buttons: request.buttons.map((button) => ({
+        id: button.id,
+        text: button.text,
+        type: button.type ?? 'default',
+      })),
+    });
+    return result.ok ? (result.data ?? null) : null;
   },
   async homeScreenStatus() {
     if (!insideTelegram() || !safeCheckHomeScreenStatus.isSupported()) return null;

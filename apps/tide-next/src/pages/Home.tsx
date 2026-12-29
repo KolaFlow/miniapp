@@ -74,7 +74,7 @@ export function HomePage() {
           </p>
         ) : null}
         {asyncChunks.length > 0 ? (
-          <ul data-testid="async-chunks">
+          <ul data-testid="async-chunks" className={styles.chunkList}>
             {asyncChunks.map(([name, file]) => (
               <li key={name}>
                 {name}：gzip {file.gzipBytes} B

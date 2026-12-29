@@ -1,16 +1,9 @@
-import { z } from 'zod';
 import schema from '../sync-contract.json';
+import { contractValidator } from './lib/schema';
 
 export const RECENT_SEARCHES_KEY = 'tide-next:recent-searches';
 export const LOCAL_HISTORY_KEY = 'tide-next:local-history';
 export const GUEST_FAVS_KEY = 'tide-next:guest-favs';
-
-function validator<T>(key: keyof typeof schema.$defs) {
-  const input = { ...schema, $ref: `#/$defs/${key}` };
-  return z.fromJSONSchema(
-    input as unknown as Parameters<typeof z.fromJSONSchema>[0],
-  ) as z.ZodType<T>;
-}
 
 export interface SyncFavorite {
   item_id: string;
@@ -89,17 +82,25 @@ export interface LegacyProjection {
   };
 }
 
-const syncStateSchema = validator<SyncState>('syncState');
-const mutateResponseSchema = validator<MutateResponse>('mutateResponse');
-const conflictErrorSchema = validator<ConflictErrorPayload>('conflictError');
-const legacyProjectionSchema = validator<LegacyProjection>('legacyProjection');
+const syncStateSchema = contractValidator<SyncState, typeof schema>(schema, 'syncState');
+const mutateResponseSchema = contractValidator<MutateResponse, typeof schema>(
+  schema,
+  'mutateResponse',
+);
+const conflictErrorSchema = contractValidator<ConflictErrorPayload, typeof schema>(
+  schema,
+  'conflictError',
+);
+const legacyProjectionSchema = contractValidator<LegacyProjection, typeof schema>(
+  schema,
+  'legacyProjection',
+);
 
 export class SyncError extends Error {
-  constructor(
-    message: string,
-    public readonly conflict?: ConflictErrorPayload,
-  ) {
+  readonly conflict?: ConflictErrorPayload;
+  constructor(message: string, conflict?: ConflictErrorPayload) {
     super(message);
+    this.conflict = conflict;
   }
 }
 
@@ -114,7 +115,12 @@ async function api(path: string, body?: object) {
       body: JSON.stringify(body),
     }),
   });
-  const payload = await response.json();
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new SyncError('sync_unavailable');
+  }
   if (!response.ok) {
     const conflict = conflictErrorSchema.safeParse(payload);
     if (conflict.success) throw new SyncError('revision_conflict', conflict.data);

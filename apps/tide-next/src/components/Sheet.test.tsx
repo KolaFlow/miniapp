@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { Button } from './Button';
 import { Sheet } from './Sheet';
 
 describe('Sheet（基于 Radix Dialog 封装）', () => {
@@ -26,5 +27,35 @@ describe('Sheet（基于 Radix Dialog 封装）', () => {
     await user.click(screen.getByRole('button', { name: '打开' }));
     await user.click(screen.getByRole('button', { name: '知道了' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('支持受控 open/onOpenChange 模式，且自定义 Button trigger 不产生嵌套 button', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    const { rerender } = render(
+      <Sheet
+        trigger={<Button variant="primary">自定义触发</Button>}
+        open={false}
+        onOpenChange={onOpenChange}
+        title="受控抽屉"
+      />,
+    );
+
+    const trigger = screen.getByRole('button', { name: '自定义触发' });
+    expect(trigger.querySelector('button')).toBeNull();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    rerender(
+      <Sheet
+        trigger={<Button variant="primary">自定义触发</Button>}
+        open
+        onOpenChange={onOpenChange}
+        title="受控抽屉"
+      />,
+    );
+    expect(screen.getByRole('dialog', { name: '受控抽屉' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '关闭' }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });

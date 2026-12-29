@@ -28,6 +28,6 @@
     "pnpm": ">=12"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.1"
+    "@playwright/test": "1.66.1"
   }
 }

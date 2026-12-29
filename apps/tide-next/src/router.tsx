@@ -1,17 +1,42 @@
-import { createRootRoute, createRoute, Link, Outlet } from '@tanstack/react-router';
+import type { QueryClient } from '@tanstack/react-query';
+import {
+  createRootRouteWithContext,
+  createRoute,
+  type ErrorComponentProps,
+  Link,
+  Outlet,
+} from '@tanstack/react-router';
 import { useEffect } from 'react';
+import { Button } from './components/Button';
+import { Card } from './components/Card';
 import { Icon } from './components/Icon';
 import styles from './Layout.module.css';
 import { exploreSearchSchema } from './lib/search';
 import { HomePage } from './pages/Home';
 import { useAppStore } from './state/app';
+import { subscribeSystemColorScheme } from './telegram/adapter';
+
+export interface RouterContext {
+  queryClient: QueryClient;
+}
 
 function RootLayout() {
   const colorScheme = useAppStore((state) => state.session.colorScheme);
+  const insideTelegram = useAppStore((state) => state.session.insideTelegram);
 
   useEffect(() => {
     document.documentElement.dataset.colorScheme = colorScheme;
   }, [colorScheme]);
+
+  useEffect(() => {
+    if (insideTelegram) return;
+    return subscribeSystemColorScheme((scheme) => {
+      const current = useAppStore.getState().session;
+      if (!current.insideTelegram && current.colorScheme !== scheme) {
+        useAppStore.getState().setSession({ ...current, colorScheme: scheme });
+      }
+    });
+  }, [insideTelegram]);
 
   return (
     <div className={styles.shell}>
@@ -22,11 +47,7 @@ function RootLayout() {
             <Icon id="ti-home" />
             首页
           </Link>
-          <Link
-            to="/explore"
-            activeProps={{ className: styles.active }}
-            search={(prev) => ({ ...prev, s: prev.s ?? 'all', ch: prev.ch ?? 'stable' })}
-          >
+          <Link to="/explore" activeProps={{ className: styles.active }}>
             <Icon id="ti-layout-grid" />
             发现
           </Link>
@@ -43,7 +64,29 @@ function RootLayout() {
   );
 }
 
-const rootRoute = createRootRoute({ component: RootLayout });
+function NotFoundPage() {
+  return (
+    <Card title="页面未找到">
+      <p>请求的路由不存在。</p>
+      <Link to="/">返回首页</Link>
+    </Card>
+  );
+}
+
+function RouteErrorPage({ error, reset }: ErrorComponentProps) {
+  const message = error instanceof Error ? error.message : '发生未知错误。';
+  return (
+    <Card title="页面加载失败" actions={<Button onClick={() => reset()}>重试</Button>}>
+      <p role="alert">{message}</p>
+    </Card>
+  );
+}
+
+const rootRoute = createRootRouteWithContext<RouterContext>()({
+  component: RootLayout,
+  notFoundComponent: NotFoundPage,
+  errorComponent: RouteErrorPage,
+});
 
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -54,7 +97,7 @@ const indexRoute = createRoute({
 const exploreRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/explore',
-  validateSearch: exploreSearchSchema.parse,
+  validateSearch: exploreSearchSchema,
 }).lazy(() => import('./pages/Explore').then((m) => m.default));
 
 const aboutRoute = createRoute({

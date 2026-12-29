@@ -1,32 +1,21 @@
 :root {
-  --tn-bg: #f4f6f9;
-  --tn-fg: #17222e;
-  --tn-muted: #5b6b7c;
-  --tn-card: #ffffff;
-  --tn-border: #d8e0ea;
-  --tn-accent: #0f6fde;
-  --tn-accent-fg: #ffffff;
-  --tn-danger: #c2453d;
+  --tn-bg: light-dark(#f4f6f9, #0f151c);
+  --tn-fg: light-dark(#17222e, #e8eef5);
+  --tn-muted: light-dark(#5b6b7c, #93a4b8);
+  --tn-card: light-dark(#ffffff, #1a2330);
+  --tn-border: light-dark(#d8e0ea, #2c3a4c);
+  --tn-accent: light-dark(#0f6fde, #4c9aff);
+  --tn-accent-fg: light-dark(#ffffff, #0f151c);
+  --tn-danger: light-dark(#c2453d, #f2746b);
   --tn-radius: 12px;
   --tn-motion: 0.18s;
+  --tn-z-modal: 50;
   color-scheme: light;
+  accent-color: var(--tn-accent);
 }
 
 :root[data-color-scheme="dark"] {
-  --tn-bg: #0f151c;
-  --tn-fg: #e8eef5;
-  --tn-muted: #93a4b8;
-  --tn-card: #1a2330;
-  --tn-border: #2c3a4c;
-  --tn-accent: #4c9aff;
-  --tn-accent-fg: #0f151c;
   color-scheme: dark;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    --tn-motion: 0s;
-  }
 }
 
 /* 跨文档导航（刷新/外链进入）渐进增强；同文档导航由 Router 的 defaultViewTransition 驱动 */
@@ -40,10 +29,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :root {
+    --tn-motion: 0s;
+  }
+
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) {
-    animation: none;
+    /* biome-ignore lint/complexity/noImportantStyles: prefers-reduced-motion must override any view-transition animation */
+    animation: none !important;
   }
 }
 

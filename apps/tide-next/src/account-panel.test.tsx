@@ -1,8 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AccountPanel } from './AccountPanel';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 function jsonResponse(payload: unknown, status = 200) {
   return new Response(JSON.stringify(payload), {
@@ -27,7 +31,6 @@ describe('AccountPanel 行为', () => {
     expect(await screen.findByText('未登录')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Telegram 登录' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'GitHub 登录' })).toBeEnabled();
-    vi.unstubAllGlobals();
   });
 
   it('授权起点被篡改（非白名单 origin）时拒绝跳转并给出可重试提示', async () => {
@@ -40,7 +43,6 @@ describe('AccountPanel 行为', () => {
     await screen.findByText('未登录');
     await user.click(screen.getByRole('button', { name: 'Telegram 登录' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('操作失败，请重试。');
-    vi.unstubAllGlobals();
   });
 
   it('绑定码为空时确认绑定按钮禁用', async () => {
@@ -52,6 +54,5 @@ describe('AccountPanel 行为', () => {
     );
     expect(await screen.findByText('无会员权益')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '确认绑定' })).toBeDisabled();
-    vi.unstubAllGlobals();
   });
 });

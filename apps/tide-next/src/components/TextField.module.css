@@ -11,12 +11,14 @@
 }
 
 .input {
+  box-sizing: border-box;
   padding: 8px 12px;
   border: 1px solid var(--tn-border);
   border-radius: var(--tn-radius);
   background: var(--tn-bg);
   color: var(--tn-fg);
   font: inherit;
+  font-size: max(1rem, 1em);
 }
 
 .input:focus-visible {
@@ -26,5 +28,10 @@
 
 .hint {
   color: var(--tn-muted);
+  font-size: 0.8rem;
+}
+
+.error {
+  color: var(--tn-danger);
   font-size: 0.8rem;
 }

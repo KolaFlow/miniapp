@@ -1,13 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import {
-  createLazyRoute,
-  Link,
-  useNavigate,
-  useRouterState,
-  useSearch,
-} from '@tanstack/react-router';
+import { createLazyRoute, getRouteApi, Link, useRouterState } from '@tanstack/react-router';
 import { useState } from 'react';
-import { fetchCatalogIndex } from '../catalog';
+import { catalogIndexQueryOptions } from '../catalog';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { TextField } from '../components/TextField';
@@ -15,6 +9,8 @@ import type { ExploreSearch } from '../lib/search';
 import { loadRecentSearches, saveRecentSearches } from '../sync';
 import { telegram } from '../telegram/adapter';
 import styles from './Explore.module.css';
+
+const routeApi = getRouteApi('/explore');
 
 const STATUS_OPTIONS = [
   { value: 'all', label: '全部' },
@@ -25,16 +21,17 @@ const STATUS_OPTIONS = [
 ] as const;
 
 function ExplorePage() {
-  const search = useSearch({ from: '/explore' });
-  const navigate = useNavigate({ from: '/explore' });
+  const search = routeApi.useSearch();
+  const navigate = routeApi.useNavigate();
   const href = useRouterState({ select: (state) => state.location.href });
   const [keyword, setKeyword] = useState(search.kw ?? '');
-  const catalog = useQuery({
-    queryKey: ['catalog-index'],
-    queryFn: fetchCatalogIndex,
-    retry: false,
-    staleTime: 60_000,
-  });
+  const [prevKw, setPrevKw] = useState(search.kw);
+  if (prevKw !== search.kw) {
+    setPrevKw(search.kw);
+    setKeyword(search.kw ?? '');
+  }
+
+  const catalog = useQuery(catalogIndexQueryOptions);
 
   function setSearch(patch: Partial<ExploreSearch>) {
     const next: ExploreSearch = { ...search, ...patch };
@@ -69,6 +66,7 @@ function ExplorePage() {
           <Button
             key={channel}
             variant={search.ch === channel ? 'primary' : 'ghost'}
+            aria-pressed={search.ch === channel}
             onClick={() => setSearch({ ch: channel })}
           >
             {channel === 'beta' ? 'Beta 通道' : '稳定通道'}
@@ -84,29 +82,47 @@ function ExplorePage() {
         ) : null}
       </div>
 
-      <form
-        className={styles.row}
-        onSubmit={(event) => {
-          event.preventDefault();
-          const value = keyword.trim();
-          setSearch({ kw: value || undefined });
-          if (value) {
-            saveRecentSearches([value, ...loadRecentSearches().filter((x) => x !== value)]);
-            telegram.hideKeyboard();
-            telegram.impactFeedback('light');
-          }
-        }}
-      >
-        <TextField
-          label="搜索模块"
-          value={keyword}
-          placeholder="关键词"
-          onChange={(event) => setKeyword(event.target.value)}
-        />
-        <Button type="submit" variant="primary" disabled={!keyword.trim()}>
-          搜索
-        </Button>
-      </form>
+      <search>
+        <form
+          className={styles.row}
+          onSubmit={(event) => {
+            event.preventDefault();
+            const value = keyword.trim();
+            setSearch({ kw: value || undefined });
+            if (value) {
+              saveRecentSearches([value, ...loadRecentSearches().filter((x) => x !== value)]);
+              telegram.hideKeyboard();
+              telegram.impactFeedback('light');
+            }
+          }}
+        >
+          <TextField
+            label="搜索模块"
+            type="search"
+            name="kw"
+            enterKeyHint="search"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={keyword}
+            placeholder="关键词"
+            onChange={(event) => setKeyword(event.target.value)}
+          />
+          <Button type="submit" variant="primary" disabled={keyword.trim() === (search.kw ?? '')}>
+            搜索
+          </Button>
+          {search.kw ? (
+            <Button
+              onClick={() => {
+                setKeyword('');
+                setSearch({ kw: undefined });
+              }}
+            >
+              清除
+            </Button>
+          ) : null}
+        </form>
+      </search>
 
       <p className={styles.share} data-testid="explore-href">
         当前筛选可分享深链：<code>{href}</code>

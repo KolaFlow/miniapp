@@ -13,14 +13,21 @@ if (bounce) {
   window.location.replace(bounce);
 }
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+    },
+  },
+});
 const router = createRouter({
   routeTree,
+  context: { queryClient },
   defaultPreload: 'intent',
   defaultViewTransition: true,
   scrollRestoration: true,
   defaultPendingMs: 0,
-  defaultPendingComponent: () => <p>加载中…</p>,
+  defaultPendingComponent: () => <p role="status">加载中…</p>,
 });
 
 declare module '@tanstack/react-router' {

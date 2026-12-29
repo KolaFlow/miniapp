@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import schema from '../auth-contract.json';
 import { useAppStore } from './state/app';
+import { clearRecentSearches } from './sync';
 import { BROWSER_SESSION } from './telegram/adapter';
 
 export type Provider = 'telegram' | 'github';
@@ -92,6 +93,7 @@ export function clearAccount(client: QueryClient) {
   useAppStore.getState().setSession({ ...BROWSER_SESSION });
   sessionStorage.removeItem('tma.js/launch-params');
   sessionStorage.removeItem('__telegram__initParams');
+  clearRecentSearches();
 }
 
 export async function logout(client: QueryClient, embedded: boolean) {

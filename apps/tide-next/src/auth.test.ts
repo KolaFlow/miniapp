@@ -6,6 +6,7 @@ import { useAppStore } from './state/app';
 afterEach(() => {
   vi.unstubAllGlobals();
   sessionStorage.clear();
+  localStorage.clear();
 });
 
 it('拒绝失配的授权目标和无效会员字段', async () => {
@@ -35,6 +36,7 @@ it('退出清理账户、启动参数和查询缓存', async () => {
   vi.stubGlobal('fetch', fetcher);
   sessionStorage.setItem('tma.js/launch-params', 'fixture');
   sessionStorage.setItem('__telegram__initParams', 'fixture');
+  localStorage.setItem('tide-next:recent-searches', JSON.stringify(['surge']));
   useAppStore.getState().setSession({
     insideTelegram: true,
     initDataRaw: 'fixture',
@@ -50,6 +52,7 @@ it('退出清理账户、启动参数和查询缓存', async () => {
     }),
   );
   expect(sessionStorage.length).toBe(0);
+  expect(localStorage.getItem('tide-next:recent-searches')).toBeNull();
   expect(client.getQueryData(['r1-session'])).toBeUndefined();
   expect(useAppStore.getState().session.initDataRaw).toBeNull();
 });

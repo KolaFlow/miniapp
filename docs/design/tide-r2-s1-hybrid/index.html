@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tide Next · A+ 融合版交互式预览画廊</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif;
+      background: #EDF2F4;
+      color: #0F242D;
+    }
+    header {
+      padding: 18px 28px;
+      background: #FFFFFF;
+      border-bottom: 1px solid #D3DEE3;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    h1 { margin: 0; font-size: 19px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .seg {
+      display: inline-flex;
+      background: #EEF3F5;
+      padding: 3px;
+      border-radius: 9px;
+      border: 1px solid #D4DFE4;
+    }
+    .seg button {
+      border: 0;
+      background: transparent;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #49606C;
+      cursor: pointer;
+    }
+    .seg button.active {
+      background: #007069;
+      color: #FFFFFF;
+    }
+    .stage {
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+    .links { display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; }
+    .links a { color: #007069; text-decoration: none; font-weight: 650; }
+    iframe {
+      border: 1px solid #C5D3D9;
+      border-radius: 10px;
+      background: #FFFFFF;
+      box-shadow: 0 16px 40px rgba(10, 36, 44, 0.12);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Tide Next · A+ 融合版可编辑实时画廊</h1>
+      <div style="font-size:12.5px;color:#49606C;margin-top:2px;">主方向 A · Spatial + 借用 B 效率骨架 + 借用 C 编辑细节</div>
+    </div>
+    <div class="controls">
+      <div class="seg" id="termSeg">
+        <button data-v="tg-mobile" class="active">TG 手机</button>
+        <button data-v="web-mobile">手机 Web</button>
+        <button data-v="web-desktop">桌面 Web</button>
+      </div>
+      <div class="seg" id="themeSeg">
+        <button data-v="light" class="active">浅色</button>
+        <button data-v="dark">深色</button>
+      </div>
+      <div class="seg" id="pageSeg">
+        <button data-v="discover" class="active">发现页</button>
+        <button data-v="detail">详情（晨光）</button>
+      </div>
+    </div>
+  </header>
+  <main class="stage">
+    <div class="links">
+      <a id="openLive" target="_blank">打开当前可编辑原稿 ↗</a>
+      <span>·</span>
+      <a id="openPng" target="_blank">打开对应 @2x 静态图 ↗</a>
+      <span>·</span>
+      <a href="./renders/overview-a-vs-hybrid.png" target="_blank">A 原版 vs A+ 融合版对比 ↗</a>
+      <span>·</span>
+      <a href="./renders/overview-hybrid-showcase.png" target="_blank">A+ 全套 7 张总览 ↗</a>
+    </div>
+    <iframe id="frame" title="Hybrid Artboard Preview"></iframe>
+  </main>
+  <script>
+    const state = { term: 'tg-mobile', theme: 'light', page: 'discover' };
+    function sync() {
+      if (state.page === 'detail') {
+        state.term = 'tg-mobile';
+        state.theme = 'light';
+      }
+      const w = state.term === 'web-desktop' ? 1440 : 390;
+      const h = state.term === 'web-desktop' ? 960 : 844;
+      const liveUrl = `./src/artboard.html?term=${state.term}&theme=${state.theme}&page=${state.page}`;
+      const pngUrl = `./renders/a-hybrid-${state.term}-${state.theme}-${state.page}.png`;
+      const iframe = document.getElementById('frame');
+      iframe.width = w;
+      iframe.height = h;
+      iframe.src = liveUrl;
+      document.getElementById('openLive').href = liveUrl;
+      document.getElementById('openPng').href = pngUrl;
+    }
+    ['term', 'theme', 'page'].forEach(k => {
+      const seg = document.getElementById(k + 'Seg');
+      seg.addEventListener('click', e => {
+        if (e.target.tagName !== 'BUTTON') return;
+        state[k] = e.target.dataset.v;
+        [...seg.children].forEach(b => b.classList.toggle('active', b === e.target));
+        sync();
+      });
+    });
+    sync();
+  </script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tide Next A+ Hybrid Artboard</title>
+  <link rel="stylesheet" href="./base.css" />
+  <link rel="stylesheet" href="./direction-a-hybrid.css" />
+</head>
+<body>
+  <div id="mount"></div>
+  <script type="module">
+    import { renderHybrid } from './render-hybrid.js';
+
+    const params = new URLSearchParams(location.search);
+    const term = params.get('term') || 'tg-mobile';
+    const theme = params.get('theme') || 'light';
+    const page = params.get('page') || 'discover';
+    const perf = params.get('perf') || 'normal';
+
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.perf = perf;
+
+    document.getElementById('mount').innerHTML = renderHybrid({ term, theme, page });
+    document.body.dataset.ready = 'true';
+  </script>
+</body>
+</html>

@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tide Next A+ 融合版对比与总览</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 36px 40px 44px;
+      background: #E9EEF2;
+      color: #152028;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif;
+    }
+    .hdr {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      border-bottom: 1.5px solid #CBD5DC;
+      padding-bottom: 16px;
+      margin-bottom: 22px;
+    }
+    .hdr h1 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.025em; }
+    .hdr p { margin: 5px 0 0; font-size: 13.5px; color: #4E5F6B; }
+    .meta { text-align: right; font-size: 12px; color: #4E5F6B; line-height: 1.55; font-family: "SF Mono", Menlo, monospace; }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+    .pill {
+      font-size: 12px;
+      font-weight: 650;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: #FFFFFF;
+      border: 1px solid #CFD8DE;
+      color: #1D2C36;
+    }
+    .pill.a { border-color: #007069; color: #007069; background: #E3F4F1; }
+    .pill.b { border-color: #0B63D6; color: #0B63D6; background: #EBF3FE; }
+    .pill.c { border-color: #AE410E; color: #AE410E; background: #FDECE3; }
+    .row-sec { margin-bottom: 26px; }
+    .row-label {
+      font-size: 14px;
+      font-weight: 740;
+      color: #1F2F3A;
+      margin: 0 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .row-label code {
+      font-size: 11px;
+      background: #DCE4EA;
+      padding: 2px 7px;
+      border-radius: 5px;
+      color: #22303A;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 28px; align-items: start; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; align-items: start; }
+    .grid-3-mix { display: grid; grid-template-columns: 1fr 2fr; gap: 20px; align-items: start; }
+    .frame {
+      background: #FFFFFF;
+      border: 1px solid #CFD8DE;
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .frame.after {
+      border: 2px solid #007069;
+      box-shadow: 0 8px 24px rgba(0, 112, 105, 0.12);
+    }
+    .frame.dark {
+      background: #1B232A;
+      border-color: #2F3B46;
+    }
+    .frame-head {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-size: 13px;
+      font-weight: 720;
+    }
+    .frame.dark .frame-head { color: #EDF3F7; }
+    .tag {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #E7EEF2;
+      color: #394A56;
+    }
+    .tag.new { background: #D7EFEA; color: #007069; }
+    .frame img {
+      display: block;
+      width: auto;
+      max-width: 100%;
+      border-radius: 8px;
+      border: 1px solid rgba(15, 32, 44, 0.12);
+    }
+    .frame.mob img { height: 560px; }
+    .frame.mob-sm img { width: 100%; height: auto; }
+    .frame.desk img { width: 100%; height: auto; }
+    .cap {
+      margin-top: 8px;
+      font-size: 11px;
+      color: #546470;
+      font-family: "SF Mono", Menlo, monospace;
+    }
+    .frame.dark .cap { color: #B4C2CE; }
+    .delta {
+      width: 100%;
+      margin-top: 10px;
+      padding: 8px 11px;
+      border-radius: 8px;
+      background: #F4F9F8;
+      border: 1px solid #C8E5DF;
+      font-size: 11.5px;
+      line-height: 1.48;
+      color: #164440;
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script>
+    const board = new URLSearchParams(location.search).get('board') || 'compare';
+    const app = document.getElementById('app');
+
+    const legend = `
+      <div class="legend">
+        <span class="pill a">保留自 A · Spatial：珠光晨雾 / 深海流萤 · 悬浮胶囊 Dock · 3区桌面岛 · 空间 Sheet · data-perf="low" 降级</span>
+        <span class="pill b">借用自 B · Minimal：等宽 tabular-nums · 紧凑表 / 密度切换 · 2×2 规格格 · 2px 键盘焦点环 · 快捷键</span>
+        <span class="pill c">借用自 C · Editorial：分栏几何潮汐插画 · 圆形工作室署名章 · 01/02/03 编号快讯 · 作者聚焦</span>
+      </div>
+    `;
+
+    if (board === 'showcase') {
+      app.innerHTML = `
+        <header class="hdr">
+          <div>
+            <h1>A+ · Tide Spatial 融合版全套预览（7 张）</h1>
+            <p>统一合成演示数据 · 保留 Telegram 安全区、独立手机 Web 登录/分享与桌面端 3 区悬浮岛 + 紧凑数据表。</p>
+          </div>
+          <div class="meta">A+ Hybrid · Baseline f9e11c7<br/>7/7 Automated Audit Pass</div>
+        </header>
+        ${legend}
+        <section class="row-sec">
+          <h2 class="row-label">移动端首页四态（390 × 844 @2x）</h2>
+          <div class="grid-4">
+            <div class="frame mob-sm">
+              <div class="frame-head"><span>TG 手机 · 浅色</span><span class="tag new">A+</span></div>
+              <img src="../renders/a-hybrid-tg-mobile-light-discover.png" alt="TG Light" />
+              <div class="cap">tg-mobile-light-discover</div>
+            </div>
+            <div class="frame mob-sm dark">
+              <div class="frame-head"><span>TG 手机 · 深色</span><span class="tag new">A+</span></div>
+              <img src="../renders/a-hybrid-tg-mobile-dark-discover.png" alt="TG Dark" />
+              <div class="cap">tg-mobile-dark-discover</div>
+            </div>
+            <div class="frame mob-sm">
+              <div class="frame-head"><span>手机 Web · 浅色</span><span class="tag new">A+</span></div>
+              <img src="../renders/a-hybrid-web-mobile-light-discover.png" alt="Web Light" />
+              <div class="cap">web-mobile-light-discover</div>
+            </div>
+            <div class="frame mob-sm dark">
+              <div class="frame-head"><span>手机 Web · 深色</span><span class="tag new">A+</span></div>
+              <img src="../renders/a-hybrid-web-mobile-dark-discover.png" alt="Web Dark" />
+              <div class="cap">web-mobile-dark-discover</div>
+            </div>
+          </div>
+        </section>
+        <section class="row-sec">
+          <h2 class="row-label">详情关键状态与桌面端深浅双版</h2>
+          <div class="grid-3-mix">
+            <div class="frame mob-sm">
+              <div class="frame-head"><span>TG 手机浅色 · 晨光详情</span><span class="tag new">A+</span></div>
+              <img src="../renders/a-hybrid-tg-mobile-light-detail.png" alt="Detail" />
+              <div class="cap">tg-mobile-light-detail</div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:20px;">
+              <div class="frame desk">
+                <div class="frame-head"><span>桌面 Web · 浅色（1440 × 960 @2x）</span><span class="tag new">A+</span></div>
+                <img src="../renders/a-hybrid-web-desktop-light-discover.png" alt="Desktop Light" />
+                <div class="cap">web-desktop-light-discover</div>
+              </div>
+              <div class="frame desk dark">
+                <div class="frame-head"><span>桌面 Web · 深色（1440 × 960 @2x）</span><span class="tag new">A+</span></div>
+                <img src="../renders/a-hybrid-web-desktop-dark-discover.png" alt="Desktop Dark" />
+                <div class="cap">web-desktop-dark-discover</div>
+              </div>
+            </div>
+          </div>
+        </section>
+      `;
+    } else {
+      app.innerHTML = `
+        <header class="hdr">
+          <div>
+            <h1>A 原版 vs A+ 融合版（混搭升级对比）</h1>
+            <p>左侧为 S1 原始方案 A · Tide Spatial，右侧为吸收 B 效率骨架与 C 编辑细节后的 A+ 融合版。</p>
+          </div>
+          <div class="meta">Before (A) → After (A+)<br/>Baseline f9e11c7</div>
+        </header>
+        ${legend}
+
+        <section class="row-sec">
+          <h2 class="row-label">1. Telegram 手机端 · 浅色发现页 <code>390 × 844 @2x</code></h2>
+          <div class="grid-2">
+            <div class="frame mob">
+              <div class="frame-head"><span>A 原版 · Tide Spatial</span><span class="tag">混搭前</span></div>
+              <img src="../../tide-r2-s1/renders/a-spatial-tg-mobile-light-discover.png" alt="A Original TG" />
+              <div class="cap">a-spatial-tg-mobile-light-discover.png</div>
+            </div>
+            <div class="frame mob after">
+              <div class="frame-head"><span>A+ 融合版 · Spatial × Minimal × Editorial</span><span class="tag new">混搭后</span></div>
+              <img src="../renders/a-hybrid-tg-mobile-light-discover.png" alt="A+ Hybrid TG" />
+              <div class="delta">升级点：Hero 图文分栏 + RS 圆形署名章（C）；推荐区加入「舒适/紧凑」切换并收拢为对齐紧凑列表（B）；更新区升级 01–03 编号快讯（C）。</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="row-sec">
+          <h2 class="row-label">2. Telegram 手机端 · 浅色「晨光」详情 <code>390 × 844 @2x</code></h2>
+          <div class="grid-2">
+            <div class="frame mob">
+              <div class="frame-head"><span>A 原版 · 空间 Sheet</span><span class="tag">混搭前</span></div>
+              <img src="../../tide-r2-s1/renders/a-spatial-tg-mobile-light-detail.png" alt="A Original Detail" />
+              <div class="cap">a-spatial-tg-mobile-light-detail.png</div>
+            </div>
+            <div class="frame mob after">
+              <div class="frame-head"><span>A+ 融合版 · 空间 Sheet + 2×2 规格格 + 编号日志</span><span class="tag new">混搭后</span></div>
+              <img src="../renders/a-hybrid-tg-mobile-light-detail.png" alt="A+ Hybrid Detail" />
+              <div class="delta">升级点：几何潮汐封标 + RS 作者署名条（C）；2×2 规整键值规格格（B）；更新说明改为 01–03 编号排版（C）。</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="row-sec">
+          <h2 class="row-label">3. 独立桌面 Web · 浅色发现页 <code>1440 × 960 @2x</code></h2>
+          <div class="grid-2">
+            <div class="frame desk">
+              <div class="frame-head"><span>A 原版 · 3区玻璃岛（双列卡）</span><span class="tag">混搭前</span></div>
+              <img src="../../tide-r2-s1/renders/a-spatial-web-desktop-light-discover.png" alt="A Original Desktop" />
+              <div class="cap">a-spatial-web-desktop-light-discover.png</div>
+            </div>
+            <div class="frame desk after">
+              <div class="frame-head"><span>A+ 融合版 · 3区玻璃岛 + 紧凑数据表 + 作者聚焦</span><span class="tag new">混搭后</span></div>
+              <img src="../renders/a-hybrid-web-desktop-light-discover.png" alt="A+ Hybrid Desktop" />
+              <div class="delta">升级点：左栏补「快捷视图」（B）；主区 Hero 改为图文分栏潮汐封面（C）；推荐模块增加「卡片/紧凑表」切换与键盘焦点环（B）；右栏升级 01–03 编号快讯与「代表作」作者聚焦（C）。</div>
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
+    document.body.dataset.ready = 'true';
+  </script>
+</body>
+</html>

@@ -1,0 +1,165 @@
+[
+  {
+    "file": "a-hybrid-tg-mobile-light-discover.png",
+    "term": "tg-mobile",
+    "theme": "light",
+    "page": "discover",
+    "w": 390,
+    "h": 844,
+    "audit": {
+      "width": 390,
+      "height": 844,
+      "overflowX": false,
+      "dockOverlap": false,
+      "longTitleOk": true,
+      "longTitleInfo": {
+        "width": 274,
+        "height": 36,
+        "outRight": false,
+        "collidesFav": false
+      },
+      "touchBelow44": [],
+      "contrastMin": 5.13,
+      "contrastFailures": []
+    }
+  },
+  {
+    "file": "a-hybrid-tg-mobile-dark-discover.png",
+    "term": "tg-mobile",
+    "theme": "dark",
+    "page": "discover",
+    "w": 390,
+    "h": 844,
+    "audit": {
+      "width": 390,
+      "height": 844,
+      "overflowX": false,
+      "dockOverlap": false,
+      "longTitleOk": true,
+      "longTitleInfo": {
+        "width": 274,
+        "height": 36,
+        "outRight": false,
+        "collidesFav": false
+      },
+      "touchBelow44": [],
+      "contrastMin": 6.02,
+      "contrastFailures": []
+    }
+  },
+  {
+    "file": "a-hybrid-web-mobile-light-discover.png",
+    "term": "web-mobile",
+    "theme": "light",
+    "page": "discover",
+    "w": 390,
+    "h": 844,
+    "audit": {
+      "width": 390,
+      "height": 844,
+      "overflowX": false,
+      "dockOverlap": false,
+      "longTitleOk": true,
+      "longTitleInfo": {
+        "width": 274,
+        "height": 36,
+        "outRight": false,
+        "collidesFav": false
+      },
+      "touchBelow44": [],
+      "contrastMin": 5.13,
+      "contrastFailures": []
+    }
+  },
+  {
+    "file": "a-hybrid-web-mobile-dark-discover.png",
+    "term": "web-mobile",
+    "theme": "dark",
+    "page": "discover",
+    "w": 390,
+    "h": 844,
+    "audit": {
+      "width": 390,
+      "height": 844,
+      "overflowX": false,
+      "dockOverlap": false,
+      "longTitleOk": true,
+      "longTitleInfo": {
+        "width": 274,
+        "height": 36,
+        "outRight": false,
+        "collidesFav": false
+      },
+      "touchBelow44": [],
+      "contrastMin": 6.02,
+      "contrastFailures": []
+    }
+  },
+  {
+    "file": "a-hybrid-web-desktop-light-discover.png",
+    "term": "web-desktop",
+    "theme": "light",
+    "page": "discover",
+    "w": 1440,
+    "h": 960,
+    "audit": {
+      "width": 1440,
+      "height": 960,
+      "overflowX": false,
+      "dockOverlap": false,
+      "longTitleOk": true,
+      "longTitleInfo": {
+        "width": 358,
+        "height": 38,
+        "outRight": false,
+        "collidesFav": false
+      },
+      "touchBelow44": [],
+      "contrastMin": 4.95,
+      "contrastFailures": []
+    }
+  },
+  {
+    "file": "a-hybrid-web-desktop-dark-discover.png",
+    "term": "web-desktop",
+    "theme": "dark",
+    "page": "discover",
+    "w": 1440,
+    "h": 960,
+    "audit": {
+      "width": 1440,
+      "height": 960,
+      "overflowX": false,
+      "dockOverlap": false,
+      "longTitleOk": true,
+      "longTitleInfo": {
+        "width": 358,
+        "height": 38,
+        "outRight": false,
+        "collidesFav": false
+      },
+      "touchBelow44": [],
+      "contrastMin": 6.02,
+      "contrastFailures": []
+    }
+  },
+  {
+    "file": "a-hybrid-tg-mobile-light-detail.png",
+    "term": "tg-mobile",
+    "theme": "light",
+    "page": "detail",
+    "w": 390,
+    "h": 844,
+    "audit": {
+      "width": 390,
+      "height": 844,
+      "overflowX": false,
+      "dockOverlap": false,
+      "longTitleOk": true,
+      "longTitleInfo": null,
+      "touchBelow44": [],
+      "contrastMin": 5.13,
+      "contrastFailures": []
+    }
+  }
+]

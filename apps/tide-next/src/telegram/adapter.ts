@@ -2,7 +2,6 @@ import {
   hapticFeedback,
   hideKeyboard,
   init,
-  initData,
   miniApp,
   popup,
   retrieveLaunchParams,
@@ -65,7 +64,7 @@ export function initTelegram(): TelegramSession {
     return {
       insideTelegram: true,
       colorScheme: officialColorScheme() ?? (miniApp.isDark() ? 'dark' : 'light'),
-      initDataRaw: initData.raw() ?? null,
+      initDataRaw: launchParams.tgWebAppData ?? null,
       platform: launchParams.tgWebAppPlatform,
       webAppVersion: launchParams.tgWebAppVersion ?? null,
     };
@@ -136,3 +135,19 @@ export const telegram: TelegramCapabilities = {
     return result.ok ? result.data : null;
   },
 };
+
+// Bind requests to this launch without sending the raw Telegram payload on reads.
+export async function launchHeaders(path: string): Promise<Record<string, string>> {
+  if (!path.startsWith('/v1/tg/')) return {};
+  const hash = new URLSearchParams(sessionRef.initDataRaw ?? '').get('hash');
+  if (!hash || !/^[a-f0-9]{64}$/i.test(hash)) return {};
+  const bytes = new Uint8Array(
+    await crypto.subtle.digest('SHA-256', new TextEncoder().encode(hash.toLowerCase())),
+  );
+  return {
+    'X-R1-Launch': btoa(String.fromCharCode(...bytes))
+      .replaceAll('+', '-')
+      .replaceAll('/', '_')
+      .replace(/=+$/, ''),
+  };
+}

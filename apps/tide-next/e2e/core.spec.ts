@@ -121,3 +121,28 @@ test.describe('核心路径（chromium + webkit 双引擎）', () => {
     await expect(page.getByRole('heading', { name: '关于 Tide Next' })).toBeVisible();
   });
 });
+
+test('TG 换号后同一容器不能用旧启动标识恢复会话', async ({ page }) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(window, 'TelegramWebviewProxy', { value: { postEvent() {} } }),
+  );
+  const launches: string[] = [];
+  await page.route('**/v1/tg/session', async (route) => {
+    launches.push(route.request().headers()['x-r1-launch'] ?? '');
+    await route.fulfill({ status: 401, json: { error: 'login_required' } });
+  });
+  await page.goto('/' + TG_LAUNCH_HASH);
+  await expect(page.getByText('在 Telegram 登录')).toBeVisible();
+  await page.goto('/about');
+  await page.goto(
+    '/' +
+      TG_LAUNCH_HASH.replace('0123456789abcdef', 'fedcba9876543210').replace(
+        '123456%2C',
+        '654321%2C',
+      ),
+  );
+  await expect(page.getByText('在 Telegram 登录')).toBeVisible();
+  expect(launches[0]).toHaveLength(43);
+  expect(launches.at(-1)).toHaveLength(43);
+  expect(launches[0]).not.toBe(launches.at(-1));
+});

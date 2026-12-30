@@ -62,10 +62,10 @@ test.describe('核心路径（chromium + webkit 双引擎）', () => {
     await expect(page).toHaveURL(`${LEGACY_ENTRY}?view=explore&q=synth`);
   });
 
-  test('startapp 深链（含 TG 启动串）回跳旧入口并保留 hash', async ({ page }, testInfo) => {
+  test('startapp 深链（含 TG 启动串）回跳旧入口并只保留业务参数', async ({ page }, testInfo) => {
     recordRepro(
       testInfo,
-      '1. route 拦截旧 Pages 域名 2. 打开 /#tgWebAppData=…&tgWebAppStartParam=ext_aGVsbG8 3. 断言回跳旧入口且原 hash 完整保留',
+      '1. route 拦截旧 Pages 域名 2. 打开 /#tgWebAppData=…&tgWebAppStartParam=ext_aGVsbG8 3. 断言回跳旧入口且只携带 start 参数',
     );
     await page.route(`${LEGACY_ENTRY}**`, (route) =>
       route.fulfill({
@@ -75,7 +75,7 @@ test.describe('核心路径（chromium + webkit 双引擎）', () => {
     );
     const hash = `#tgWebAppData=${encodeURIComponent(SYNTH_INIT_DATA)}&tgWebAppStartParam=ext_aGVsbG8&tgWebAppPlatform=ios`;
     await page.goto(`/${hash}`);
-    await expect(page).toHaveURL(`${LEGACY_ENTRY}${hash}`);
+    await expect(page).toHaveURL(`${LEGACY_ENTRY}#tgWebAppStartParam=ext_aGVsbG8`);
   });
 
   test('刷新后路由路径保持可达', async ({ page }, testInfo) => {

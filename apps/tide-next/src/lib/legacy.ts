@@ -245,7 +245,13 @@ export function legacyBounceUrl(href: string): string | null {
     return null;
   }
   const target = new URL(LEGACY_ENTRY);
-  target.search = url.search;
-  target.hash = url.hash;
+  for (const [key, value] of url.searchParams) {
+    if (LEGACY_QUERY_KEYS.some((k) => k === key)) target.searchParams.set(key, value);
+  }
+  const start = hashParams.get('tgWebAppStartParam');
+  if (start) {
+    target.searchParams.delete('tgWebAppStartParam');
+    target.hash = new URLSearchParams({ tgWebAppStartParam: start }).toString();
+  }
   return target.toString();
 }

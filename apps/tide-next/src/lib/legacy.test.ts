@@ -35,12 +35,18 @@ describe('legacyBounceUrl', () => {
     );
   });
 
-  it('startapp 位于 TG hash 时同样回跳并保留 hash', () => {
+  it('startapp 位于 TG hash 时只携带业务参数', () => {
     const href =
       'http://127.0.0.1:4173/#tgWebAppData=user%3Dsynth&tgWebAppStartParam=ext_aGVsbG8&tgWebAppPlatform=ios';
     expect(legacyBounceUrl(href)).toBe(
-      `https://kolaflow.github.io/miniapp/${href.slice(href.indexOf('#'))}`,
+      `https://kolaflow.github.io/miniapp/#tgWebAppStartParam=ext_aGVsbG8`,
     );
+  });
+
+  it('旧查询不携带授权或启动参数', () => {
+    expect(
+      legacyBounceUrl('https://r1.invalid/?q=abc&code=private&tgWebAppData=test#tgWebAppData=test'),
+    ).toBe(LEGACY_ENTRY + '?q=abc');
   });
 
   it('非法 URL 返回 null', () => {

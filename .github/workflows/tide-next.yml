@@ -21,6 +21,9 @@ jobs:
       - name: Install dependencies (pnpm)
         run: pnpm install --frozen-lockfile
 
+      - name: 核对 JSON Schema 生成类型
+        run: pnpm run contracts:next:check
+
       - name: Biome / TypeScript / Vitest
         run: pnpm run lint:next && pnpm run typecheck:next && pnpm run test:next
 
@@ -32,6 +35,9 @@ jobs:
         working-directory: apps/tide-next
 
       - name: Tide Next browser QA（独立入口 dist-next，双引擎 + 弱网）
+        env:
+          TIDE_NEXT_JS_GZIP_BYTES: ${{ vars.TIDE_NEXT_JS_GZIP_BYTES }}
+          TIDE_NEXT_GUEST_READY_MS: ${{ vars.TIDE_NEXT_GUEST_READY_MS }}
         run: pnpm run test:next:e2e
 
       - name: 生成 QA 测试报告

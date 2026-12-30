@@ -1,4 +1,5 @@
 import schema from '../sync-contract.json';
+import type { SyncContract } from './generated/sync-contract';
 import { setDifference, setIntersection } from './lib/es-compat';
 import { contractValidator } from './lib/schema';
 
@@ -6,96 +7,22 @@ export const RECENT_SEARCHES_KEY = 'tide-next:recent-searches';
 export const LOCAL_HISTORY_KEY = 'tide-next:local-history';
 export const GUEST_FAVS_KEY = 'tide-next:guest-favs';
 
-export interface SyncFavorite {
-  item_id: string;
-  updated_at: number;
-  revision: number;
-}
+export type SyncFavorite = SyncContract['favoriteItem'];
+export type SyncFollow = SyncContract['followItem'];
+export type SyncReadCursor = SyncContract['readCursor'];
+export type SyncTombstone = SyncContract['tombstone'];
+export type SyncState = SyncContract['syncState'];
+export type SyncOperation = SyncContract['operation'];
+export type MutateRequest = SyncContract['mutateRequest'];
+export type MutateResponse = SyncContract['mutateResponse'];
+export type ConflictErrorPayload = SyncContract['conflictError'];
+export type LegacyProjection = SyncContract['legacyProjection'];
 
-export interface SyncFollow {
-  kind: 'module' | 'author';
-  target_id: string;
-  version: string;
-  author: string;
-  updated_at: number;
-  revision: number;
-}
-
-export interface SyncReadCursor {
-  item_id: string;
-  catalog_seq: number;
-  version: string;
-  updated_at: number;
-  revision: number;
-}
-
-export interface SyncTombstone {
-  entity: 'favorite' | 'follow_module' | 'follow_author';
-  key: string;
-  revision: number;
-  updated_at: number;
-}
-
-export interface SyncState {
-  revision: number;
-  favorites: SyncFavorite[];
-  follows: SyncFollow[];
-  read_cursors: SyncReadCursor[];
-  tombstones: SyncTombstone[];
-}
-
-export type SyncOperation =
-  | { type: 'fav_add'; item_id: string }
-  | { type: 'fav_remove'; item_id: string }
-  | { type: 'follow_module'; target_id: string; version?: string; author?: string }
-  | { type: 'unfollow_module'; target_id: string }
-  | { type: 'follow_author'; target_id: string }
-  | { type: 'unfollow_author'; target_id: string }
-  | { type: 'mark_read'; item_id: string; version: string; catalog_seq?: number };
-
-export interface MutateResponse {
-  revision: number;
-  op_id: string;
-  replayed: boolean;
-  state: SyncState;
-}
-
-export interface ConflictErrorPayload {
-  error: 'revision_conflict';
-  server_revision: number;
-  diff_preview: Array<{
-    entity: 'favorite' | 'follow_module' | 'follow_author' | 'read_cursor';
-    key: string;
-    reason: 'tombstoned' | 'modified' | 'read_cursor_ahead';
-    server_revision: number;
-  }>;
-  server_state: SyncState;
-}
-
-export interface LegacyProjection {
-  revision: number;
-  truncated: false;
-  cloudPrefs: { favs: string[]; seen: Record<string, string> };
-  shelf: {
-    externalFavs: Array<{ id: string; at: number }>;
-    following: Array<{ id: string; version: string; author: string; at: number }>;
-    authors: Array<{ name: string; at: number }>;
-  };
-}
-
-const syncStateSchema = contractValidator<SyncState, typeof schema>(schema, 'syncState');
-const mutateResponseSchema = contractValidator<MutateResponse, typeof schema>(
-  schema,
-  'mutateResponse',
-);
-const conflictErrorSchema = contractValidator<ConflictErrorPayload, typeof schema>(
-  schema,
-  'conflictError',
-);
-const legacyProjectionSchema = contractValidator<LegacyProjection, typeof schema>(
-  schema,
-  'legacyProjection',
-);
+const syncStateSchema = contractValidator(schema, 'syncState');
+const mutateResponseSchema = contractValidator(schema, 'mutateResponse');
+const errorSchema = contractValidator(schema, 'error');
+const conflictErrorSchema = contractValidator(schema, 'conflictError');
+const legacyProjectionSchema = contractValidator(schema, 'legacyProjection');
 
 export class SyncError extends Error {
   readonly conflict?: ConflictErrorPayload;
@@ -125,14 +52,8 @@ async function api(path: string, body?: object) {
   if (!response.ok) {
     const conflict = conflictErrorSchema.safeParse(payload);
     if (conflict.success) throw new SyncError('revision_conflict', conflict.data);
-    const code =
-      payload &&
-      typeof payload === 'object' &&
-      'error' in payload &&
-      typeof payload.error === 'string'
-        ? payload.error
-        : 'sync_unavailable';
-    throw new SyncError(code);
+    const error = errorSchema.safeParse(payload);
+    throw new SyncError(error.success ? error.data.error : 'sync_unavailable');
   }
   return payload;
 }
@@ -141,10 +62,7 @@ export async function fetchSyncState(embedded = false): Promise<SyncState> {
   return syncStateSchema.parse(await api(embedded ? '/v1/tg/sync/state' : '/v1/sync/state'));
 }
 
-export async function mutateSync(
-  input: { op_id: string; base_revision: number; operations: SyncOperation[] },
-  embedded = false,
-): Promise<MutateResponse> {
+export async function mutateSync(input: MutateRequest, embedded = false): Promise<MutateResponse> {
   return mutateResponseSchema.parse(
     await api(embedded ? '/v1/tg/sync/mutate' : '/v1/sync/mutate', input),
   );
@@ -154,12 +72,9 @@ export async function fetchLegacyProjection(): Promise<LegacyProjection> {
   return legacyProjectionSchema.parse(await api('/v1/sync/legacy-projection'));
 }
 
-export async function reconcileLegacy(input: {
-  op_id: string;
-  base_revision: number;
-  cloudPrefs: LegacyProjection['cloudPrefs'];
-  shelf: LegacyProjection['shelf'];
-}): Promise<MutateResponse> {
+export async function reconcileLegacy(
+  input: SyncContract['legacyReconcileRequest'],
+): Promise<MutateResponse> {
   return mutateResponseSchema.parse(await api('/v1/sync/legacy-reconcile', input));
 }
 

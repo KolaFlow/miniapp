@@ -9,6 +9,8 @@
   "scripts": {
     "build": "go run ./cmd/kolaflow build",
     "build:check": "go run ./cmd/kolaflow build --check",
+    "contracts:next": "pnpm -F tide-next contracts",
+    "contracts:next:check": "pnpm -F tide-next contracts:check",
     "build:next": "pnpm -F tide-next build",
     "build:next:check": "pnpm -F tide-next build:check",
     "demo": "node demo/server.mjs",

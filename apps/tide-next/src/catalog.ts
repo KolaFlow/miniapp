@@ -1,29 +1,10 @@
 import { queryOptions } from '@tanstack/react-query';
 import schema from '../tide-next-api.json';
+import type { CatalogIndexResponse } from './generated/tide-next-api';
 import { contractValidator } from './lib/schema';
 
-export interface CatalogIndex {
-  schemaVersion: number;
-  snapshotVersion: string;
-  generatedAt: string;
-  taxonomyVersion: string;
-  taxonomySha256: string;
-  categories: unknown[];
-  sourceTypes: unknown[];
-  shards: unknown[];
-  summary: {
-    totalModules: number;
-    totalSources: number;
-    unmappedCount: number;
-    excludedByReview: number;
-    fallbackSources: unknown[];
-  };
-}
-
-export const catalogIndexSchema = contractValidator<CatalogIndex, typeof schema>(
-  schema,
-  'catalogIndexResponse',
-);
+export type CatalogIndex = CatalogIndexResponse;
+export const catalogIndexSchema = contractValidator(schema, 'catalogIndexResponse');
 
 export async function fetchCatalogIndex(): Promise<CatalogIndex> {
   const response = await fetch('/catalog/index', {

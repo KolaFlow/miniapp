@@ -1,23 +1,20 @@
 import type { QueryClient } from '@tanstack/react-query';
 import schema from '../auth-contract.json';
+import type { AuthContract } from './generated/auth-contract';
 import { contractValidator } from './lib/schema';
 import { useAppStore } from './state/app';
 import { clearRecentSearches } from './sync';
 import { BROWSER_SESSION, bindTelegramSession } from './telegram/adapter';
 
-export type Provider = 'telegram' | 'github';
-export type Action = 'login' | 'reauth' | 'bind';
-export interface Account {
-  account_id: string;
-  providers: Provider[];
-  member: boolean;
-}
+export type Provider = AuthContract['provider'];
+export type Action = AuthContract['start']['action'];
+export type Account = AuthContract['session'];
 
-const session = contractValidator<Account, typeof schema>(schema, 'session');
-const error = contractValidator<{ error: string }, typeof schema>(schema, 'error');
-const authorization = contractValidator<{ url: string }, typeof schema>(schema, 'authorization');
-const ok = contractValidator<{ ok: true }, typeof schema>(schema, 'ok');
-const ticket = contractValidator<{ ticket: string }, typeof schema>(schema, 'link');
+const session = contractValidator(schema, 'session');
+const error = contractValidator(schema, 'error');
+const authorization = contractValidator(schema, 'authorization');
+const ok = contractValidator(schema, 'ok');
+const ticket = contractValidator(schema, 'link');
 
 export class AuthError extends Error {}
 

@@ -1,0 +1,33 @@
+.panel {
+  overflow-wrap: anywhere;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.panel p {
+  margin: 0;
+  padding: 8px 0;
+  color: var(--tn-muted);
+}
+.panel article {
+  border-top: 1px solid var(--tn-border);
+  padding: 12px 0;
+}
+.panel article span {
+  margin-left: 10px;
+  color: var(--tn-muted);
+  font-size: 0.9rem;
+}
+.actions {
+  margin-top: 8px;
+}
+.panel > button {
+  margin: 0 8px 10px 0;
+}
+.panel button[aria-pressed="true"] {
+  color: var(--tn-accent);
+  border-color: var(--tn-accent);
+}

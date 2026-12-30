@@ -7,6 +7,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "contracts": "node scripts/contracts.mjs",
+    "contracts:check": "node scripts/contracts.mjs --check",
     "build": "node scripts/check-slugs.mjs && vite build && node scripts/manifest.mjs ../../dist-next",
     "build:check": "node scripts/check-slugs.mjs && node scripts/check.mjs",
     "preview": "vite preview",
@@ -36,6 +38,7 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.4.0",
     "jsdom": "31.3.0",
+    "json-schema-to-typescript": "17.0.2",
     "typescript": "7.1.2",
     "vite": "8.4.6",
     "vitest": "5.1.2"

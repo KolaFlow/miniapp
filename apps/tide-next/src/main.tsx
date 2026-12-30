@@ -2,16 +2,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRouter, RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { legacyBounceUrl } from './lib/legacy';
+import { startEntry } from './lib/legacy';
 import { routeTree } from './router';
 import { useAppStore } from './state/app';
 import { bindTelegramSession, initTelegram } from './telegram/adapter';
 import './styles/tokens.css';
 
-const bounce = legacyBounceUrl(window.location.href);
-if (bounce) {
-  window.location.replace(bounce);
-}
+const bounce = startEntry();
 
 const queryClient = new QueryClient({
   defaultOptions: {

@@ -4,7 +4,7 @@ import type { AuthContract } from './generated/auth-contract';
 import { contractValidator } from './lib/schema';
 import { useAppStore } from './state/app';
 import { clearRecentSearches } from './sync';
-import { BROWSER_SESSION, bindTelegramSession } from './telegram/adapter';
+import { BROWSER_SESSION, bindTelegramSession, launchHeaders } from './telegram/adapter';
 
 export type Provider = AuthContract['provider'];
 export type Action = AuthContract['start']['action'];
@@ -23,11 +23,11 @@ async function api(path: string, body?: object) {
     credentials: 'same-origin',
     cache: 'no-store',
     redirect: 'error',
-    ...(body && {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-R1-CSRF': '1' },
-      body: JSON.stringify(body),
-    }),
+    headers: {
+      ...(await launchHeaders(path)),
+      ...(body && { 'Content-Type': 'application/json', 'X-R1-CSRF': '1' }),
+    },
+    ...(body && { method: 'POST', body: JSON.stringify(body) }),
   });
   let payload: unknown;
   try {

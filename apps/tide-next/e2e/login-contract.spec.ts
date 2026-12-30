@@ -110,7 +110,7 @@ test.describe('登录联调（#197 合成响应）', () => {
     await expect(page.getByText('无会员权益')).toBeVisible();
     await page.getByRole('button', { name: '绑定 GitHub' }).click();
     await expect(page.getByRole('region', { name: '账户' }).getByRole('alert')).toHaveText(
-      'GitHub 已绑定其他账户，请先在原账户解绑。',
+      'GitHub 已绑定其他账户，请改用未绑定的测试身份。',
     );
     await expect(page.getByText('无会员权益')).toBeVisible();
     await expect(page.getByText('会员权益有效')).toHaveCount(0);
@@ -196,4 +196,21 @@ test.describe('登录联调（#197 合成响应）', () => {
     await expect(page.getByText('未登录')).toBeVisible();
     await expect(page.getByText('会员权益有效')).toHaveCount(0);
   });
+});
+
+test('真实导航形态的冲突回跳保留原会话并清理错误参数', async ({ page }) => {
+  await page.route('**/v1/session', (route) =>
+    route.fulfill({
+      json: { account_id: SYNTH_ACCOUNT_ID, providers: ['telegram'], member: false },
+    }),
+  );
+  await page.route('**/v1/sync/state', (route) =>
+    route.fulfill({
+      json: { revision: 0, favorites: [], follows: [], read_cursors: [], tombstones: [] },
+    }),
+  );
+  await page.goto('/?auth_error=github_already_bound');
+  await expect(page.getByText('GitHub 已绑定其他账户，请改用未绑定的测试身份。')).toBeVisible();
+  await expect(page.getByText('无会员权益')).toBeVisible();
+  expect(new URL(page.url()).search).toBe('');
 });

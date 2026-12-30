@@ -6,6 +6,7 @@ import {
   LEGACY_ENTRY,
   legacyBounceUrl,
   replayDeepLink,
+  resolveEntry,
   VIEW_TRANSITION_POLICY,
 } from './legacy';
 
@@ -23,10 +24,10 @@ describe('legacyBounceUrl', () => {
     ).toBeNull();
   });
 
-  it('旧目录视图深链回跳并保留查询串', () => {
+  it('发现视图删除不属于该视图的分类', () => {
     expect(
       legacyBounceUrl('http://127.0.0.1:4173/?view=explore&q=test&cat=%E5%B7%A5%E5%85%B7'),
-    ).toBe(`${LEGACY_ENTRY}?view=explore&q=test&cat=%E5%B7%A5%E5%85%B7`);
+    ).toBe(`${LEGACY_ENTRY}?view=explore&q=test`);
   });
 
   it('startapp 查询参数回跳', () => {
@@ -35,12 +36,18 @@ describe('legacyBounceUrl', () => {
     );
   });
 
-  it('startapp 位于 TG hash 时同样回跳并保留 hash', () => {
+  it('startapp 位于 TG hash 时只携带业务参数', () => {
     const href =
       'http://127.0.0.1:4173/#tgWebAppData=user%3Dsynth&tgWebAppStartParam=ext_aGVsbG8&tgWebAppPlatform=ios';
     expect(legacyBounceUrl(href)).toBe(
-      `https://kolaflow.github.io/miniapp/${href.slice(href.indexOf('#'))}`,
+      `https://kolaflow.github.io/miniapp/?tgWebAppStartParam=ext_aGVsbG8`,
     );
+  });
+
+  it('旧查询不携带授权或启动参数', () => {
+    expect(
+      legacyBounceUrl('https://r1.invalid/?q=abc&code=private&tgWebAppData=test#tgWebAppData=test'),
+    ).toBe(LEGACY_ENTRY + '?q=abc');
   });
 
   it('非法 URL 返回 null', () => {
@@ -135,9 +142,15 @@ describe('replayDeepLink (R1-S5 八项裁决回放)', () => {
   });
 
   it('⑧ 跨视图切换策略固化进入删除键与状态回写键', () => {
-    expect(VIEW_TRANSITION_POLICY.explore.deleteOnEnter).toContain('cal');
-    expect(VIEW_TRANSITION_POLICY.explore.writeback).toContain('status');
-    expect(VIEW_TRANSITION_POLICY.updates.writeback).toContain('channel');
-    expect(VIEW_TRANSITION_POLICY.me.deleteOnEnter).toContain('q');
+    expect(VIEW_TRANSITION_POLICY.explore).not.toContain('cal');
+    expect(VIEW_TRANSITION_POLICY.lib).toContain('status');
+    expect(VIEW_TRANSITION_POLICY.surge).toContain('channel');
+    expect(VIEW_TRANSITION_POLICY.me).not.toContain('q');
+    expect(resolveEntry('https://r1.invalid/?view=me&q=x', true).target).toBe(
+      LEGACY_ENTRY + '?view=me',
+    );
+    expect(
+      resolveEntry('https://r1.invalid/?tgWebAppStartParam=' + 'a'.repeat(512)).target,
+    ).not.toBeNull();
   });
 });

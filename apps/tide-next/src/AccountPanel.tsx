@@ -24,9 +24,10 @@ const messages: Record<string, string> = {
   state_mismatch: '登录状态已失效，请重新发起登录。',
   code_expired: '授权码已过期，请重新登录。',
   provider_error: '授权服务暂时不可用，请重试。',
-  github_already_bound: 'GitHub 已绑定其他账户，请先在原账户解绑。',
-  tg_already_bound: 'Telegram 已绑定其他账户，请先在原账户解绑。',
+  github_already_bound: 'GitHub 已绑定其他账户，请改用未绑定的测试身份。',
+  tg_already_bound: 'Telegram 已绑定其他账户，请改用未绑定的测试身份。',
   reauth_required: '请先重新验证已有登录方式。',
+  forbidden: '当前身份不在测试名单内。',
   wrong_identity: '请使用当前账户已绑定的身份验证。',
   binding_required: '请先在网页端登录 Telegram，再用双端绑定码确认身份。',
   unlink_denied: '请重新验证身份，并保留至少一种登录方式。',
@@ -211,6 +212,7 @@ export function AccountPanel() {
           key={JSON.stringify([insideTelegram, account?.account_id])}
           accountId={account?.account_id ?? null}
           embedded={insideTelegram}
+          member={account?.member === true}
         />
       )}
     </>

@@ -2,6 +2,7 @@ import schema from '../sync-contract.json';
 import type { SyncContract } from './generated/sync-contract';
 import { setDifference, setIntersection } from './lib/es-compat';
 import { contractValidator } from './lib/schema';
+import { launchHeaders } from './telegram/adapter';
 
 export const RECENT_SEARCHES_KEY = 'tide-next:recent-searches';
 export const LOCAL_HISTORY_KEY = 'tide-next:local-history';
@@ -37,11 +38,11 @@ async function api(path: string, body?: object) {
     credentials: 'same-origin',
     cache: 'no-store',
     redirect: 'error',
-    ...(body && {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-R1-CSRF': '1' },
-      body: JSON.stringify(body),
-    }),
+    headers: {
+      ...(await launchHeaders(path)),
+      ...(body && { 'Content-Type': 'application/json', 'X-R1-CSRF': '1' }),
+    },
+    ...(body && { method: 'POST', body: JSON.stringify(body) }),
   });
   let payload: unknown;
   try {

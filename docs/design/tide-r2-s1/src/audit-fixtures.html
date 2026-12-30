@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tide Next R2-S2 自动化审计负向测试样例</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, "PingFang SC", sans-serif; }
+    .case-box { width: 320px; padding: 12px; background: #FFFFFF; }
+    .small-btn { width: 36px; height: 28px; background: #007069; color: #FFFFFF; border: 0; border-radius: 6px; }
+    .overlap-wrap { position: relative; height: 50px; width: 120px; }
+    .overlap-a, .overlap-b { position: absolute; top: 0; width: 44px; height: 44px; border: 0; background: #007069; color: #FFFFFF; }
+    .overlap-a { left: 0; }
+    .overlap-b { left: 32px; } /* 12px intentional overlap */
+    .grad-fail {
+      background-image: linear-gradient(90deg, #093B41 0%, #E8F1F2 100%);
+      padding: 10px;
+      color: #FFFFFF;
+      font-size: 18px;      /* NOT large under strict 18.66px bold threshold */
+      font-weight: 700;
+    }
+    .opacity-fail {
+      background: #FFFFFF;
+      color: #0F242D;
+      opacity: 0.25;        /* Intentional low effective contrast */
+      font-size: 14px;
+    }
+    .overflow-box {
+      width: 320px;
+      overflow: visible;
+      background: #FFFFFF;
+    }
+    .overflow-child {
+      width: 380px;         /* Intentional +60px horizontal overflow at 320px */
+      height: 24px;
+      background: #D7EFEA;
+    }
+  </style>
+</head>
+<body>
+  <div class="artboard" data-fixture="negative">
+    <div class="case-box" id="fail-touch-size">
+      <button class="small-btn" type="button">小</button>
+    </div>
+    <div class="case-box" id="fail-touch-overlap">
+      <div class="overlap-wrap">
+        <button class="overlap-a" type="button">甲</button>
+        <button class="overlap-b" type="button">乙</button>
+      </div>
+    </div>
+    <div class="case-box" id="fail-contrast-gradient-opacity">
+      <div class="grad-fail">18px 粗体渐变浅端白字</div>
+      <div class="opacity-fail">低透明度正文对比度失败样例</div>
+    </div>
+    <div class="overflow-box" id="fail-narrow-overflow">
+      <div class="overflow-child">380px overflow inside 320px</div>
+    </div>
+  </div>
+  <script>
+    document.body.dataset.ready = 'true';
+  </script>
+</body>
+</html>

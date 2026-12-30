@@ -22,10 +22,16 @@
     const theme = params.get('theme') || 'light';
     const page = params.get('page') || 'discover';
     const perf = params.get('perf') || 'normal';
+    const kb = params.get('kb') || 'closed';
+    const fontScale = parseFloat(params.get('fontScale') || '1');
 
     document.documentElement.dataset.dir = dir;
     document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.perf = perf;
+    document.documentElement.dataset.kb = kb;
+    if (Number.isFinite(fontScale) && fontScale > 0 && fontScale !== 1) {
+      document.documentElement.style.fontSize = `${16 * fontScale}px`;
+    }
 
     const mount = document.getElementById('mount');
     const opts = { term, theme, page };

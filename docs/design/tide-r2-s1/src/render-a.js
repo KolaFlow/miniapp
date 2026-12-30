@@ -172,7 +172,7 @@ function renderDiscoverMobile(isTg) {
           <h2 class="a-sec-title">最近更新</h2>
           <span class="a-sec-meta">查看全部</span>
         </div>
-        ${renderUpdatesCard(2)}
+        ${renderUpdatesCard(3)}
       </main>
 
       ${renderMobileDock()}

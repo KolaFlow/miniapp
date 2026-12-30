@@ -2,18 +2,18 @@
   "schemaVersion": 1,
   "generator": "tide-next",
   "files": {
-    "assets/About-0-ik612r.js": {
-      "sha256": "b2da2abd6000c7be3be7a0badb99534688bfde0a4ee9c4a4289b3e4e292e5ae3",
+    "assets/About-BJ7IN1_Q.js": {
+      "sha256": "0a99e5f93673522262462dea11210c86db52c4282e7b652b1dfe025f071a4e48",
       "bytes": 58288,
-      "gzipBytes": 19502
+      "gzipBytes": 19500
     },
     "assets/About-DHB65vAb.css": {
       "sha256": "015c83dd18932fff849ca5a773306a4bf4d6d5e66f678f4db5132700007e3ac6",
       "bytes": 1247,
       "gzipBytes": 583
     },
-    "assets/Explore--rJRH8GI.js": {
-      "sha256": "ab15a8fb01a6c68fbebacb2cca00bc0b7327716d24c344e5be90158011d56cdc",
+    "assets/Explore-CBFMOJ7b.js": {
+      "sha256": "3cbe67a5d8e95d4665569aa216ac3bfd0ffaa3aeb002d639d4e24b2842104d73",
       "bytes": 8247,
       "gzipBytes": 2777
     },
@@ -22,15 +22,15 @@
       "bytes": 719,
       "gzipBytes": 354
     },
-    "assets/index-BU4qrG8p.js": {
-      "sha256": "bdaac4127192367d8da1d61ce2d2c54b64db625c4ceb5129c934974b401afac2",
-      "bytes": 271927,
-      "gzipBytes": 84860
-    },
     "assets/index-DZMH8vR8.css": {
       "sha256": "35fcff7236d4d9ee5a81bc0c7081cd54cd7b2d1712e7a8d4ad2fa61c895a37c1",
       "bytes": 4632,
       "gzipBytes": 1408
+    },
+    "assets/index-DsyTDWQw.js": {
+      "sha256": "766c0d9d5efd557aaae6a8d5ed562fea4c78c1b333f0760a17646e247e0b7567",
+      "bytes": 271994,
+      "gzipBytes": 84896
     },
     "assets/rolldown-runtime-BLXQ4ufn.js": {
       "sha256": "a48dc314a578fa826f7bf2a99d74dd7a1459021e1a723eaf44bf290ec0e676d6",
@@ -53,9 +53,9 @@
       "gzipBytes": 37878
     },
     "index.html": {
-      "sha256": "d83a66d81eec43c27a68d37f23cad12696fd3796282c2617c6ad5720ff80f6de",
+      "sha256": "1035faebde06c92cfdbf89171ec85c2a038a37df082e2b5ec82bfe1da709b64a",
       "bytes": 779,
-      "gzipBytes": 387
+      "gzipBytes": 386
     },
     "telegram-web-app.js": {
       "sha256": "baa788a6f686f4238db1b82ce8e76470930af7411b18b521ebb95a2c1480a267",

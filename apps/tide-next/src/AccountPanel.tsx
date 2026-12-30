@@ -212,6 +212,7 @@ export function AccountPanel() {
           key={JSON.stringify([insideTelegram, account?.account_id])}
           accountId={account?.account_id ?? null}
           embedded={insideTelegram}
+          member={account?.member === true}
         />
       )}
     </>

@@ -75,7 +75,7 @@ test.describe('核心路径（chromium + webkit 双引擎）', () => {
     );
     const hash = `#tgWebAppData=${encodeURIComponent(SYNTH_INIT_DATA)}&tgWebAppStartParam=ext_aGVsbG8&tgWebAppPlatform=ios`;
     await page.goto(`/${hash}`);
-    await expect(page).toHaveURL(`${LEGACY_ENTRY}#tgWebAppStartParam=ext_aGVsbG8`);
+    await expect(page).toHaveURL(`${LEGACY_ENTRY}?tgWebAppStartParam=ext_aGVsbG8`);
   });
 
   test('刷新后路由路径保持可达', async ({ page }, testInfo) => {

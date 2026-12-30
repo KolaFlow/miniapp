@@ -25,16 +25,17 @@ export type TideView = 'home' | 'explore' | 'updates' | 'me';
 export type StatusFilter = 'all' | 'new' | 'updated' | 'beta' | 'favs';
 export type Channel = 'stable' | 'beta';
 
-// Rule 8: 跨视图切换时按「进入删除键 + 状态回写」逐键固化
-export const VIEW_TRANSITION_POLICY: Record<
-  TideView,
-  { deleteOnEnter: readonly string[]; writeback: readonly string[] }
-> = {
-  home: { deleteOnEnter: ['q', 'tag', 'cal'], writeback: ['view'] },
-  explore: { deleteOnEnter: ['cal', 'channel'], writeback: ['view', 'cat', 'status', 'q', 'sort'] },
-  updates: { deleteOnEnter: ['q', 'cat', 'tag'], writeback: ['view', 'channel', 'cal'] },
-  me: { deleteOnEnter: ['q', 'cat', 'tag', 'cal'], writeback: ['view'] },
-};
+// Old Pages receives its native view names. Only keys owned by the
+// destination may be written back after changing views.
+export const VIEW_TRANSITION_POLICY = {
+  lib: ['cat', 'q', 'filter', 'status', 'sort'],
+  external: ['category', 'tag', 'q', 'sort'],
+  explore: ['kind', 'topic', 'app', 'author', 'q'],
+  surge: ['channel', 'cal'],
+  home: [],
+  me: [],
+} satisfies Record<string, string[]>;
+const viewKeys: Record<string, readonly string[]> = VIEW_TRANSITION_POLICY;
 
 // Rule 1: lib / external 参数映射表（无等价项明确提示丢弃）
 export const LIB_EXTERNAL_PARAM_MAP: Record<string, string | null> = {
@@ -139,8 +140,15 @@ export function replayDeepLink(
   }
 
   // Rule 6: 解析长度保留 512，超长明确提示
-  const rawPayload = `${url.search}${url.hash}`;
-  if (rawPayload.length > DEEP_LINK_PARSE_LIMIT) {
+  const rawPayload =
+    new URLSearchParams(url.hash.slice(1)).get('tgWebAppStartParam') ??
+    url.searchParams.get('tgWebAppStartParam');
+  const other = new URLSearchParams(url.search);
+  other.delete('tgWebAppStartParam');
+  if (
+    (rawPayload?.length ?? 0) > DEEP_LINK_PARSE_LIMIT ||
+    other.toString().length > DEEP_LINK_PARSE_LIMIT
+  ) {
     result.exceededParseLimit = true;
     droppedNotices.push(`深链参数超过解析上限 ${DEEP_LINK_PARSE_LIMIT} 字符，已拒绝超长部分`);
     return result;
@@ -155,7 +163,7 @@ export function replayDeepLink(
 
   // Rule 1: lib / external 逐参数映射，无等价项明确提示丢弃
   for (const [k, v] of params.entries()) {
-    if (k in LIB_EXTERNAL_PARAM_MAP) {
+    if (Object.hasOwn(LIB_EXTERNAL_PARAM_MAP, k)) {
       const target = LIB_EXTERNAL_PARAM_MAP[k];
       if (target) mappedParams[target] = v;
       else droppedNotices.push(`参数 ${k} 无等价项，已丢弃`);
@@ -205,6 +213,8 @@ export function replayDeepLink(
   if (calRaw) {
     if (result.channel !== 'beta') {
       droppedNotices.push('cal 参数仅在 Beta 通道生效，已忽略');
+    } else if (calRaw === '1') {
+      result.calendarDate = null;
     } else if (!isValidIsoCalendarDate(calRaw)) {
       droppedNotices.push(`日期 ${calRaw} 不存在，已忽略`);
     } else {
@@ -230,28 +240,151 @@ export function replayDeepLink(
   return result;
 }
 
-export function legacyBounceUrl(href: string): string | null {
-  let url: URL;
+const extraKeys = [
+  'lib',
+  'external',
+  'source',
+  'module',
+  'legacyLayout',
+  'legacyTheme',
+  'kind',
+  'topic',
+  'app',
+  'author',
+  'pending',
+];
+const pendingKey = 'r1-pending-detail';
+
+export function pendingDetail() {
   try {
-    url = new URL(href);
+    const id = sessionStorage.getItem(pendingKey) ?? '';
+    return /^r1-(alpha|beta|gamma)$/.test(id) ? id : null;
   } catch {
     return null;
   }
-  const hashParams = new URLSearchParams(url.hash.replace(/^#/, ''));
-  const isLegacy =
-    LEGACY_QUERY_KEYS.some((key) => url.searchParams.has(key)) ||
-    hashParams.has('tgWebAppStartParam');
-  if (!isLegacy) {
-    return null;
+}
+export function clearPendingDetail() {
+  try {
+    sessionStorage.removeItem(pendingKey);
+  } catch {
+    /* storage disabled */
+  }
+}
+
+export function resolveEntry(href: string, historyReturn = false) {
+  const notices: string[] = [];
+  const local = { target: null as string | null, notices, detail: null as string | null };
+  let source: URL;
+  try {
+    source = new URL(href);
+  } catch {
+    return local;
+  }
+  // Strip credentials before parsing, measuring or forwarding the business payload.
+  const clean = new URL(LEGACY_ENTRY);
+  for (const [k, v] of source.searchParams) {
+    if (
+      (LEGACY_QUERY_KEYS.some((key) => key === k) || extraKeys.includes(k)) &&
+      !clean.searchParams.has(k)
+    )
+      clean.searchParams.set(k, v);
+  }
+  const startKey = 'tgWebAppStartParam';
+  const start = new URLSearchParams(source.hash.slice(1)).get(startKey);
+  if (start) clean.searchParams.set(startKey, start);
+  const q = clean.searchParams;
+  if (!q.size) return local;
+  const parsed = replayDeepLink(clean.href, { navigationKind: historyReturn ? 'history' : 'cold' });
+  notices.push(...parsed.droppedNotices);
+  if (parsed.exceededParseLimit) return local;
+  if (q.has('pending')) {
+    const path = parsed.pendingTarget?.path ?? '';
+    const match = /^\/detail\/(r1-alpha|r1-beta|r1-gamma)$/.exec(path);
+    if (match?.[1]) local.detail = match[1];
+    else if (!notices.length) notices.push('此详情在测试目录中不可用。');
+    return local;
+  }
+  const rawView = q.get('view');
+  if (parsed.ignoredColdStartView) return local;
+  let view = rawView;
+  if (!view && q.get('cat')) view = 'lib';
+  if (!view && parsed.mappedParams.source) view = 'lib';
+  if (!view && parsed.mappedParams.scope) view = 'external';
+  if (view === 'updates') view = 'surge';
+  if (view && !Object.hasOwn(viewKeys, view)) {
+    notices.push('不支持的视图，已回到首页。');
+    return local;
   }
   const target = new URL(LEGACY_ENTRY);
-  for (const [key, value] of url.searchParams) {
-    if (LEGACY_QUERY_KEYS.some((k) => k === key)) target.searchParams.set(key, value);
+  const out = target.searchParams;
+  if (view) out.set('view', view);
+  for (const [key, value] of q) {
+    if (key === 'view' || key === startKey || key === 'channel' || key === 'cal') continue;
+    if (Object.hasOwn(LIB_EXTERNAL_PARAM_MAP, key)) {
+      if (key === 'module' && !q.has(startKey)) q.set(startKey, value);
+      continue;
+    }
+    if (view && !viewKeys[view]?.includes(key)) continue;
+    if (key === 'cat' && value === '收藏') continue;
+    if (key === 'status' && parsed.status === 'all') continue;
+    out.set(key, value);
   }
-  const start = hashParams.get('tgWebAppStartParam');
-  if (start) {
-    target.searchParams.delete('tgWebAppStartParam');
-    target.hash = new URLSearchParams({ tgWebAppStartParam: start }).toString();
+  if ((!view || view === 'lib') && parsed.status !== 'all') out.set('status', parsed.status);
+  if (q.has('channel') && (!view || view === 'surge')) out.set('channel', parsed.channel);
+  let slug = q.get(startKey);
+  if (
+    slug &&
+    (!/^[A-Za-z0-9_-]+$/.test(slug) ||
+      (slug.startsWith('surge-b-') && !isValidIsoCalendarDate(slug.slice(8))))
+  ) {
+    notices.push('启动参数或 Beta 日期无效，已忽略。');
+    slug = null;
   }
-  return target.toString();
+  if (!view || view === 'surge') {
+    if (parsed.channel === 'beta' && q.get('cal') === '1') out.set('cal', '1');
+    if (parsed.calendarDate && !slug) slug = 'surge-b-' + parsed.calendarDate;
+  }
+  if (slug) out.set(startKey, slug);
+  if (!out.size) return local;
+  return { ...local, target: target.href };
+}
+
+export function legacyBounceUrl(href: string) {
+  return resolveEntry(href).target;
+}
+
+export function startEntry() {
+  const nav = performance.getEntriesByType('navigation')[0] as
+    | PerformanceNavigationTiming
+    | undefined;
+  const entry = resolveEntry(location.href, nav?.type === 'back_forward');
+  if (new URL(location.href).searchParams.has('pending')) {
+    clearPendingDetail();
+    if (entry.detail) {
+      try {
+        sessionStorage.setItem(pendingKey, entry.detail);
+      } catch {
+        entry.notices.push('当前浏览器无法保存待查看详情。');
+      }
+    }
+    history.replaceState(null, '', '/' + location.hash);
+  }
+  if (entry.notices.length) {
+    const note = document.createElement('p');
+    note.setAttribute('role', 'status');
+    note.textContent = entry.notices.join(' ');
+    document.body.prepend(note);
+    if (entry.target) {
+      const link = document.createElement('a');
+      link.href = entry.target;
+      link.rel = 'noreferrer';
+      link.textContent = '继续前往旧入口';
+      note.append(' ', link);
+      return true;
+    }
+  } else if (entry.target) {
+    location.replace(entry.target);
+    return true;
+  }
+  return false;
 }

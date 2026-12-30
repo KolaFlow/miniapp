@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from './components/Button';
 import { Card } from './components/Card';
+import { clearPendingDetail, formatDeepLinkQuery, pendingDetail } from './lib/legacy';
 import styles from './SyncPanel.module.css';
 import {
   fetchLegacyProjection,
@@ -26,10 +27,14 @@ const version = '1.0.0';
 export function SyncPanel({
   accountId,
   embedded,
+  member,
 }: {
   accountId: string | null;
   embedded: boolean;
+  member: boolean;
 }) {
+  const [detailId, setDetailId] = useState(pendingDetail);
+  const detail = modules.find((item) => item.id === detailId);
   const client = useQueryClient();
   const [guest, setGuest] = useState(() => loadGuestFavs());
   const [preview, setPreview] = useState(false);
@@ -124,6 +129,30 @@ export function SyncPanel({
         )
       }
     >
+      {detail && (
+        <section aria-label="待查看详情">
+          {!accountId ? (
+            <p>登录后核验权益并查看详情。</p>
+          ) : !member ? (
+            <p>当前账户无查看权益。</p>
+          ) : (
+            <>
+              <h3>{detail.label} · 模块详情</h3>
+              <p>
+                {detail.author} · v{version}
+              </p>
+            </>
+          )}
+          <Button
+            onClick={() => {
+              clearPendingDetail();
+              setDetailId(null);
+            }}
+          >
+            关闭详情
+          </Button>
+        </section>
+      )}
       {accountId && query.isError ? (
         <p role="alert">无法读取同步状态，请刷新。</p>
       ) : accountId && !state ? (
@@ -171,6 +200,9 @@ export function SyncPanel({
             return (
               <article key={item.id} aria-label={item.label}>
                 <strong>{item.label}</strong>
+                <a href={`/?${formatDeepLinkQuery({ pending: `/detail/${item.id}` }).query}`}>
+                  查看详情
+                </a>
                 <span>
                   {item.author} · v{version}
                 </span>

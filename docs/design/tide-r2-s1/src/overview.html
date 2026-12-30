@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tide Next R2-S1 并排对比总览</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 36px 40px 44px;
+      background: #E9EEF2;
+      color: #152028;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif;
+    }
+    .hdr {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      border-bottom: 1.5px solid #CBD5DC;
+      padding-bottom: 16px;
+      margin-bottom: 24px;
+    }
+    .hdr h1 {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+    }
+    .hdr p {
+      margin: 4px 0 0;
+      font-size: 13.5px;
+      color: #4E5F6B;
+    }
+    .meta {
+      text-align: right;
+      font-size: 12px;
+      color: #4E5F6B;
+      line-height: 1.55;
+      font-family: "SF Mono", Menlo, monospace;
+    }
+    .col-heads {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      margin-bottom: 14px;
+    }
+    .col-head {
+      background: #FFFFFF;
+      border: 1px solid #CFD8DE;
+      border-radius: 12px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .col-head strong {
+      font-size: 16px;
+      font-weight: 780;
+    }
+    .col-head span {
+      font-size: 12px;
+      color: #546470;
+    }
+    .row-sec {
+      margin-bottom: 26px;
+    }
+    .row-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: #2A3944;
+      margin: 0 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .row-label code {
+      font-size: 11px;
+      font-weight: 600;
+      background: #DCE4EA;
+      padding: 2px 7px;
+      border-radius: 5px;
+      color: #22303A;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+    .frame {
+      background: #FFFFFF;
+      border: 1px solid #CFD8DE;
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .frame img {
+      display: block;
+      width: auto;
+      max-width: 100%;
+      border-radius: 8px;
+      border: 1px solid rgba(15, 32, 44, 0.12);
+    }
+    .frame.mob img {
+      height: 540px;
+    }
+    .frame.desk img {
+      width: 100%;
+      height: auto;
+    }
+    .frame.dark-bg {
+      background: #1B232A;
+      border-color: #2F3B46;
+    }
+    .frame.dark-bg img {
+      border-color: rgba(255, 255, 255, 0.12);
+    }
+    .cap {
+      margin-top: 8px;
+      font-size: 11.5px;
+      color: #546470;
+      font-family: "SF Mono", Menlo, monospace;
+    }
+    .frame.dark-bg .cap {
+      color: #B2C0CC;
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script>
+    const board = new URLSearchParams(location.search).get('board') || 'primary';
+    const dirs = [
+      { slug: 'a-spatial', title: 'A · Tide Spatial', sub: '潮汐灵境 · 浮层玻璃 & 3区 Bento 岛' },
+      { slug: 'b-minimal', title: 'B · Tide Minimal', sub: '潮汐极简 · 零阴影 & 高密度工具台' },
+      { slug: 'c-editorial', title: 'C · Tide Editorial', sub: '潮汐刊物 · 衬线纸感 & 顶栏杂志跨页' },
+    ];
+
+    function section(label, badge, suffix, cls, darkCard = false) {
+      return `
+        <section class="row-sec">
+          <h2 class="row-label">${label} <code>${badge}</code></h2>
+          <div class="grid-3">
+            ${dirs.map(d => `
+              <div class="frame ${cls} ${darkCard ? 'dark-bg' : ''}">
+                <img src="../renders/${d.slug}-${suffix}.png" alt="${d.title} ${label}" />
+                <div class="cap">${d.slug}-${suffix}.png</div>
+              </div>
+            `).join('')}
+          </div>
+        </section>
+      `;
+    }
+
+    const header = (title, sub) => `
+      <header class="hdr">
+        <div>
+          <h1>${title}</h1>
+          <p>${sub}</p>
+        </div>
+        <div class="meta">
+          Baseline: f9e11c7 · R2-S1<br/>
+          统一演示数据：晨光 / 海风 / 夜航（长标题）
+        </div>
+      </header>
+      <div class="col-heads">
+        ${dirs.map(d => `<div class="col-head"><strong>${d.title}</strong><span>${d.sub}</span></div>`).join('')}
+      </div>
+    `;
+
+    const app = document.getElementById('app');
+    if (board === 'secondary') {
+      app.innerHTML =
+        header(
+          'Tide Next R2-S1 · 深色主题与独立 Web 对比板',
+          '同尺寸并排展示：Telegram 深色首页、独立手机 Web 浅/深色首页、桌面 Web 深色首页。'
+        ) +
+        section('TG 手机端 · 深色发现页', '390 × 844 @2x', 'tg-mobile-dark-discover', 'mob', true) +
+        section('独立手机 Web · 浅色发现页', '390 × 844 @2x', 'web-mobile-light-discover', 'mob', false) +
+        section('独立手机 Web · 深色发现页', '390 × 844 @2x', 'web-mobile-dark-discover', 'mob', true) +
+        section('独立桌面 Web · 深色发现页', '1440 × 960 @2x', 'web-desktop-dark-discover', 'desk', true);
+    } else {
+      app.innerHTML =
+        header(
+          'Tide Next R2-S1 · 三套视觉方向主对比总览',
+          '同尺寸并排展示：Telegram 浅色发现页、模块详情关键状态（晨光）、独立桌面 Web 浅色首页。'
+        ) +
+        section('TG 手机端 · 浅色发现页', '390 × 844 @2x', 'tg-mobile-light-discover', 'mob', false) +
+        section('TG 手机端 · 模块详情关键状态（晨光）', '390 × 844 @2x', 'tg-mobile-light-detail', 'mob', false) +
+        section('独立桌面 Web · 浅色发现页', '1440 × 960 @2x', 'web-desktop-light-discover', 'desk', false);
+    }
+
+    document.body.dataset.ready = 'true';
+  </script>
+</body>
+</html>

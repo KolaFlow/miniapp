@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tide Next R2-S1 Artboard</title>
+  <link rel="stylesheet" href="./base.css" />
+  <link rel="stylesheet" href="./direction-a-spatial.css" />
+  <link rel="stylesheet" href="./direction-b-minimal.css" />
+  <link rel="stylesheet" href="./direction-c-editorial.css" />
+</head>
+<body>
+  <div id="mount"></div>
+  <script type="module">
+    import { renderSpatial } from './render-a.js';
+    import { renderMinimal } from './render-b.js';
+    import { renderEditorial } from './render-c.js';
+
+    const params = new URLSearchParams(location.search);
+    const dir = params.get('dir') || 'a';
+    const term = params.get('term') || 'tg-mobile';
+    const theme = params.get('theme') || 'light';
+    const page = params.get('page') || 'discover';
+    const perf = params.get('perf') || 'normal';
+
+    document.documentElement.dataset.dir = dir;
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.perf = perf;
+
+    const mount = document.getElementById('mount');
+    const opts = { term, theme, page };
+
+    if (dir === 'b') {
+      mount.innerHTML = renderMinimal(opts);
+    } else if (dir === 'c') {
+      mount.innerHTML = renderEditorial(opts);
+    } else {
+      mount.innerHTML = renderSpatial(opts);
+    }
+
+    document.body.dataset.ready = 'true';
+  </script>
+</body>
+</html>

@@ -1,0 +1,640 @@
+/* ==========================================================
+   Direction C · Tide Editorial (潮汐刊物)
+   Warm alabaster paper & serif display pairing.
+   Top horizontal masthead + 12-column magazine spread on desktop.
+   ========================================================== */
+
+.dir-c {
+  --c-bg: #FAF8F4;
+  --c-card: #FFFFFF;
+  --c-sand: #F1ECE2;
+  --c-rule: #DDD6C8;
+  --c-ink: #181C1E;
+  --c-muted: #565F66;
+  --c-ocean: #0A5C5A;
+  --c-ocean-fg: #FFFFFF;
+  --c-ocean-soft: #E1EFEF;
+  --c-terra: #B84722;
+  --c-terra-soft: #F9EAE3;
+  --c-serif: "Songti SC", "STSong", "Noto Serif SC", Georgia, "Times New Roman", serif;
+  --c-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", system-ui, sans-serif;
+  --c-mono: "SF Mono", "SFMono-Regular", Menlo, ui-monospace, monospace;
+
+  font-family: var(--c-sans);
+  color: var(--c-ink);
+  background: var(--c-bg);
+}
+
+html[data-theme="dark"] .dir-c {
+  --c-bg: #121417;
+  --c-card: #1A1D21;
+  --c-sand: #23272C;
+  --c-rule: #323841;
+  --c-ink: #F2EFE9;
+  --c-muted: #A1A8B0;
+  --c-ocean: #52C7B8;
+  --c-ocean-fg: #0D1D1B;
+  --c-ocean-soft: rgba(82, 199, 184, 0.14);
+  --c-terra: #E88660;
+  --c-terra-soft: rgba(232, 134, 96, 0.14);
+}
+
+.dir-c .c-serif {
+  font-family: var(--c-serif);
+}
+
+.dir-c .c-mono {
+  font-family: var(--c-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.dir-c .tg-chrome {
+  color: var(--c-ink);
+  border-bottom: 1px solid var(--c-rule);
+}
+
+.dir-c .c-kicker {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--c-terra);
+  text-transform: uppercase;
+}
+
+/* Mobile Web Masthead */
+.dir-c .c-web-masthead {
+  padding: 12px 16px 8px;
+  border-bottom: 1px solid var(--c-rule);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.dir-c .c-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--c-ink);
+}
+
+.dir-c .c-brand-title {
+  font-family: var(--c-serif);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.dir-c .c-brand-sub {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--c-muted);
+  margin-top: 2px;
+}
+
+.dir-c .c-btn-outline {
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 4px;
+  border: 1px solid var(--c-ink);
+  color: var(--c-ink);
+  font-size: 12px;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.dir-c .c-btn-solid {
+  height: 38px;
+  padding: 0 13px;
+  border-radius: 4px;
+  background: var(--c-ocean);
+  color: var(--c-ocean-fg);
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.dir-c .c-colophon-strip {
+  padding: 5px 16px;
+  background: var(--c-sand);
+  border-bottom: 1px solid var(--c-rule);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--c-muted);
+  flex-shrink: 0;
+}
+
+.dir-c .c-colophon-strip button {
+  color: var(--c-ocean);
+  font-weight: 700;
+  font-size: 11px;
+}
+
+/* Mobile body */
+.dir-c .c-mob-body {
+  flex: 1;
+  padding: 10px 16px 80px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+
+/* Editorial search bar */
+.dir-c .c-search {
+  height: 40px;
+  border-bottom: 1.5px solid var(--c-ink);
+  padding: 0 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--c-muted);
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.dir-c .c-search-text {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Underlined text category tabs */
+.dir-c .c-tabs {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-bottom: 1px solid var(--c-rule);
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.dir-c .c-tab-item {
+  padding: 5px 0 7px;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--c-muted);
+  white-space: nowrap;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.dir-c .c-tab-item.is-active {
+  color: var(--c-ink);
+  font-weight: 750;
+}
+
+.dir-c .c-tab-item.is-active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--c-terra);
+}
+
+/* Cover Feature Card (晨光) */
+.dir-c .c-cover {
+  background: var(--c-card);
+  border: 1px solid var(--c-rule);
+  border-top: 3px solid var(--c-ocean);
+  padding: 13px 14px;
+  display: grid;
+  grid-template-columns: 1fr 84px;
+  gap: 10px;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.dir-c .c-cover-title {
+  margin: 3px 0 4px;
+  font-family: var(--c-serif);
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--c-ink);
+}
+
+.dir-c .c-cover-desc {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.48;
+  color: var(--c-muted);
+}
+
+.dir-c .c-byline {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: var(--c-ink);
+  font-weight: 600;
+}
+
+.dir-c .c-cover-art {
+  width: 84px;
+  height: 98px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--c-sand);
+  border: 1px solid var(--c-rule);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Section heading with editorial rule */
+.dir-c .c-sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--c-ink);
+  padding-bottom: 4px;
+}
+
+.dir-c .c-sec-title {
+  margin: 0;
+  font-family: var(--c-serif);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--c-ink);
+}
+
+/* Author-forward framed cards */
+.dir-c .c-story-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.dir-c .c-story-card {
+  background: var(--c-card);
+  border: 1px solid var(--c-rule);
+  border-top: 2px solid var(--c-rule);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dir-c .c-story-card.is-hover {
+  border-top-color: var(--c-ocean);
+  background: var(--c-sand);
+}
+
+.dir-c .c-story-card.is-focus {
+  outline: 2px solid var(--c-ocean);
+  outline-offset: 2px;
+}
+
+.dir-c .c-story-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dir-c .c-story-title {
+  margin: 0;
+  font-family: var(--c-serif);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--c-ink);
+  word-break: break-word;
+}
+
+.dir-c .c-story-desc {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.42;
+  color: var(--c-muted);
+}
+
+.dir-c .c-fav-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--c-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.dir-c .c-fav-pill.is-fav {
+  color: var(--c-terra);
+}
+
+/* Numbered Editorial Dispatch */
+.dir-c .c-dispatch-list {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.dir-c .c-dispatch-row {
+  display: grid;
+  grid-template-columns: 26px 1fr auto;
+  gap: 8px;
+  align-items: start;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--c-rule);
+}
+
+.dir-c .c-dispatch-row:last-child {
+  border-bottom: 0;
+}
+
+.dir-c .c-dispatch-num {
+  font-family: var(--c-serif);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--c-terra);
+  line-height: 1.1;
+}
+
+/* Editorial bottom bar */
+.dir-c .c-bottom-nav {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--c-bg);
+  border-top: 1px solid var(--c-rule);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  z-index: 30;
+}
+
+.dir-c .c-bottom-nav.has-home-ind {
+  padding-bottom: 18px;
+}
+
+.dir-c .c-bnav-item {
+  height: 54px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 550;
+  color: var(--c-muted);
+  position: relative;
+}
+
+.dir-c .c-bnav-item.is-active {
+  color: var(--c-ink);
+  font-weight: 750;
+}
+
+.dir-c .c-bnav-item.is-active::after {
+  content: "";
+  position: absolute;
+  bottom: 6px;
+  width: 18px;
+  height: 2px;
+  background: var(--c-terra);
+}
+
+/* ---------------- Desktop 1440 × 960: Horizontal Masthead + 12-Col Spread ---------------- */
+.dir-c .c-desk-shell {
+  width: 1440px;
+  height: 960px;
+  display: flex;
+  flex-direction: column;
+}
+
+.dir-c .c-desk-masthead {
+  height: 68px;
+  padding: 0 64px;
+  border-bottom: 1px solid var(--c-rule);
+  display: grid;
+  grid-template-columns: 260px 1fr 340px;
+  align-items: center;
+  background: var(--c-bg);
+}
+
+.dir-c .c-desk-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+}
+
+.dir-c .c-desk-nav-item {
+  font-family: var(--c-serif);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--c-muted);
+  padding: 6px 2px;
+  position: relative;
+}
+
+.dir-c .c-desk-nav-item.is-active {
+  color: var(--c-ink);
+  font-weight: 700;
+}
+
+.dir-c .c-desk-nav-item.is-active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 2px;
+  background: var(--c-terra);
+}
+
+.dir-c .c-desk-subbar {
+  padding: 0 64px;
+  height: 44px;
+  border-bottom: 1px solid var(--c-ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--c-sand);
+}
+
+.dir-c .c-desk-main {
+  flex: 1;
+  padding: 28px 64px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  overflow: hidden;
+}
+
+.dir-c .c-spread-top {
+  display: grid;
+  grid-template-columns: 7fr 5fr;
+  gap: 34px;
+  align-items: stretch;
+}
+
+.dir-c .c-desk-cover {
+  background: var(--c-card);
+  border: 1px solid var(--c-rule);
+  border-top: 4px solid var(--c-ocean);
+  padding: 26px 28px;
+  display: grid;
+  grid-template-columns: 1fr 220px;
+  gap: 22px;
+  align-items: center;
+}
+
+.dir-c .c-desk-cover .c-cover-title {
+  font-size: 40px;
+  margin: 6px 0 10px;
+}
+
+.dir-c .c-desk-cover .c-cover-desc {
+  font-size: 14.5px;
+  line-height: 1.62;
+  margin-bottom: 16px;
+}
+
+.dir-c .c-desk-cover .c-cover-art {
+  width: 220px;
+  height: 236px;
+}
+
+.dir-c .c-spread-bottom {
+  display: grid;
+  grid-template-columns: 8fr 4fr;
+  gap: 34px;
+  align-items: start;
+}
+
+.dir-c .c-desk-story-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 14px;
+}
+
+.dir-c .c-desk-story-grid .c-story-card {
+  padding: 18px 20px;
+  min-height: 196px;
+  gap: 8px;
+}
+
+.dir-c .c-desk-story-grid .c-story-title {
+  font-size: 19px;
+}
+
+.dir-c .c-desk-story-grid .c-story-desc {
+  font-size: 13px;
+  line-height: 1.56;
+}
+
+.dir-c .c-author-spotlight {
+  background: var(--c-card);
+  border: 1px solid var(--c-rule);
+  padding: 14px 16px;
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dir-c .c-author-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--c-rule);
+}
+
+.dir-c .c-author-card:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.dir-c .c-author-monogram {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--c-sand);
+  border: 1px solid var(--c-rule);
+  font-family: var(--c-serif);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--c-ocean);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* ---------------- TG Mobile Detail: Editorial Dossier ---------------- */
+.dir-c .c-dossier-banner {
+  background: var(--c-sand);
+  border-bottom: 1px solid var(--c-rule);
+  padding: 14px 16px;
+  display: grid;
+  grid-template-columns: 1fr 78px;
+  gap: 12px;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.dir-c .c-dossier-body {
+  flex: 1;
+  padding: 14px 16px 92px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: hidden;
+}
+
+.dir-c .c-byline-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--c-rule);
+}
+
+.dir-c .c-spec-band {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-top: 1px solid var(--c-ink);
+  border-bottom: 1px solid var(--c-ink);
+  padding: 9px 0;
+  text-align: center;
+}
+
+.dir-c .c-spec-band > div {
+  border-right: 1px solid var(--c-rule);
+}
+
+.dir-c .c-spec-band > div:last-child {
+  border-right: 0;
+}
+
+.dir-c .c-detail-shelf {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--c-bg);
+  border-top: 1px solid var(--c-ink);
+  padding: 10px 16px 28px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 30;
+}

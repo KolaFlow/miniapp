@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>KolaFlow Tide Next · R2-S1 交互式设计稿画廊</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif;
+      background: #F2F5F7;
+      color: #162028;
+    }
+    header {
+      padding: 20px 28px;
+      background: #FFFFFF;
+      border-bottom: 1px solid #D8E0E6;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    h1 { margin: 0; font-size: 20px; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .seg {
+      display: inline-flex;
+      background: #EEF2F5;
+      padding: 3px;
+      border-radius: 9px;
+      border: 1px solid #D6DEE4;
+    }
+    .seg button {
+      border: 0;
+      background: transparent;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #4D5E6B;
+      cursor: pointer;
+    }
+    .seg button.active {
+      background: #FFFFFF;
+      color: #0D1B24;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+    .stage {
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+    .links {
+      display: flex;
+      gap: 12px;
+      font-size: 13px;
+    }
+    .links a {
+      color: #0B63D6;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    iframe {
+      border: 1px solid #C8D3DC;
+      border-radius: 10px;
+      background: #FFFFFF;
+      box-shadow: 0 16px 40px rgba(10, 30, 44, 0.12);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Tide Next R2-S1 · 可编辑实时设计稿画廊</h1>
+      <div style="font-size:12.5px;color:#546572;margin-top:2px;">基线 f9e11c7 · 仅设计探索 · 统一演示内容</div>
+    </div>
+    <div class="controls">
+      <div class="seg" id="dirSeg">
+        <button data-v="a" class="active">A · Spatial</button>
+        <button data-v="b">B · Minimal</button>
+        <button data-v="c">C · Editorial</button>
+      </div>
+      <div class="seg" id="termSeg">
+        <button data-v="tg-mobile" class="active">TG 手机</button>
+        <button data-v="web-mobile">手机 Web</button>
+        <button data-v="web-desktop">桌面 Web</button>
+      </div>
+      <div class="seg" id="themeSeg">
+        <button data-v="light" class="active">浅色</button>
+        <button data-v="dark">深色</button>
+      </div>
+      <div class="seg" id="pageSeg">
+        <button data-v="discover" class="active">发现页</button>
+        <button data-v="detail">详情（晨光）</button>
+      </div>
+    </div>
+  </header>
+  <main class="stage">
+    <div class="links">
+      <a id="openLive" target="_blank">打开当前可编辑原稿 ↗</a>
+      <span>·</span>
+      <a id="openPng" target="_blank">打开对应 @2x 静态图 ↗</a>
+      <span>·</span>
+      <a href="./renders/overview-abc-comparison.png" target="_blank">主对比总览 ↗</a>
+      <span>·</span>
+      <a href="./renders/overview-abc-dark-and-web.png" target="_blank">深色与 Web 对比板 ↗</a>
+    </div>
+    <iframe id="frame" title="Artboard Preview"></iframe>
+  </main>
+  <script>
+    const state = { dir: 'a', term: 'tg-mobile', theme: 'light', page: 'discover' };
+    const slugMap = { a: 'a-spatial', b: 'b-minimal', c: 'c-editorial' };
+    function sync() {
+      if (state.page === 'detail') {
+        state.term = 'tg-mobile';
+        state.theme = 'light';
+      }
+      const w = state.term === 'web-desktop' ? 1440 : 390;
+      const h = state.term === 'web-desktop' ? 960 : 844;
+      const liveUrl = `./src/artboard.html?dir=${state.dir}&term=${state.term}&theme=${state.theme}&page=${state.page}`;
+      const pngUrl = `./renders/${slugMap[state.dir]}-${state.term}-${state.theme}-${state.page}.png`;
+      const iframe = document.getElementById('frame');
+      iframe.width = w;
+      iframe.height = h;
+      iframe.src = liveUrl;
+      document.getElementById('openLive').href = liveUrl;
+      document.getElementById('openPng').href = pngUrl;
+    }
+    ['dir', 'term', 'theme', 'page'].forEach(k => {
+      const seg = document.getElementById(k + 'Seg');
+      seg.addEventListener('click', e => {
+        if (e.target.tagName !== 'BUTTON') return;
+        state[k] = e.target.dataset.v;
+        [...seg.children].forEach(b => b.classList.toggle('active', b === e.target));
+        sync();
+      });
+    });
+    sync();
+  </script>
+</body>
+</html>

@@ -1,0 +1,542 @@
+{
+  "schemaVersion": 2,
+  "baseline": "f9e11c7",
+  "revision": "R2-S2 P1 (原版 A · Tide Spatial)",
+  "samplingScope": {
+    "auditedDirection": "原版 A · Tide Spatial（7 张标准画板 + 6 组窄屏/短屏/放大字号/键盘展开状态 + 4 项负向自测样例）",
+    "interactiveRule": "自动枚举全部可见交互控件（button / a[href] / input / select / textarea / role=button / role=tab），移动端强制检查 width≥44 且 height≥44 及两两无重叠；桌面端检查 ≥24×24。",
+    "contrastRule": "严格 WCAG 2.1 大字阈值（>=24px 或 >=18.66px 且 >=700 字重为 3.0:1，其余 4.5:1），传播祖先 opacity，解析 linear-gradient 色标并取最差对比度，对 backdrop-filter 玻璃层按画布/卡片双底取最差值。",
+    "overflowRule": "检测 document 与 .artboard 双层水平溢出；校验分类行横滑至末项可达、正文/Sheet 纵滚至末项完全避让底部浮栏。"
+  },
+  "archivedDirectionsNote": "方案 B、方案 C 与 A+ 融合版保持 S1 原样冻结归档，未纳入本轮 R2-S2 P1 修订与严格复审。",
+  "unverifiedItems": [
+    "iOS Telegram WKWebView 与 Android Telegram WebView 真机安全区、原生返回与软键盘行为（按决议延期至 R4 #206）",
+    "低端 Android 真机 backdrop-filter 滚动帧率与功耗",
+    "VoiceOver / TalkBack 实际读屏顺序与焦点播报",
+    "系统动态字号 150%–200% 及高倍 DPI 实机渲染",
+    "R2-S2 P2 清单（已转入 #108，待 S3 高保真交互原型阶段展开）"
+  ],
+  "negativeSelfTests": {
+    "passed": true,
+    "casesCaught": "4/4",
+    "caughtTouchSize": true,
+    "caughtOverlap": true,
+    "caughtContrast": true,
+    "caughtOverflow": true,
+    "raw": {
+      "viewport": {
+        "w": 320,
+        "h": 239
+      },
+      "overflowX": true,
+      "docOverflowX": true,
+      "abOverflowX": true,
+      "interactiveTotal": 3,
+      "interactiveAudited": 3,
+      "minWidth": 36,
+      "minHeight": 28,
+      "touchFailures": [
+        {
+          "label": "小",
+          "w": 36,
+          "h": 28,
+          "req": "44x44"
+        }
+      ],
+      "overlapPairs": [
+        {
+          "a": "甲",
+          "b": "乙",
+          "ox": 12,
+          "oy": 44
+        }
+      ],
+      "textElementsAudited": 6,
+      "minContrast": 1.15,
+      "contrastFailures": [
+        {
+          "text": "18px 粗体渐变浅端白字",
+          "ratio": 1.15,
+          "fontSize": 18,
+          "fontWeight": 700,
+          "isLarge": false,
+          "minReq": 4.5
+        },
+        {
+          "text": "低透明度正文对比度失败样例",
+          "ratio": 1.68,
+          "fontSize": 14,
+          "fontWeight": 400,
+          "isLarge": false,
+          "minReq": 4.5
+        }
+      ],
+      "scrollChecks": null
+    }
+  },
+  "directionAAudit": [
+    {
+      "id": "tg-mobile-light-discover",
+      "viewport": {
+        "w": 390,
+        "h": 844
+      },
+      "overflowX": false,
+      "docOverflowX": false,
+      "abOverflowX": false,
+      "interactiveTotal": 14,
+      "interactiveAudited": 14,
+      "minWidth": 44,
+      "minHeight": 44,
+      "touchFailures": [],
+      "overlapPairs": [],
+      "textElementsAudited": 51,
+      "minContrast": 4.28,
+      "contrastFailures": [
+        {
+          "text": "今日精选 · 网络工具 · 免 MITM",
+          "ratio": 4.28,
+          "fontSize": 10.5,
+          "fontWeight": 650,
+          "isLarge": false,
+          "minReq": 4.5
+        },
+        {
+          "text": "v1.0.0",
+          "ratio": 4.28,
+          "fontSize": 11,
+          "fontWeight": 600,
+          "isLarge": false,
+          "minReq": 4.5
+        }
+      ],
+      "scrollChecks": {
+        "catRowScrollable": true,
+        "catLastReachable": true,
+        "verticalScrollable": true,
+        "lastItemClearsFloatingBar": true
+      }
+    },
+    {
+      "id": "tg-mobile-dark-discover",
+      "viewport": {
+        "w": 390,
+        "h": 844
+      },
+      "overflowX": false,
+      "docOverflowX": false,
+      "abOverflowX": false,
+      "interactiveTotal": 14,
+      "interactiveAudited": 14,
+      "minWidth": 44,
+      "minHeight": 44,
+      "touchFailures": [],
+      "overlapPairs": [],
+      "textElementsAudited": 51,
+      "minContrast": 4.99,
+      "contrastFailures": [],
+      "scrollChecks": {
+        "catRowScrollable": true,
+        "catLastReachable": true,
+        "verticalScrollable": true,
+        "lastItemClearsFloatingBar": true
+      }
+    },
+    {
+      "id": "web-mobile-light-discover",
+      "viewport": {
+        "w": 390,
+        "h": 844
+      },
+      "overflowX": false,
+      "docOverflowX": false,
+      "abOverflowX": false,
+      "interactiveTotal": 16,
+      "interactiveAudited": 16,
+      "minWidth": 44,
+      "minHeight": 44,
+      "touchFailures": [],
+      "overlapPairs": [],
+      "textElementsAudited": 52,
+      "minContrast": 4.28,
+      "contrastFailures": [
+        {
+          "text": "今日精选 · 网络工具 · 免 MITM",
+          "ratio": 4.28,
+          "fontSize": 10.5,
+          "fontWeight": 650,
+          "isLarge": false,
+          "minReq": 4.5
+        },
+        {
+          "text": "v1.0.0",
+          "ratio": 4.28,
+          "fontSize": 11,
+          "fontWeight": 600,
+          "isLarge": false,
+          "minReq": 4.5
+        }
+      ],
+      "scrollChecks": {
+        "catRowScrollable": true,
+        "catLastReachable": true,
+        "verticalScrollable": true,
+        "lastItemClearsFloatingBar": true
+      }
+    },
+    {
+      "id": "web-mobile-dark-discover",
+      "viewport": {
+        "w": 390,
+        "h": 844
+      },
+      "overflowX": false,
+      "docOverflowX": false,
+      "abOverflowX": false,
+      "interactiveTotal": 16,
+      "interactiveAudited": 16,
+      "minWidth": 44,
+      "minHeight": 44,
+      "touchFailures": [],
+      "overlapPairs": [],
+      "textElementsAudited": 52,
+      "minContrast": 4.99,
+      "contrastFailures": [],
+      "scrollChecks": {
+        "catRowScrollable": true,
+        "catLastReachable": true,
+        "verticalScrollable": true,
+        "lastItemClearsFloatingBar": true
+      }
+    },
+    {
+      "id": "web-desktop-light-discover",
+      "viewport": {
+        "w": 1440,
+        "h": 960
+      },
+      "overflowX": false,
+      "docOverflowX": false,
+      "abOverflowX": false,
+      "interactiveTotal": 19,
+      "interactiveAudited": 19,
+      "minWidth": 36,
+      "minHeight": 18,
+      "touchFailures": [
+        {
+          "label": "登录 / 绑定账号",
+          "w": 174,
+          "h": 18,
+          "req": "24x24"
+        }
+      ],
+      "overlapPairs": [],
+      "textElementsAudited": 75,
+      "minContrast": 4.28,
+      "contrastFailures": [
+        {
+          "text": "今日精选 · 网络工具 · 免 MITM",
+          "ratio": 4.28,
+          "fontSize": 10.5,
+          "fontWeight": 650,
+          "isLarge": false,
+          "minReq": 4.5
+        },
+        {
+          "text": "v1.0.0",
+          "ratio": 4.28,
+          "fontSize": 11,
+          "fontWeight": 600,
+          "isLarge": false,
+          "minReq": 4.5
+        }
+      ],
+      "scrollChecks": null
+    },
+    {
+      "id": "web-desktop-dark-discover",
+      "viewport": {
+        "w": 1440,
+        "h": 960
+      },
+      "overflowX": false,
+      "docOverflowX": false,
+      "abOverflowX": false,
+      "interactiveTotal": 19,
+      "interactiveAudited": 19,
+      "minWidth": 36,
+      "minHeight": 18,
+      "touchFailures": [
+        {
+          "label": "登录 / 绑定账号",
+          "w": 174,
+          "h": 18,
+          "req": "24x24"
+        }
+      ],
+      "overlapPairs": [],
+      "textElementsAudited": 75,
+      "minContrast": 4.99,
+      "contrastFailures": [],
+      "scrollChecks": null
+    },
+    {
+      "id": "tg-mobile-light-detail",
+      "viewport": {
+        "w": 390,
+        "h": 844
+      },
+      "overflowX": false,
+      "docOverflowX": false,
+      "abOverflowX": false,
+      "interactiveTotal": 6,
+      "interactiveAudited": 6,
+      "minWidth": 46,
+      "minHeight": 44,
+      "touchFailures": [],
+      "overlapPairs": [],
+      "textElementsAudited": 29,
+      "minContrast": 4.83,
+      "contrastFailures": [],
+      "scrollChecks": {
+        "verticalScrollable": false,
+        "lastItemClearsFloatingBar": true
+      }
+    }
+  ],
+  "narrowAndStateAudit": [
+    {
+      "id": "narrow-320x568-tg-discover",
+      "viewport": {
+        "w": 320,
+        "h": 568
+      },
+      "overflowX": false,
+      "docOverflowX": false,
+      "abOverflowX": false,
+      "interactiveTotal": 14,
+      "interactiveAudited": 14,
+      "minWidth": 44,
+      "minHeight": 44,
+      "touchFailures": [],
+      "overlapPairs": [],
+      "textElementsAudited": 51,
+      "minContrast": 4.28,
+      "contrastFailures": [
+        {
+          "text": "今日精选 · 网络工具 · 免 MITM",
+          "ratio": 4.28,
+          "fontSize": 10.5,
+          "fontWeight": 650,
+          "isLarge": false,
+          "minReq": 4.5
+        },
+        {
+          "text": "v1.0.0",
+          "ratio": 4.28,
+          "fontSize": 11,
+          "fontWeight": 600,
+          "isLarge": false,
+          "minReq": 4.5
+        }
+      ],
+      "scrollChecks": {
+        "catRowScrollable": true,
+        "catLastReachable": true,
+        "verticalScrollable": true,
+        "lastItemClearsFloatingBar": true
+      }
+    },
+    {
+      "id": "narrow-360x800-tg-discover",
+      "viewport": {
+        "w": 360,
+        "h": 800
+      },
+      "overflowX": false,
+      "docOverflowX": false,
+      "abOverflowX": false,
+      "interactiveTotal": 14,
+      "interactiveAudited": 14,
+      "minWidth": 44,
+      "minHeight": 44,
+      "touchFailures": [],
+      "overlapPairs": [],
+      "textElementsAudited": 51,
+      "minContrast": 4.28,
+      "contrastFailures": [
+        {
+          "text": "今日精选 · 网络工具 · 免 MITM",
+          "ratio": 4.28,
+          "fontSize": 10.5,
+          "fontWeight": 650,
+          "isLarge": false,
+          "minReq": 4.5
+        },
+        {
+          "text": "v1.0.0",
+          "ratio": 4.28,
+          "fontSize": 11,
+          "fontWeight": 600,
+          "isLarge": false,
+          "minReq": 4.5
+        }
+      ],
+      "scrollChecks": {
+        "catRowScrollable": true,
+        "catLastReachable": true,
+        "verticalScrollable": true,
+        "lastItemClearsFloatingBar": true
+      }
+    },
+    {
+      "id": "narrow-375x667-tg-discover",
+      "viewport": {
+        "w": 375,
+        "h": 667
+      },
+      "overflowX": false,
+      "docOverflowX": false,
+      "abOverflowX": false,
+      "interactiveTotal": 14,
+      "interactiveAudited": 14,
+      "minWidth": 44,
+      "minHeight": 44,
+      "touchFailures": [],
+      "overlapPairs": [],
+      "textElementsAudited": 51,
+      "minContrast": 4.28,
+      "contrastFailures": [
+        {
+          "text": "今日精选 · 网络工具 · 免 MITM",
+          "ratio": 4.28,
+          "fontSize": 10.5,
+          "fontWeight": 650,
+          "isLarge": false,
+          "minReq": 4.5
+        },
+        {
+          "text": "v1.0.0",
+          "ratio": 4.28,
+          "fontSize": 11,
+          "fontWeight": 600,
+          "isLarge": false,
+          "minReq": 4.5
+        }
+      ],
+      "scrollChecks": {
+        "catRowScrollable": true,
+        "catLastReachable": true,
+        "verticalScrollable": true,
+        "lastItemClearsFloatingBar": true
+      }
+    },
+    {
+      "id": "narrow-320x568-tg-detail",
+      "viewport": {
+        "w": 320,
+        "h": 568
+      },
+      "overflowX": false,
+      "docOverflowX": false,
+      "abOverflowX": false,
+      "interactiveTotal": 6,
+      "interactiveAudited": 6,
+      "minWidth": 46,
+      "minHeight": 44,
+      "touchFailures": [],
+      "overlapPairs": [],
+      "textElementsAudited": 29,
+      "minContrast": 4.83,
+      "contrastFailures": [],
+      "scrollChecks": {
+        "verticalScrollable": true,
+        "lastItemClearsFloatingBar": true
+      }
+    },
+    {
+      "id": "fontscale-125-390x844-tg-discover",
+      "viewport": {
+        "w": 390,
+        "h": 844
+      },
+      "overflowX": false,
+      "docOverflowX": false,
+      "abOverflowX": false,
+      "interactiveTotal": 14,
+      "interactiveAudited": 14,
+      "minWidth": 44,
+      "minHeight": 44,
+      "touchFailures": [],
+      "overlapPairs": [],
+      "textElementsAudited": 51,
+      "minContrast": 4.28,
+      "contrastFailures": [
+        {
+          "text": "今日精选 · 网络工具 · 免 MITM",
+          "ratio": 4.28,
+          "fontSize": 10.5,
+          "fontWeight": 650,
+          "isLarge": false,
+          "minReq": 4.5
+        },
+        {
+          "text": "v1.0.0",
+          "ratio": 4.28,
+          "fontSize": 11,
+          "fontWeight": 600,
+          "isLarge": false,
+          "minReq": 4.5
+        }
+      ],
+      "scrollChecks": {
+        "catRowScrollable": true,
+        "catLastReachable": true,
+        "verticalScrollable": true,
+        "lastItemClearsFloatingBar": true
+      }
+    },
+    {
+      "id": "keyboard-open-390x520-tg-discover",
+      "viewport": {
+        "w": 390,
+        "h": 520
+      },
+      "overflowX": false,
+      "docOverflowX": false,
+      "abOverflowX": false,
+      "interactiveTotal": 10,
+      "interactiveAudited": 10,
+      "minWidth": 44,
+      "minHeight": 44,
+      "touchFailures": [],
+      "overlapPairs": [],
+      "textElementsAudited": 47,
+      "minContrast": 4.28,
+      "contrastFailures": [
+        {
+          "text": "今日精选 · 网络工具 · 免 MITM",
+          "ratio": 4.28,
+          "fontSize": 10.5,
+          "fontWeight": 650,
+          "isLarge": false,
+          "minReq": 4.5
+        },
+        {
+          "text": "v1.0.0",
+          "ratio": 4.28,
+          "fontSize": 11,
+          "fontWeight": 600,
+          "isLarge": false,
+          "minReq": 4.5
+        }
+      ],
+      "scrollChecks": {
+        "catRowScrollable": true,
+        "catLastReachable": true,
+        "verticalScrollable": true,
+        "lastItemClearsFloatingBar": true
+      }
+    }
+  ]
+}

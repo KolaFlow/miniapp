@@ -49,9 +49,11 @@ function renderFeaturedHero(isDesktop = false) {
         <p class="a-hero-desc" data-audit="contrast">${isDesktop ? f.summary : f.shortSummary + '，将节点延迟、分流命中与规则自检收拢为晨间概览。'}</p>
         <div class="a-hero-foot">
           <span class="a-hero-author">${f.author} · ${f.updatedAt}</span>
-          <button class="a-hero-cta" type="button" data-audit="contrast">
-            <span>查看详情</span>
-            ${icon('arrowRight', 13)}
+          <button class="a-hero-cta" type="button" data-audit="touch">
+            <span class="a-hero-cta-face" data-audit="contrast">
+              <span>查看详情</span>
+              ${icon('arrowRight', 13)}
+            </span>
           </button>
         </div>
       </div>
@@ -69,9 +71,11 @@ function renderModCard(mod, idx, isDesktop = false) {
       <div class="a-mod-main">
         <div class="a-mod-head">
           <h3 class="a-mod-title ${mod.isLongTitle ? 'clamp-2' : ''}" ${mod.isLongTitle ? 'data-audit="long-title"' : ''} data-audit="contrast">${mod.title}</h3>
-          <button class="a-fav-btn ${mod.fav ? 'is-fav' : ''}" type="button" data-audit="contrast">
-            ${icon(mod.fav ? 'bookmarkFill' : 'bookmark', 12)}
-            <span>${mod.fav ? '已收藏' : mod.favCount}</span>
+          <button class="a-fav-btn ${mod.fav ? 'is-fav' : ''}" type="button" data-audit="touch" aria-label="${mod.fav ? '已收藏，点击取消' : `收藏，当前 ${mod.favCount} 人收藏`}">
+            <span class="a-fav-face" data-audit="contrast">
+              ${icon(mod.fav ? 'bookmarkFill' : 'bookmark', 12)}
+              <span>${mod.fav ? '已收藏' : mod.favCount}</span>
+            </span>
           </button>
         </div>
         <p class="a-mod-desc ${isDesktop ? '' : 'clamp-2'}" data-audit="contrast">${isDesktop ? mod.summary : mod.shortSummary}</p>
@@ -131,7 +135,9 @@ function renderDiscoverMobile(isTg) {
         </header>
         <div class="a-guest-banner">
           <span>${TIDE_DATA.brand.guestNotice}</span>
-          <button type="button">${icon('link', 12)}<span>复制链接</span></button>
+          <button class="a-guest-copy-btn" type="button" data-audit="touch" aria-label="复制当前目录链接">
+            <span class="a-guest-copy-face">${icon('link', 12)}<span>复制链接</span></span>
+          </button>
         </div>`
       }
 
@@ -141,14 +147,14 @@ function renderDiscoverMobile(isTg) {
           <span class="a-demo-pill">${TIDE_DATA.brand.demoLabel}</span>
         </div>
 
-        <div class="a-search-box a-glass" role="search">
+        <button class="a-search-box a-glass" type="button" data-audit="touch" aria-label="搜索模块、作者或用途">
           ${icon('search', 16)}
           <span class="a-search-text">${TIDE_DATA.search.placeholder}</span>
-        </div>
+        </button>
 
         <div class="a-cat-row" role="tablist" aria-label="模块分类">
           ${TIDE_DATA.categories
-            .map((c) => `<button class="a-cat-pill ${c.active ? 'is-active' : ''}" type="button" data-audit="contrast">${c.label}</button>`)
+            .map((c) => `<button class="a-cat-pill ${c.active ? 'is-active' : ''}" type="button" role="tab" aria-selected="${c.active}" data-audit="touch"><span class="a-cat-face" data-audit="contrast">${c.label}</span></button>`)
             .join('')}
         </div>
 
@@ -232,7 +238,7 @@ function renderDiscoverDesktop() {
           <div class="a-desk-toolbar">
             <div class="a-cat-row">
               ${TIDE_DATA.categories
-                .map((c) => `<button class="a-cat-pill ${c.active ? 'is-active' : ''}" type="button" data-audit="contrast">${c.label}</button>`)
+                .map((c) => `<button class="a-cat-pill ${c.active ? 'is-active' : ''}" type="button" role="tab" aria-selected="${c.active}"><span class="a-cat-face" data-audit="contrast">${c.label}</span></button>`)
                 .join('')}
             </div>
             <div class="a-seg-group" aria-label="通道切换">
@@ -283,7 +289,7 @@ function renderDiscoverDesktop() {
                     <div style="font-size:13.5px;font-weight:700;color:var(--a-ink);">${au.name}</div>
                     <div style="font-size:11.5px;color:var(--a-muted);">${au.bio} · ${au.countLabel}</div>
                   </div>
-                  <button class="a-follow-pill ${au.followed ? 'is-followed' : ''}" type="button" data-audit="contrast">${au.followed ? '已关注' : '关注'}</button>
+                  <button class="a-follow-pill ${au.followed ? 'is-followed' : ''}" type="button"><span class="a-follow-face" data-audit="contrast">${au.followed ? '已关注' : '关注'}</span></button>
                 </div>`
                 )
                 .join('')}
@@ -325,13 +331,13 @@ function renderDetailTgMobile() {
             </div>
           </div>
 
-          <div class="a-author-item" style="padding:10px 12px;border-radius:16px;background:var(--a-bg);border:1px solid var(--a-border);">
+          <div class="a-author-item" style="padding:2px 4px 2px 12px;min-height:52px;border-radius:16px;background:var(--a-bg);border:1px solid var(--a-border);">
             <span class="a-avatar">RS</span>
             <div>
               <div style="font-size:13.5px;font-weight:700;color:var(--a-ink);">${f.author}</div>
               <div style="font-size:11.5px;color:var(--a-muted);">官方示例工作室 · ${f.authorMeta}</div>
             </div>
-            <button class="a-follow-pill is-followed" style="height:44px;padding:0 14px;" type="button" data-audit="touch">已关注</button>
+            <button class="a-follow-pill is-followed" type="button" data-audit="touch"><span class="a-follow-face">已关注</span></button>
           </div>
 
           <div class="a-detail-fav-bar">
@@ -339,7 +345,7 @@ function renderDetailTgMobile() {
               ${icon('bookmarkFill', 16)}
               <span>已收藏 · ${f.favCount}</span>
             </div>
-            <button class="a-follow-pill" style="background:var(--a-card);border:1px solid var(--a-border);" type="button">取消收藏</button>
+            <button class="a-follow-pill a-unfav-btn" type="button" data-audit="touch"><span class="a-follow-face">取消收藏</span></button>
           </div>
 
           <section>

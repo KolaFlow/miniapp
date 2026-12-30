@@ -114,6 +114,12 @@ html[data-perf="low"] .dir-a .a-glass {
   color: var(--a-ink);
 }
 
+.dir-a .tg-left-btn {
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+}
+
 /* Mobile Web header */
 .dir-a .a-web-header {
   display: flex;
@@ -176,27 +182,41 @@ html[data-perf="low"] .dir-a .a-glass {
 }
 
 .dir-a .a-guest-banner {
-  margin: 0 14px 6px;
-  padding: 4px 10px 4px 12px;
+  margin: 0 14px 4px;
+  padding: 0 2px 0 12px;
+  min-height: 44px;
   border-radius: 12px;
   background: var(--a-card);
   border: 1px solid var(--a-border);
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   font-size: 11px;
   color: var(--a-muted);
   flex-shrink: 0;
 }
 
-.dir-a .a-guest-banner button {
+.dir-a .a-guest-copy-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dir-a .a-guest-copy-face {
   color: var(--a-accent);
   font-weight: 650;
   font-size: 11.5px;
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  padding: 4px 6px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  white-space: nowrap;
 }
 
 /* Mobile body */
@@ -255,7 +275,7 @@ html[data-perf="low"] .dir-a .a-glass {
   color: var(--a-muted);
 }
 
-/* Category pills */
+/* Category pills — genuine 44×44 hit target with compact visual capsule face */
 .dir-a .a-cat-row {
   display: flex;
   align-items: center;
@@ -265,23 +285,42 @@ html[data-perf="low"] .dir-a .a-glass {
 }
 
 .dir-a .a-cat-pill {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dir-a .a-cat-face {
   height: 30px;
   padding: 0 11px;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: var(--a-card);
   color: var(--a-muted);
   border: 1px solid var(--a-border);
   box-shadow: var(--a-specular);
-  flex-shrink: 0;
 }
 
-.dir-a .a-cat-pill.is-active {
+.dir-a .a-cat-pill.is-active .a-cat-face {
   background: var(--a-accent);
   color: var(--a-accent-fg);
   border-color: transparent;
+}
+
+.dir-a .term-web-desktop .a-cat-pill {
+  min-height: 32px;
 }
 
 /* Section header */
@@ -407,7 +446,8 @@ html[data-perf="low"] .dir-a .a-glass {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 2px;
+  min-height: 44px;
+  margin-top: -2px;
 }
 
 .dir-a .a-hero-author {
@@ -418,6 +458,17 @@ html[data-perf="low"] .dir-a .a-glass {
 }
 
 .dir-a .a-hero-cta {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  margin-right: -4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dir-a .a-hero-cta-face {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -427,6 +478,7 @@ html[data-perf="low"] .dir-a .a-glass {
   color: #07363C;
   font-size: 11.5px;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 /* Recommended module cards */
@@ -505,22 +557,38 @@ html[data-theme="dark"] .dir-a .a-mod-squircle.tone-indigo {
 }
 
 .dir-a .a-fav-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  margin: -10px -8px -6px 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: transparent;
+}
+
+.dir-a .a-fav-face {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  padding: 2px 6px;
+  padding: 3px 7px;
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
   color: var(--a-muted);
   background: var(--a-soft);
-  flex-shrink: 0;
   white-space: nowrap;
 }
 
-.dir-a .a-fav-btn.is-fav {
+.dir-a .a-fav-btn.is-fav .a-fav-face {
   background: var(--a-coral-soft);
   color: var(--a-coral);
+}
+
+.dir-a .term-web-desktop .a-fav-btn {
+  min-height: 30px;
+  margin: -4px -4px 0 0;
 }
 
 .dir-a .a-mod-desc {
@@ -895,18 +963,41 @@ html[data-theme="dark"] .dir-a .a-mod-squircle.tone-indigo {
 
 .dir-a .a-follow-pill {
   margin-left: auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: transparent;
+}
+
+.dir-a .a-follow-face {
   font-size: 11.5px;
   font-weight: 650;
-  padding: 4px 10px;
+  padding: 5px 11px;
   border-radius: 999px;
   background: var(--a-soft);
   color: var(--a-ink);
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.dir-a .a-follow-pill.is-followed {
+.dir-a .a-follow-pill.is-followed .a-follow-face {
   background: var(--a-accent-soft);
   color: var(--a-accent);
+}
+
+.dir-a .a-unfav-btn .a-follow-face {
+  background: var(--a-card);
+  border: 1px solid var(--a-border);
+}
+
+.dir-a .term-web-desktop .a-follow-pill {
+  min-height: 32px;
 }
 
 /* ---------------- TG Mobile Detail: Spatial Floating Sheet ---------------- */
@@ -997,7 +1088,8 @@ html[data-theme="dark"] .dir-a .a-mod-squircle.tone-indigo {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 12px;
+  min-height: 48px;
+  padding: 2px 4px 2px 12px;
   border-radius: 16px;
   background: var(--a-bg);
   border: 1px solid var(--a-border);
@@ -1069,6 +1161,7 @@ html[data-theme="dark"] .dir-a .a-mod-squircle.tone-indigo {
 }
 
 .dir-a .a-btn-secondary {
+  min-width: 46px;
   height: 46px;
   padding: 0 13px;
   border-radius: 15px;

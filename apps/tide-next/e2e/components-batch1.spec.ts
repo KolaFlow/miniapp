@@ -304,9 +304,11 @@ test.describe('批 1 交互与可访问性专项', () => {
     await expect(searchInput).toHaveValue('夜航');
   });
 
-  test('320 与 390 宽度根字号放大至 200%：无新增横向溢出且迁移控件保持视口内', async ({ page }) => {
+  test('320 与 390 宽度根字号放大至 200%：无横向溢出、导航与迁移控件可见可聚焦且保持视口内', async ({
+    page,
+    browserName,
+  }) => {
     await mockGuestApis(page);
-    // 基线 b456b0c 同场景实测溢出：320px 为 12px（底部导航 nav 文案，未属批 1 范围）、390px 为 0px
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto('/');
@@ -314,40 +316,129 @@ test.describe('批 1 交互与可访问性专项', () => {
       await page.evaluate(() => {
         document.documentElement.style.fontSize = '200%';
       });
+      // 等待初始导航视图过渡结束，避免 ::view-transition 覆盖层拦截 nav 命中检测
+      for (const label of ['首页', '发现', '关于']) {
+        const link = page.locator('header nav').getByRole('link', { name: label });
+        await expect(link).toBeVisible();
+        await expect
+          .poll(
+            () =>
+              link.evaluate((el) => {
+                const r = el.getBoundingClientRect();
+                const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                return !!hit && (el === hit || el.contains(hit));
+              }),
+            { message: `视图过渡结束后导航项「${label}」中心点不得被遮挡` },
+          )
+          .toBe(true);
+      }
       const layout = await page.evaluate(() => {
         const html = document.documentElement;
         const controls = [...document.querySelectorAll('button, input')].map((el) => {
           const r = el.getBoundingClientRect();
           return { left: r.left, right: r.right, width: r.width, height: r.height };
         });
+        const navLinks = [...document.querySelectorAll('header nav a')].map((el) => {
+          const r = el.getBoundingClientRect();
+          const cx = r.left + r.width / 2;
+          const cy = r.top + r.height / 2;
+          const hit = document.elementFromPoint(cx, cy);
+          return {
+            text: el.textContent?.trim() ?? '',
+            left: r.left,
+            right: r.right,
+            top: r.top,
+            bottom: r.bottom,
+            width: r.width,
+            height: r.height,
+            hitOk: !!hit && (el === hit || el.contains(hit)),
+          };
+        });
         return {
           overflow: html.scrollWidth - html.clientWidth,
           innerWidth: window.innerWidth,
           controls,
+          navLinks,
         };
       });
-      expect(layout.overflow).toBeLessThanOrEqual(width === 320 ? 12 : 0);
+      expect(layout.overflow).toBeLessThanOrEqual(0);
       for (const c of layout.controls) {
         expect(c.left).toBeGreaterThanOrEqual(-1);
         expect(c.right).toBeLessThanOrEqual(layout.innerWidth + 1);
         expect(c.height).toBeGreaterThanOrEqual(44);
       }
-      // 键盘 Tab 可达迁移按钮，且 Button 焦点环保持 ≥2px 可见
+      expect(layout.navLinks.length).toBeGreaterThanOrEqual(3);
+      for (const n of layout.navLinks) {
+        expect(n.left, `导航项「${n.text}」左边界应处于视口内`).toBeGreaterThanOrEqual(-1);
+        expect(n.right, `导航项「${n.text}」右边界应处于视口内`).toBeLessThanOrEqual(
+          layout.innerWidth + 1,
+        );
+        expect(n.width, `导航项「${n.text}」宽度命中区应 ≥44px`).toBeGreaterThanOrEqual(44);
+        expect(n.height, `导航项「${n.text}」高度命中区应 ≥44px`).toBeGreaterThanOrEqual(44);
+        expect(n.hitOk, `导航项「${n.text}」中心点不得被遮挡`).toBe(true);
+      }
+      // 键盘 Tab 可达迁移按钮；Chromium 同时校验 Tab 遍历全部顶部导航项且焦点环 ≥2px，
+      // WebKit 桌面端默认 Tab 跳过链接（需 Option+Tab），因此补充各导航项显式聚焦校验。
+      const reachedNav = new Set<string>();
       let onButton = false;
-      for (let i = 0; i < 20 && !onButton; i++) {
+      for (
+        let i = 0;
+        i < 20 &&
+        (!onButton || (browserName === 'chromium' && reachedNav.size < layout.navLinks.length));
+        i++
+      ) {
         await page.keyboard.press('Tab');
-        onButton = await page.evaluate(() => document.activeElement?.tagName === 'BUTTON');
+        const info = await page.evaluate(() => {
+          const el = document.activeElement;
+          if (!el) return null;
+          const cs = getComputedStyle(el);
+          return {
+            tag: el.tagName,
+            inNav: !!el.closest('header nav'),
+            text: el.textContent?.trim() ?? '',
+            style: cs.outlineStyle,
+            width: parseFloat(cs.outlineWidth),
+          };
+        });
+        if (!info) throw new Error('键盘导航后无焦点元素');
+        if (info.tag === 'A' && info.inNav) {
+          reachedNav.add(info.text);
+          expect(info.style, `导航项「${info.text}」焦点环应可见`).not.toBe('none');
+          expect(info.width, `导航项「${info.text}」焦点环宽度应 ≥2px`).toBeGreaterThanOrEqual(2);
+        }
+        if (info.tag === 'BUTTON' && !onButton) {
+          onButton = true;
+          expect(info.style).not.toBe('none');
+          expect(info.width).toBeGreaterThanOrEqual(2);
+        }
+      }
+      if (browserName === 'chromium') {
+        for (const n of layout.navLinks) {
+          expect(reachedNav.has(n.text), `Tab 序列应聚焦到导航项「${n.text}」`).toBe(true);
+        }
+      } else {
+        for (const label of ['首页', '发现', '关于']) {
+          const link = page.locator('header nav').getByRole('link', { name: label });
+          await link.focus();
+          await expect(link, `导航项「${label}」应可聚焦`).toBeFocused();
+          const outline = await link.evaluate((el) => {
+            const cs = getComputedStyle(el);
+            return { style: cs.outlineStyle, width: parseFloat(cs.outlineWidth) };
+          });
+          expect(outline.style, `导航项「${label}」焦点环应可见`).not.toBe('none');
+          expect(outline.width, `导航项「${label}」焦点环宽度应 ≥2px`).toBeGreaterThanOrEqual(2);
+        }
       }
       expect(onButton, 'Tab 序列应聚焦到页面内 Button').toBe(true);
-      const focusedOutline = await page.evaluate(() => {
-        const el = document.activeElement;
-        if (!el) return null;
-        const cs = getComputedStyle(el);
-        return { tag: el.tagName, style: cs.outlineStyle, width: parseFloat(cs.outlineWidth) };
-      });
-      if (!focusedOutline) throw new Error('键盘导航后无焦点元素');
-      expect(focusedOutline.style).not.toBe('none');
-      expect(focusedOutline.width).toBeGreaterThanOrEqual(2);
+
+      const evidenceDir = process.env.TIDE_NEXT_EVIDENCE_DIR;
+      if (evidenceDir) {
+        await mkdir(evidenceDir, { recursive: true });
+        await page.screenshot({
+          path: join(evidenceDir, `pw-${browserName}-zoom200-${width}x800.png`),
+          fullPage: false,
+        });
+      }
     }
   });
 

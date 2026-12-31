@@ -157,7 +157,7 @@ export function AccountPanel() {
                   onChange={(e) => setTicket(e.target.value)}
                   autoComplete="off"
                 />
-                <Button type="submit" variant="primary" disabled={busy || !ticket}>
+                <Button type="submit" variant="primary" disabled={busy || !ticket} loading={busy}>
                   确认绑定
                 </Button>
               </form>
@@ -171,6 +171,7 @@ export function AccountPanel() {
                 <Button
                   variant="primary"
                   disabled={busy}
+                  loading={busy}
                   onClick={() =>
                     run(async () => {
                       await signInEmbedded(initDataRaw);
@@ -198,6 +199,7 @@ export function AccountPanel() {
                   key={provider}
                   variant={provider === 'telegram' ? 'primary' : 'ghost'}
                   disabled={busy}
+                  loading={busy}
                   onClick={() => run(() => start(provider, 'login'))}
                 >
                   {provider === 'github' ? 'GitHub' : 'Telegram'} 登录

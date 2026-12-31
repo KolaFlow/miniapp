@@ -53,9 +53,9 @@
       "gzipBytes": 37878
     },
     "index.html": {
-      "sha256": "c832efcc8de96cf79de57f8f20ea24e2ae023d7c3fe96aa1de7e39f24678bfce",
-      "bytes": 1601,
-      "gzipBytes": 766
+      "sha256": "0edc706156c6063629227f72f86c2b2eea3c489907f7850c25ed3842b8239328",
+      "bytes": 1757,
+      "gzipBytes": 791
     },
     "telegram-web-app.js": {
       "sha256": "baa788a6f686f4238db1b82ce8e76470930af7411b18b521ebb95a2c1480a267",

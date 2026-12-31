@@ -228,6 +228,82 @@ test.describe('批 1 交互与可访问性专项', () => {
     await expect(searchInput).toHaveValue('夜航');
   });
 
+  test('发现页表单竞态：清除路由提交延迟时重输关键词仍保留焦点并通过 Space 提交', async ({
+    page,
+  }) => {
+    type GateWindow = Window & {
+      __holdNextViewTransition?: () => void;
+      __releaseViewTransition?: () => void;
+      __vtGateStarted?: boolean;
+    };
+
+    await page.addInitScript(() => {
+      const w = window as GateWindow;
+      let release: (() => void) | undefined;
+      let gate: Promise<void> | undefined;
+      let holdNext = false;
+      w.__holdNextViewTransition = () => {
+        holdNext = true;
+        gate = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      };
+      w.__releaseViewTransition = () => {
+        release?.();
+      };
+      const orig = document.startViewTransition?.bind(document);
+      if (!orig) return;
+      document.startViewTransition = ((callback?: () => void | Promise<void>) =>
+        orig(async () => {
+          if (holdNext) {
+            holdNext = false;
+            w.__vtGateStarted = true;
+            await gate;
+          }
+          await callback?.();
+        })) as typeof document.startViewTransition;
+    });
+
+    await mockGuestApis(page);
+    await page.goto('/explore?kw=%E6%94%B6%E8%97%8F');
+    await expect(page.getByRole('heading', { name: '发现' })).toBeVisible();
+    const searchInput = page.getByLabel('搜索模块');
+    await expect(searchInput).toHaveValue('收藏');
+
+    // 挂起清除导航的视图转换回调：URL 已更新但路由 search 尚未提交（模拟全量负载下的异步窗口）
+    await page.evaluate(() => (window as GateWindow).__holdNextViewTransition?.());
+
+    const clearBtn = page.getByRole('button', { name: '清除' });
+    await expect(clearBtn).toHaveAttribute('type', 'button');
+    await clearBtn.focus();
+    await page.keyboard.press('Space');
+    await expect(page).not.toHaveURL(/[?&]kw=/);
+    await expect(searchInput).toHaveValue('');
+    await expect
+      .poll(() => page.evaluate(() => (window as GateWindow).__vtGateStarted ?? false))
+      .toBe(true);
+
+    await searchInput.fill('夜航');
+    const submit = page.getByRole('button', { name: '搜索', exact: true });
+    await expect(submit).toHaveAttribute('type', 'submit');
+    await submit.focus();
+
+    await page.evaluate(() => (window as GateWindow).__releaseViewTransition?.());
+
+    await expect(searchInput).toHaveValue('夜航');
+    await expect(submit).toBeEnabled();
+    await expect(submit).toBeFocused();
+    const outline = await submit.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { style: cs.outlineStyle, width: parseFloat(cs.outlineWidth) };
+    });
+    expect(outline.style).not.toBe('none');
+    expect(outline.width).toBeGreaterThanOrEqual(2);
+    await page.keyboard.press('Space');
+    await expect(page).toHaveURL(/[?&]kw=/);
+    await expect(searchInput).toHaveValue('夜航');
+  });
+
   test('320 与 390 宽度根字号放大至 200%：无新增横向溢出且迁移控件保持视口内', async ({ page }) => {
     await mockGuestApis(page);
     // 基线 b456b0c 同场景实测溢出：320px 为 12px（底部导航 nav 文案，未属批 1 范围）、390px 为 0px

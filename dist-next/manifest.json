@@ -2,45 +2,45 @@
   "schemaVersion": 1,
   "generator": "tide-next",
   "files": {
+    "assets/About-D5oBZKMl.js": {
+      "sha256": "d70b898b83489b5044480670a294b5fe0b810b25678a6db2a8022f0adace557a",
+      "bytes": 58238,
+      "gzipBytes": 19471
+    },
     "assets/About-DHB65vAb.css": {
       "sha256": "015c83dd18932fff849ca5a773306a4bf4d6d5e66f678f4db5132700007e3ac6",
       "bytes": 1247,
       "gzipBytes": 583
     },
-    "assets/About-iPSmRYGe.js": {
-      "sha256": "1fb3911c848db2829984c7b3ddcd7a8996a97ff8b9866c540e6e50e04d935e94",
-      "bytes": 58238,
-      "gzipBytes": 19472
-    },
-    "assets/Explore-3TkbWs9d.js": {
-      "sha256": "03823cb25804b24f8b8dc64457c0bb65dac35a7b743dd469ea13fdd9d163d5ff",
-      "bytes": 8281,
-      "gzipBytes": 2791
+    "assets/Explore-DdykpE8e.js": {
+      "sha256": "e804e6ff18490f6df00574b503f6a6f86efe9e14225da41cb6b70ac8ce3823d8",
+      "bytes": 8390,
+      "gzipBytes": 2843
     },
     "assets/Explore-fISfcjmv.css": {
       "sha256": "92e414e19280b912ecb581e23cae87a121102a612df4b5e71073b371e41e664e",
       "bytes": 719,
       "gzipBytes": 354
     },
-    "assets/fileRoute-CoxCGyYR.js": {
-      "sha256": "769dd612ae39f3e94a09d7a4a7da80f37c7656abb07a34d05f3f77918e1d9bbb",
+    "assets/fileRoute-BhZiJNTl.js": {
+      "sha256": "fe17c057548c269420d1cae3717647011d7b048c965bce93a80efdcf0d00b515",
       "bytes": 587,
-      "gzipBytes": 294
+      "gzipBytes": 296
     },
     "assets/index-BeDGOdHg.css": {
       "sha256": "7f2f568be1a8bcca74f4b2c1e6784f565624fe1704ba18ace90a8ad439ea7a10",
       "bytes": 13750,
       "gzipBytes": 3745
     },
-    "assets/index-D6rlBQtA.js": {
-      "sha256": "fb2b9601ece25e84d95fe84229ca48e9957c9eedee34413fa3fe9269ba4f8ba0",
+    "assets/index-UDdJY3VP.js": {
+      "sha256": "871d776f621eefa154921c15e9e219da0adc070a75508a52af989f7c5b6bf882",
       "bytes": 551583,
-      "gzipBytes": 170885
+      "gzipBytes": 170884
     },
     "index.html": {
-      "sha256": "fead3fff6e857e71995d84f533fdda12655e6803a0da757848d60afb63d380de",
+      "sha256": "2f3abb97ef76560c0f9d2028725bf7ffb6a14086a8725f3d0649a4c159a9d855",
       "bytes": 1500,
-      "gzipBytes": 712
+      "gzipBytes": 715
     },
     "telegram-web-app.js": {
       "sha256": "baa788a6f686f4238db1b82ce8e76470930af7411b18b521ebb95a2c1480a267",

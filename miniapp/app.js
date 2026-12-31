@@ -2001,7 +2001,11 @@
   window.KolaFetchCatalogVersion = fetchCatalogVersion;
   window.KolaFetchCatalogHealth = () => {
     if (usePublicCatalog) {
-      // 公开模式绝不请求后端 /catalog/health；健康状态只来自已校验 meta bundle 的 status.json。
+      // 公开模式直连固定 Raw 独立健康通道（不请求后端 /catalog/health），由适配器严格校验来源/大小/结构/版本/单调性；
+      // 失败回退已验证缓存或业务 status.json，绝不阻断或改变业务目录、策略与授权。
+      if (publicCatalogAdapter && typeof publicCatalogAdapter.fetchHealth === 'function') {
+        return publicCatalogAdapter.fetchHealth();
+      }
       const statusDoc = window.KolaCatalogFeed?.files?.['status.json'];
       if (!statusDoc || typeof statusDoc !== 'object') return Promise.resolve(null);
       return Promise.resolve(new Response(JSON.stringify({ status: statusDoc }), {

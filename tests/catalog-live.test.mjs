@@ -1176,6 +1176,20 @@ const backendCatalogCalls = (h) => h.fetchCalls.filter((c) =>
 test('公开模式（非 demo/QA）：目录、版本、健康检查全部直读 Raw 适配器，0 后端 /catalog/*，不碰 ext:catalog:v4/v5 缓存', async () => {
   const raw = createRawMock(buildSyntheticB1Files());
   const { routes } = publicRawRoutes(raw);
+  // 健康通道路由提前挂载，初始 kolaflow:catalog-update 触发的健康检查同样走 Raw health.json。
+  let healthServerCalls = 0;
+  routes['/KolaFlow/catalog/main/catalog/health.json'] = () => {
+    healthServerCalls += 1;
+    return response({
+      schemaVersion: 1,
+      status: {
+        catalog: { snapshotVersion: 'snap-syn-1', lastCheckedAt: '2026-12-30T00:00:00Z' },
+        linkCheck: { lastSuccessAt: '2026-12-30T01:00:00Z', ok: 1, probed: 1 },
+      },
+      sourceHealth: { secret: true },
+      deadUrls: ['https://example.com/dead.js'],
+    }, 200, { ETag: '"live-h-1"' });
+  };
   const h = createHarness({ routes, localDemo: false, pageOrigin: 'https://web.example.com' });
   assert.equal(h.window.KolaPublicCatalogMode, true);
   const items = await h.window.KolaEnsureExternal();
@@ -1184,14 +1198,40 @@ test('公开模式（非 demo/QA）：目录、版本、健康检查全部直读
   assert.ok(h.window.KolaCatalogFeed?.files?.['status.json']);
   assert.equal(h.window.localStorage.getItem('ext:catalog:v4'), null);
   assert.equal(h.window.localStorage.getItem('ext:catalog:v5'), null);
+  await flushAsync();
+  await new Promise((resolve) => setTimeout(resolve, 20));
 
-  // KolaFetchCatalogHealth 只返回已验证 status.json，不发 /catalog/health。
-  const beforeCount = h.fetchCalls.length;
-  const healthResp = await h.window.KolaFetchCatalogHealth();
-  assert.equal(healthResp.ok, true);
-  const health = await healthResp.json();
+  // KolaFetchCatalogHealth 公开模式直连固定 Raw health.json，不发 /catalog/health；
+  // 并发调用单飞去重但各自拿到可独立读取的 Response。
+  const beforeHealthCalls = healthServerCalls;
+  const [r1, r2, r3] = await Promise.all([
+    h.window.KolaFetchCatalogHealth(),
+    h.window.KolaFetchCatalogHealth(),
+    h.window.KolaFetchCatalogHealth(),
+  ]);
+  const [health, h2, h3] = await Promise.all([r1.json(), r2.json(), r3.json()]);
+  assert.deepEqual(health, h2);
+  assert.deepEqual(health, h3);
+  assert.equal(healthServerCalls - beforeHealthCalls, 1, '并发健康请求单飞只发 1 次网络请求');
   assert.equal(health.status.catalog.lastCheckedAt, '2026-12-30T00:00:00Z');
-  assert.equal(h.fetchCalls.length, beforeCount, '健康检查不得发起网络请求');
+  assert.equal(health.status.linkCheck.lastSuccessAt, '2026-12-30T01:00:00Z');
+  assert.equal(health.sourceHealth, undefined);
+  assert.deepEqual(health.deadUrls, ['https://example.com/dead.js']);
+  const healthCalls = h.fetchCalls.filter((c) => c.pathname === '/KolaFlow/catalog/main/catalog/health.json');
+  assert.ok(healthCalls.length >= 1);
+  for (const hc of healthCalls) {
+    assert.equal(hc.url, 'https://raw.githubusercontent.com/KolaFlow/catalog/main/catalog/health.json');
+    assert.equal(hc.opts.credentials, 'omit');
+    assert.equal(hc.opts.redirect, 'error');
+  }
+  assert.equal(backendCatalogCalls(h).length, 0);
+
+  // 健康通道 404/损坏时回退同代 last-good，绝不抛错或请求后端。
+  delete routes['/KolaFlow/catalog/main/catalog/health.json'];
+  const fallbackHealthResp = await h.window.KolaFetchCatalogHealth();
+  assert.equal(fallbackHealthResp.ok, true);
+  const fallbackHealth = await fallbackHealthResp.json();
+  assert.equal(fallbackHealth.status.linkCheck.lastSuccessAt, '2026-12-30T01:00:00Z');
 
   const vResp = await h.window.KolaFetchCatalogVersion({ cache: 'no-cache' });
   assert.equal(vResp.ok, true);

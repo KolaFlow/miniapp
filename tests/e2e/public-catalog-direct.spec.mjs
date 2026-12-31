@@ -32,13 +32,62 @@ const b1TargetRow = (() => {
   return null;
 })();
 
-async function setupPublicBrowser(page, baseURL, rawMock, { compress = false } = {}) {
+export const PUBLIC_HEALTH_URL = 'https://raw.githubusercontent.com/KolaFlow/catalog/main/catalog/health.json';
+
+function healthCorsHeaders(extra = {}) {
+  return {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Expose-Headers': 'ETag, Content-Length',
+    'Access-Control-Allow-Headers': 'If-None-Match, Content-Type',
+    'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+    ...extra,
+  };
+}
+
+// 默认健康路由：提供与当前已发布业务 snapshotVersion 关联的合法 health.json（支持 ETag/304）。
+// 单独注册在精确 health.json URL 上（Playwright LIFO 优先于 ** 通配），不落入 dist 统计。
+function defaultHealthController(rawMock) {
+  const ptr = JSON.parse(rawMock.files.get('public-release.json').toString('utf8'));
+  const statusDoc = JSON.parse(rawMock.files.get('catalog-meta-bundle.json').toString('utf8')).files['status.json'];
+  return {
+    etag: '"pw-health-v1"',
+    doc: {
+      schemaVersion: 1,
+      status: {
+        catalog: { snapshotVersion: ptr.snapshotVersion, lastCheckedAt: statusDoc.catalog.lastCheckedAt },
+        linkCheck: { ...(statusDoc.linkCheck || { lastSuccessAt: statusDoc.catalog.lastCheckedAt }) },
+        ...(statusDoc.ruleset ? { ruleset: statusDoc.ruleset } : {}),
+      },
+      sourceHealth: { 'src-internal': { watch: { token: 'not-for-consumer' } } },
+      deadUrls: [],
+    },
+  };
+}
+
+async function setupPublicBrowser(page, baseURL, rawMock, { compress = false, onHealth = null, healthController = null } = {}) {
   test.skip(Boolean(process.env.QA1_BASE_URL), '仅在本地拦截固定 Raw 源测试公开直读');
   const origin = new URL(baseURL).origin;
   const backendCatalogRequests = [];
   const originCatalogRequests = [];
 
   await page.route('https://raw.githubusercontent.com/**', rawMock.handleRoute({ compress }));
+  await page.route(PUBLIC_HEALTH_URL, async (route) => {
+    const req = route.request();
+    if (req.method() === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers: healthCorsHeaders() });
+    }
+    if (onHealth) return onHealth(route, req);
+    const hc = healthController || defaultHealthController(rawMock);
+    const inm = req.headers()['if-none-match'];
+    if (hc.etag && inm === hc.etag) {
+      return route.fulfill({ status: 304, headers: healthCorsHeaders({ ETag: hc.etag }), body: '' });
+    }
+    return route.fulfill({
+      status: 200,
+      headers: healthCorsHeaders({ 'Content-Type': 'application/json', ...(hc.etag ? { ETag: hc.etag } : {}) }),
+      body: JSON.stringify(hc.doc),
+    });
+  });
 
   await page.route((url) => url.origin === origin && url.pathname.startsWith('/catalog/'), async (route) => {
     const u = new URL(route.request().url());
@@ -350,5 +399,281 @@ test.describe('B2 公开目录统一直读（真实 B1 快照，非 demo/QA）',
 
     process.stdout.write('\nB2_PUBLIC_MEASUREMENT ' + JSON.stringify(metrics, null, 2) + '\n');
     await context.close();
+  });
+});
+
+test.describe('B2 公开模式独立健康通道（直连固定 Raw health.json）', () => {
+  const heldRow = (() => {
+    const heldId = b1Auth.heldModuleIds[0];
+    for (const s of b1Bundle.shards) {
+      for (const r of s.rows) {
+        const row = Object.fromEntries(s.fields.map((f, j) => [f, r[j]]));
+        if (row.id === heldId) return row;
+      }
+    }
+    return null;
+  })();
+  const heldUrl = heldRow?.rawUrl || 'https://raw.githubusercontent.com/held.example/held.sgmodule';
+
+  function healthFixture(snap, linkTs, ruleTs, deadUrls, checkedTs = '2026-12-31T06:10:00Z') {
+    return {
+      schemaVersion: 1,
+      status: {
+        catalog: { snapshotVersion: snap, lastCheckedAt: checkedTs, lastSuccessAt: checkedTs },
+        linkCheck: { lastSuccessAt: linkTs, probed: 1200, ok: 1100, dead: deadUrls.length, unknown: 0, note: '链接可达不代表模块功能有效' },
+        ruleset: { lastSuccessAt: ruleTs, okCount: 46, totalRulesets: 46, totalSources: 4 },
+      },
+      sourceHealth: { secretSource: { watch: { token: 'leak' } } },
+      deadUrls,
+    };
+  }
+
+  test('直连 health.json 合并 linkCheck/deadUrls、ETag 304 命中、held/revoked 不复活、0 目录重拉与 0 后端请求', async ({ page, baseURL }) => {
+    const raw = createRawMock(loadB1FixtureFiles(), { etag: '"b1-health-pw-1"' });
+    const snap = JSON.parse(raw.files.get('public-release.json').toString('utf8')).snapshotVersion;
+    const bizLastChecked = JSON.parse(raw.files.get('catalog-meta-bundle.json').toString('utf8')).files['status.json'].catalog.lastCheckedAt;
+    const initialLinkTs = '2026-12-31T06:00:00Z';
+    const hc = {
+      etag: '"eh-v1"',
+      doc: healthFixture(snap, initialLinkTs, '2026-12-31T05:00:00Z', []),
+    };
+    const healthGetRequests = [];
+    const healthServerStatuses = [];
+    const { backendCatalogRequests, originCatalogRequests } = await setupPublicBrowser(page, baseURL, raw, {
+      healthController: hc,
+      onHealth: async (route, req) => {
+        const inm = req.headers()['if-none-match'] || null;
+        healthGetRequests.push({ url: req.url(), inm, headers: req.headers() });
+        if (inm && inm === hc.etag) {
+          healthServerStatuses.push(304);
+          return route.fulfill({ status: 304, headers: healthCorsHeaders({ ETag: hc.etag }), body: '' });
+        }
+        healthServerStatuses.push(200);
+        return route.fulfill({
+          status: 200,
+          headers: healthCorsHeaders({ 'Content-Type': 'application/json', ETag: hc.etag }),
+          body: JSON.stringify(hc.doc),
+        });
+      },
+    });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+
+    await page.goto(baseURL + '/?view=external');
+    await page.waitForFunction(() => window.__tideHost?.externalState().loaded && window.KolaCatalogFeed?.version?.manifestDigest);
+    await page.evaluate(() => window.KolaFlowHomeFeed.refreshCatalogHealth());
+    await expect.poll(() => page.evaluate(() => window.KolaFlowHomeFeed.getState().status.linkCheck?.lastSuccessAt)).toBe(initialLinkTs);
+
+    // 初始健康请求无凭据、固定 URL、无 Authorization/Cookie。
+    expect(healthGetRequests.length).toBeGreaterThanOrEqual(1);
+    for (const hr of healthGetRequests) {
+      expect(hr.url).toBe(PUBLIC_HEALTH_URL);
+      expect(hr.headers.authorization).toBeUndefined();
+      expect(hr.headers.cookie).toBeUndefined();
+    }
+
+    const before = await page.evaluate(() => ({
+      manifestDigest: window.KolaCatalogFeed.version.manifestDigest,
+      snapshotVersion: window.KolaCatalogFeed.version.snapshotVersion,
+      itemCount: new Set([...window.getCatalogIndex().externalById.values()].map(i => i.id)).size,
+    }));
+    expect(before.snapshotVersion).toBe(snap);
+    const distRequestsBefore = raw.state.requests.length;
+
+    // 更新独立健康观测：更晚 linkCheck/ruleset、deadUrls 混入目标模块 URL 与 held 模块 URL。
+    const updatedLinkTs = '2027-01-01T00:10:00Z';
+    const updatedRuleTs = '2027-01-01T00:05:00Z';
+    hc.etag = '"eh-v2"';
+    hc.doc = healthFixture(snap, updatedLinkTs, updatedRuleTs, [b1TargetRow.rawUrl, heldUrl]);
+
+    // 直接校验 KolaFetchCatalogHealth 响应 JSON。
+    const direct = await page.evaluate(async () => {
+      const r = await window.KolaFetchCatalogHealth();
+      return { status: r.status, body: await r.json() };
+    });
+    expect(direct.status).toBe(200);
+    expect(direct.body.status.linkCheck.lastSuccessAt).toBe(updatedLinkTs);
+    expect(direct.body.status.ruleset.lastSuccessAt).toBe(updatedRuleTs);
+    expect(direct.body.deadUrls).toContain(b1TargetRow.rawUrl);
+    expect(direct.body.deadUrls).toContain(heldUrl);
+    expect(Date.parse(direct.body.status.catalog.lastCheckedAt)).toBeGreaterThanOrEqual(Date.parse(bizLastChecked));
+    expect(direct.body.sourceHealth).toBeUndefined();
+    expect(direct.body.status.authorization).toBeUndefined();
+
+    // 触发 health-check 事件：消费者（catalog-updates）仅合入健康字段，不整页重拉目录。
+    await page.evaluate(() => window.dispatchEvent(new Event('kolaflow:catalog-health-check')));
+    await expect.poll(() => page.evaluate(() => window.KolaFlowHomeFeed.getState().status.linkCheck?.lastSuccessAt)).toBe(updatedLinkTs);
+    const consumer = await page.evaluate(() => ({
+      rulesetSuccessAt: window.KolaFlowHomeFeed.getState().status.ruleset?.lastSuccessAt,
+    }));
+    expect(consumer.rulesetSuccessAt).toBe(updatedRuleTs);
+    const targetMarkedDead = await page.evaluate((rawUrl) => window.KolaFlowHomeFeed.getState().deadUrls.has(rawUrl), b1TargetRow.rawUrl);
+    expect(targetMarkedDead).toBe(true);
+
+    // ETag 304：下一次请求带 If-None-Match: "eh-v2" 且服务端回 304，仍返回缓存健康正文。
+    const etagCallsBefore = healthGetRequests.length;
+    const after304 = await page.evaluate(async () => {
+      const r = await window.KolaFetchCatalogHealth();
+      return { status: r.status, body: await r.json() };
+    });
+    expect(after304.status).toBe(200);
+    expect(after304.body.status.linkCheck.lastSuccessAt).toBe(updatedLinkTs);
+    expect(after304.body.deadUrls).toContain(heldUrl);
+    expect(healthGetRequests.length).toBe(etagCallsBefore + 1);
+    expect(healthGetRequests[healthGetRequests.length - 1].inm).toBe('"eh-v2"');
+    expect(healthServerStatuses[healthServerStatuses.length - 1]).toBe(304);
+
+    // 业务目录/指针/分片/meta 零额外请求；held/revoked 模块仍不在目录中；manifestDigest 未变；0 后端请求。
+    expect(raw.state.requests.length).toBe(distRequestsBefore);
+    const afterState = await page.evaluate(({ targetId, heldId, revokedId }) => ({
+      manifestDigest: window.KolaCatalogFeed.version.manifestDigest,
+      itemCount: new Set([...window.getCatalogIndex().externalById.values()].map(i => i.id)).size,
+      targetPresent: Boolean(window.__tideHost.externalById(targetId)),
+      heldPresent: Boolean(window.__tideHost.externalById(heldId)),
+      revokedPresent: Boolean(window.__tideHost.externalById(revokedId)),
+      businessStatusUnmutated: !window.KolaCatalogFeed.files['status.json'].authorization,
+    }), {
+      targetId: b1TargetId, heldId: b1Auth.heldModuleIds[0], revokedId: b1Auth.revokedModuleIds[0],
+    });
+    expect(afterState.manifestDigest).toBe(before.manifestDigest);
+    expect(afterState.itemCount).toBe(before.itemCount);
+    expect(afterState.targetPresent).toBe(true);
+    expect(afterState.heldPresent).toBe(false);
+    expect(afterState.revokedPresent).toBe(false);
+    expect(afterState.businessStatusUnmutated).toBe(true);
+    expect(backendCatalogRequests).toEqual([]);
+    expect(originCatalogRequests).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test('弱网中断/损坏/旧代观测不污染业务快照并优雅回退，恢复后应用新健康；ETag 304 状态码确认', async ({ page, baseURL }) => {
+    const raw = createRawMock(loadB1FixtureFiles(), { etag: '"b1-health-pw-2"' });
+    const snap = JSON.parse(raw.files.get('public-release.json').toString('utf8')).snapshotVersion;
+    const hc = {
+      mode: 'ok',
+      etag: '"eh-mode-v1"',
+      doc: healthFixture(snap, '2027-01-01T01:00:00Z', '2027-01-01T00:30:00Z', ['https://example.com/initial-dead.js']),
+    };
+    const statuses = [];
+    const { backendCatalogRequests } = await setupPublicBrowser(page, baseURL, raw, {
+      onHealth: async (route, req) => {
+        const inm = req.headers()['if-none-match'];
+        if (hc.mode === 'abort') return route.abort('failed');
+        if (hc.mode === '304') {
+          statuses.push(304);
+          return route.fulfill({ status: 304, headers: healthCorsHeaders({ ETag: hc.etag }), body: '' });
+        }
+        if (hc.mode === 'corrupt') {
+          statuses.push(200);
+          return route.fulfill({ status: 200, headers: healthCorsHeaders({ 'Content-Type': 'application/json' }), body: '{not-valid-json' });
+        }
+        if (hc.mode === 'mismatch') {
+          statuses.push(200);
+          return route.fulfill({
+            status: 200, headers: healthCorsHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify(healthFixture('snap-OLD-other', '2027-01-01T03:00:00Z', '2027-01-01T03:00:00Z', ['https://evil.example/old.js'])),
+          });
+        }
+        if (inm && inm === hc.etag) {
+          statuses.push(304);
+          return route.fulfill({ status: 304, headers: healthCorsHeaders({ ETag: hc.etag }), body: '' });
+        }
+        statuses.push(200);
+        return route.fulfill({
+          status: 200,
+          headers: healthCorsHeaders({ 'Content-Type': 'application/json', ETag: hc.etag }),
+          body: JSON.stringify(hc.doc),
+        });
+      },
+    });
+
+    await page.goto(baseURL + '/?view=external');
+    await page.waitForFunction(() => window.__tideHost?.externalState().loaded && window.KolaCatalogFeed?.version?.manifestDigest);
+    const good = await page.evaluate(async () => (await (await window.KolaFetchCatalogHealth()).json()));
+    expect(good.status.linkCheck.lastSuccessAt).toBe('2027-01-01T01:00:00Z');
+    const manifestBefore = await page.evaluate(() => window.KolaCatalogFeed.version.manifestDigest);
+    const distCountBefore = raw.state.requests.length;
+
+    for (const mode of ['abort', 'corrupt', 'mismatch']) {
+      hc.mode = mode;
+      const res = await page.evaluate(async () => {
+        const r = await window.KolaFetchCatalogHealth();
+        return { ok: r.ok, body: await r.json() };
+      });
+      expect(res.ok).toBe(true);
+      // 同代 last-good 兜底：保留已验证的 linkCheck，不混入损坏/旧代数据。
+      expect(res.body.status.linkCheck.lastSuccessAt).toBe('2027-01-01T01:00:00Z');
+      expect(res.body.deadUrls).toEqual(['https://example.com/initial-dead.js']);
+      await page.evaluate(() => window.KolaFlowHomeFeed.refreshCatalogHealth());
+      const snapState = await page.evaluate(() => ({
+        manifestDigest: window.KolaCatalogFeed.version.manifestDigest,
+        loaded: window.__tideHost.externalState().loaded,
+        itemCount: new Set([...window.getCatalogIndex().externalById.values()].map(i => i.id)).size,
+        linkTs: window.KolaFlowHomeFeed.getState().status.linkCheck?.lastSuccessAt,
+      }));
+      expect(snapState.manifestDigest).toBe(manifestBefore);
+      expect(snapState.loaded).toBe(true);
+      expect(snapState.itemCount).toBe(1715);
+      expect(snapState.linkTs).toBe('2027-01-01T01:00:00Z');
+    }
+
+    // 显式 304（同 ETag 仍匹配）：服务端回 304 状态码并返回缓存正文。
+    hc.mode = '304';
+    hc.etag = '"eh-mode-v1"';
+    const r304 = await page.evaluate(async () => {
+      const r = await window.KolaFetchCatalogHealth();
+      return { status: r.status, body: await r.json() };
+    });
+    expect(r304.status).toBe(200);
+    expect(r304.body.status.linkCheck.lastSuccessAt).toBe('2027-01-01T01:00:00Z');
+    expect(statuses[statuses.length - 1]).toBe(304);
+
+    // 恢复：正常响应 + 新 ETag + 更新 linkCheck/deadUrls 正常应用。
+    hc.mode = 'ok';
+    hc.etag = '"eh-mode-v2"';
+    hc.doc = healthFixture(snap, '2027-01-01T02:00:00Z', '2027-01-01T01:30:00Z', ['https://example.com/recovered-dead.js']);
+    await page.evaluate(() => window.dispatchEvent(new Event('kolaflow:catalog-health-check')));
+    await expect.poll(() => page.evaluate(() => window.KolaFlowHomeFeed.getState().status.linkCheck?.lastSuccessAt)).toBe('2027-01-01T02:00:00Z');
+    const recovered = await page.evaluate(() => ({
+      manifestDigest: window.KolaCatalogFeed.version.manifestDigest,
+      hasRecoveredDead: window.KolaFlowHomeFeed.getState().deadUrls.has('https://example.com/recovered-dead.js'),
+    }));
+    expect(recovered.manifestDigest).toBe(manifestBefore);
+    expect(recovered.hasRecoveredDead).toBe(true);
+    expect(raw.state.requests.length).toBe(distCountBefore, '弱网/损坏/恢复全程不重拉任何目录或指针文件');
+    expect(backendCatalogRequests).toEqual([]);
+  });
+
+  test('冷启动健康通道持续离线/超时：业务快照仍正常加载且 KolaFetchCatalogHealth 回退业务 status.json', async ({ page, baseURL }) => {
+    const raw = createRawMock(loadB1FixtureFiles(), { etag: '"b1-health-pw-3"' });
+    let healthAttempts = 0;
+    const { backendCatalogRequests } = await setupPublicBrowser(page, baseURL, raw, {
+      onHealth: async (route) => {
+        healthAttempts += 1;
+        return route.abort('timedout');
+      },
+    });
+
+    await page.goto(baseURL + '/?view=external');
+    await page.waitForFunction(() => window.__tideHost?.externalState().loaded && window.KolaCatalogFeed?.version?.manifestDigest);
+    expect(healthAttempts).toBeGreaterThanOrEqual(1);
+    const state = await page.evaluate(async () => {
+      const r = await window.KolaFetchCatalogHealth();
+      const body = await r.json();
+      return {
+        ok: r.ok,
+        loaded: window.__tideHost.externalState().loaded,
+        stale: window.__tideHost.externalState().stale,
+        itemCount: new Set([...window.getCatalogIndex().externalById.values()].map(i => i.id)).size,
+        lastCheckedAt: body.status?.catalog?.lastCheckedAt,
+        bizLastCheckedAt: window.KolaCatalogFeed.files['status.json'].catalog.lastCheckedAt,
+      };
+    });
+    expect(state.ok).toBe(true);
+    expect(state.loaded).toBe(true);
+    expect(state.stale).toBe(false);
+    expect(state.itemCount).toBe(1715);
+    expect(state.lastCheckedAt).toBe(state.bizLastCheckedAt);
+    expect(backendCatalogRequests).toEqual([]);
   });
 });

@@ -7,6 +7,11 @@
   const root = typeof window !== 'undefined' && window ? window : globalThis;
 
   const DIST_BASE_URL = 'https://raw.githubusercontent.com/KolaFlow/catalog/main/catalog/dist/';
+  const PUBLIC_CATALOG_HEALTH_URL = 'https://raw.githubusercontent.com/KolaFlow/catalog/main/catalog/health.json';
+  const PUBLIC_CATALOG_HEALTH_PATH_PREFIX = '/KolaFlow/catalog/';
+  const MAX_PUBLIC_HEALTH_BYTES = 262144;
+  const DEFAULT_HEALTH_TIMEOUT_MS = 8000;
+  const MAX_HEALTH_DEAD_URLS = 50000;
   const TRUSTED_ORIGIN = 'https://raw.githubusercontent.com';
   const TRUSTED_PATH_PREFIX = '/KolaFlow/catalog/';
   const HEX64 = /^[a-f0-9]{64}$/;
@@ -224,6 +229,111 @@
     };
   }
 
+  // ---------------- 独立健康通道（固定 Raw health.json）严格校验与净化 ----------------
+  function validIsoString(v) {
+    return typeof v === 'string' && v.length > 0 && v.length <= 64 && Number.isFinite(Date.parse(v));
+  }
+
+  function validCount(v) {
+    return typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  }
+
+  function validateContentLength(headers) {
+    const raw = headers?.get?.('content-length');
+    if (raw == null || raw === '') return;
+    if (!/^\d+$/.test(raw)) throw Error('invalid Content-Length');
+    const n = Number(raw);
+    if (!Number.isSafeInteger(n) || n > MAX_PUBLIC_HEALTH_BYTES) throw Error('health Content-Length exceeds cap');
+  }
+
+  function sanitizeLinkCheck(lc) {
+    if (!isPlainObject(lc) || !validIsoString(lc.lastSuccessAt)) throw Error('invalid linkCheck.lastSuccessAt');
+    const out = { lastSuccessAt: lc.lastSuccessAt };
+    for (const key of ['probed', 'ok', 'dead', 'unknown']) {
+      if (lc[key] !== undefined) {
+        if (!validCount(lc[key])) throw Error('invalid linkCheck.' + key);
+        out[key] = lc[key];
+      }
+    }
+    if (lc.note !== undefined) {
+      if (typeof lc.note !== 'string' || lc.note.length > 500) throw Error('invalid linkCheck.note');
+      out.note = lc.note;
+    }
+    return out;
+  }
+
+  function sanitizeRuleset(rs) {
+    if (!isPlainObject(rs) || !validIsoString(rs.lastSuccessAt)) throw Error('invalid ruleset.lastSuccessAt');
+    const out = { lastSuccessAt: rs.lastSuccessAt };
+    for (const key of ['okCount', 'totalRulesets', 'totalSources']) {
+      if (rs[key] !== undefined) {
+        if (!validCount(rs[key])) throw Error('invalid ruleset.' + key);
+        out[key] = rs[key];
+      }
+    }
+    return out;
+  }
+
+  // 只输出白名单字段；sourceHealth 与未知键全部剥离；不修改传入的 health/status 对象。
+  function sanitizeHealthDoc(doc, businessStatusDoc) {
+    if (!isPlainObject(doc) || doc.schemaVersion !== 1) throw Error('invalid health schemaVersion');
+    const st = doc.status;
+    if (!isPlainObject(st) || !isPlainObject(st.catalog)) throw Error('invalid health status');
+    const hCat = st.catalog;
+    if (typeof hCat.snapshotVersion !== 'string' || !hCat.snapshotVersion || hCat.snapshotVersion.length > 200 ||
+        !validIsoString(hCat.lastCheckedAt)) {
+      throw Error('invalid health catalog version/timestamp');
+    }
+    if (hCat.lastSuccessAt !== undefined && !validIsoString(hCat.lastSuccessAt)) {
+      throw Error('invalid catalog.lastSuccessAt');
+    }
+    if (doc.deadUrls !== undefined) {
+      if (!Array.isArray(doc.deadUrls) || doc.deadUrls.length > MAX_HEALTH_DEAD_URLS ||
+          doc.deadUrls.some(u => typeof u !== 'string' || u.length < 1 || u.length > 2048)) {
+        throw Error('invalid deadUrls');
+      }
+    }
+    let linkCheck = null;
+    let ruleset = null;
+    if (st.linkCheck !== undefined) linkCheck = sanitizeLinkCheck(st.linkCheck);
+    if (st.ruleset !== undefined) ruleset = sanitizeRuleset(st.ruleset);
+
+    const bizCat = isPlainObject(businessStatusDoc?.catalog) ? businessStatusDoc.catalog : {};
+    const hCheckedMs = Date.parse(hCat.lastCheckedAt);
+    const bizCheckedMs = Number.isFinite(Date.parse(bizCat.lastCheckedAt || '')) ? Date.parse(bizCat.lastCheckedAt) : NaN;
+    // 保证输出 status.catalog.lastCheckedAt >= 业务 status.json 的 lastCheckedAt（同 snapshotVersion），
+    // 让 catalog-updates 的单调合入条件接受较新的 linkCheck/ruleset/deadUrls。
+    const outLastCheckedAt = Number.isFinite(bizCheckedMs) && bizCheckedMs > hCheckedMs
+      ? bizCat.lastCheckedAt : hCat.lastCheckedAt;
+
+    const outCat = { snapshotVersion: hCat.snapshotVersion, lastCheckedAt: outLastCheckedAt };
+    if (hCat.lastSuccessAt !== undefined) outCat.lastSuccessAt = hCat.lastSuccessAt;
+    for (const key of ['fallbackSources', 'isolatedSources', 'degradedSources']) {
+      if (hCat[key] !== undefined && validCount(hCat[key])) outCat[key] = hCat[key];
+    }
+    const outStatus = { catalog: outCat };
+    if (linkCheck) outStatus.linkCheck = linkCheck;
+    if (ruleset) outStatus.ruleset = ruleset;
+    const payload = { schemaVersion: 1, status: outStatus };
+    if (doc.deadUrls !== undefined) payload.deadUrls = doc.deadUrls.slice();
+    const rawMeta = {
+      linkMs: linkCheck ? Date.parse(linkCheck.lastSuccessAt) : null,
+      rulesetMs: ruleset ? Date.parse(ruleset.lastSuccessAt) : null,
+      checkedMs: hCheckedMs,
+    };
+    return { payload, meta: rawMeta };
+  }
+
+  function businessHealthPayload(statusDoc, deadLinksDoc) {
+    if (!isPlainObject(statusDoc)) return null;
+    const body = { status: statusDoc };
+    if (isPlainObject(deadLinksDoc) && Array.isArray(deadLinksDoc.deadUrls)) {
+      body.deadUrls = deadLinksDoc.deadUrls.slice();
+    }
+    // 深拷贝一次，确保调用方修改响应 JSON 不会污染已验证的 window.KolaCatalogFeed.files。
+    return JSON.parse(JSON.stringify(body));
+  }
+
   function createPublicCatalogAdapter(options = {}) {
     // baseUrl 只能由代码显式注入（测试/离线核验），绝不读取 location/query。
     const baseUrl = String(options.baseUrl || DIST_BASE_URL);
@@ -234,6 +344,8 @@
       throw Error('untrusted public catalog base URL');
     }
     const doFetch = options.fetchImpl || ((url, init) => root.fetch(url, init));
+    const defaultHealthTimeoutMs = Number.isFinite(options.healthTimeoutMs) && options.healthTimeoutMs > 0
+      ? options.healthTimeoutMs : DEFAULT_HEALTH_TIMEOUT_MS;
     const cryptoImpl = Object.hasOwn(options, 'crypto') ? options.crypto : (root.crypto || globalThis.crypto);
     const core = options.catalogCore || root.KolaCatalog;
     const cacheStore = options.cacheStore || (
@@ -241,6 +353,11 @@
     );
     let loadInflight = null;
     let lastEtag = '';
+    let lastLoadedSnapshot = null;
+    let healthInflight = null;
+    const healthCacheByVersion = new Map();
+    let healthConsecutiveFailures = 0;
+    let lastHealthDiagnostic = Object.freeze({ status: 'idle' });
 
     function trustedResponseUrl(resp) {
       if (!resp || typeof resp.arrayBuffer !== 'function') throw Error('invalid catalog fetch response');
@@ -506,6 +623,7 @@
           if (meta) Object.defineProperty(items, 'catalogMeta', { value: meta, configurable: true });
           // 只有带完整已验证 meta 的快照才落盘替换缓存，避免半份元数据污染离线回退。
           if (hasCompleteMeta(meta)) await writeCache(session, items, version, meta);
+          lastLoadedSnapshot = { version, meta };
           return { items, version, meta, stale: false, fromCache: false };
         } catch (err) {
           lastError = err;
@@ -548,7 +666,7 @@
         } catch (err) {
           if (!fallbackToCache) throw err;
           const cached = await readVerifiedCache();
-          if (cached) return cached;
+          if (cached) { lastLoadedSnapshot = { version: cached.version, meta: cached.meta }; return cached; }
           throw err;
         }
       })();
@@ -578,11 +696,146 @@
       return new (root.Response || globalThis.Response)(JSON.stringify(body), { status: 200, headers });
     }
 
+    // 独立健康通道：固定 URL、无凭据、ETag/304、超时与大小限制、版本关联与时间单调性。
+    // 内存缓存（不跨会话写 localStorage/IndexedDB），键为 snapshotVersion；仅当缓存属于当前业务代次时发送 If-None-Match。
+    function businessHealthContext(overrideFeed) {
+      const feed = overrideFeed !== undefined ? overrideFeed : root.KolaCatalogFeed;
+      const statusDoc = isPlainObject(feed?.files?.['status.json'])
+        ? feed.files['status.json']
+        : (isPlainObject(lastLoadedSnapshot?.meta?.['status.json']) ? lastLoadedSnapshot.meta['status.json'] : null);
+      const deadLinksDoc = isPlainObject(feed?.files?.['dead-links.json'])
+        ? feed.files['dead-links.json']
+        : (isPlainObject(lastLoadedSnapshot?.meta?.['dead-links.json']) ? lastLoadedSnapshot.meta['dead-links.json'] : null);
+      const snapshotVersion = feed?.version?.snapshotVersion || lastLoadedSnapshot?.version?.snapshotVersion ||
+        statusDoc?.catalog?.snapshotVersion || null;
+      return { snapshotVersion, statusDoc, deadLinksDoc };
+    }
+
+    function jsonHealthResponse(body, etag = '') {
+      const ResponseCtor = root.Response || globalThis.Response;
+      const headers = { 'Content-Type': 'application/json' };
+      if (etag) headers.ETag = etag;
+      return new ResponseCtor(JSON.stringify(body), { status: 200, headers });
+    }
+
+    function trustedHealthResponseUrl(resp) {
+      if (!resp || typeof resp.arrayBuffer !== 'function') throw Error('invalid health response');
+      if (resp.redirected === true) throw Error('health redirect rejected');
+      if (typeof resp.url === 'string' && resp.url) {
+        const parsed = new URL(resp.url);
+        if (parsed.origin !== TRUSTED_ORIGIN || parsed.protocol !== 'https:' ||
+            parsed.username || parsed.password ||
+            !parsed.pathname.startsWith(PUBLIC_CATALOG_HEALTH_PATH_PREFIX)) {
+          throw Error('untrusted health response url');
+        }
+      }
+    }
+
+    function rememberHealthCache(snapshotVersion, entry) {
+      if (healthCacheByVersion.has(snapshotVersion)) healthCacheByVersion.delete(snapshotVersion);
+      healthCacheByVersion.set(snapshotVersion, entry);
+      while (healthCacheByVersion.size > 4) {
+        healthCacheByVersion.delete(healthCacheByVersion.keys().next().value);
+      }
+    }
+
+    async function runHealthFetch(options) {
+      const ctx = businessHealthContext(options.feed);
+      // runHealthFetch 返回纯数据 { body, etag } | null；每次调用（含单飞并发调用方）各自构造独立 Response，
+      // 避免多个并发消费者重复读取同一 Response body 流。
+      const bizFallback = () => {
+        const body = businessHealthPayload(ctx.statusDoc, ctx.deadLinksDoc);
+        return body ? { body, etag: '' } : null;
+      };
+      const fallback = (reason) => {
+        healthConsecutiveFailures += 1;
+        const cached = healthCacheByVersion.get(ctx.snapshotVersion);
+        lastHealthDiagnostic = Object.freeze({ status: 'fallback', reason, snapshotVersion: ctx.snapshotVersion, cached: Boolean(cached), at: Date.now() });
+        return cached ? { body: cached.body, etag: cached.etag } : bizFallback();
+      };
+      // 业务快照尚未加载（无 snapshotVersion）时直接返回 null，不发起健康请求。
+      if (!ctx.snapshotVersion || typeof ctx.snapshotVersion !== 'string') {
+        lastHealthDiagnostic = Object.freeze({ status: 'no-business-snapshot', at: Date.now() });
+        return null;
+      }
+      const timeoutMs = Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
+        ? options.timeoutMs : defaultHealthTimeoutMs;
+
+      // 最多 2 次：首次携带当前代次缓存的 ETag；若收到 304 但本地无缓存正文，则不携带 ETag 重试一次。
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const cached = healthCacheByVersion.get(ctx.snapshotVersion) || null;
+        const etag = attempt === 0 ? cached?.etag || '' : '';
+        const ac = typeof AbortController === 'function' ? new AbortController()
+          : (typeof root.AbortController === 'function' ? new root.AbortController() : null);
+        const timer = ac ? setTimeout(() => { try { ac.abort(); } catch (_) {} }, timeoutMs) : null;
+        try {
+          const init = { mode: 'cors', credentials: 'omit', cache: 'no-cache', redirect: 'error' };
+          if (etag) init.headers = { 'If-None-Match': etag };
+          if (ac) init.signal = ac.signal;
+          const resp = await doFetch(PUBLIC_CATALOG_HEALTH_URL, init);
+          trustedHealthResponseUrl(resp);
+          if (resp.status === 304) {
+            if (timer) clearTimeout(timer);
+            if (cached) {
+              healthConsecutiveFailures = 0;
+              lastHealthDiagnostic = Object.freeze({ status: 'not-modified', snapshotVersion: ctx.snapshotVersion, at: Date.now() });
+              return { body: cached.body, etag: cached.etag || etag };
+            }
+            if (attempt === 0) continue; // 无缓存正文的 304：去掉 If-None-Match 重试一次
+            return fallback('304-without-cache');
+          }
+          if (!resp.ok || resp.status !== 200) return fallback('http-' + resp.status);
+          validateContentLength(resp.headers);
+          const buf = await resp.arrayBuffer();
+          if (!buf || buf.byteLength <= 0 || buf.byteLength > MAX_PUBLIC_HEALTH_BYTES) return fallback('size');
+          if (timer) clearTimeout(timer);
+          let parsed;
+          try { parsed = JSON.parse(new TextDecoder().decode(buf)); } catch (_) { return fallback('json'); }
+          const { payload, meta } = sanitizeHealthDoc(parsed, ctx.statusDoc);
+          if (payload.status.catalog.snapshotVersion !== ctx.snapshotVersion) return fallback('snapshot-mismatch');
+          const prev = cached?.meta;
+          if (prev) {
+            if (meta.linkMs !== null && prev.linkMs !== null && meta.linkMs < prev.linkMs) return fallback('linkCheck-out-of-order');
+            if (meta.rulesetMs !== null && prev.rulesetMs !== null && meta.rulesetMs < prev.rulesetMs) return fallback('ruleset-out-of-order');
+            if (meta.checkedMs < prev.checkedMs) return fallback('catalog-checked-out-of-order');
+          }
+          const nextEtag = String(resp.headers?.get?.('etag') || '').slice(0, 512);
+          rememberHealthCache(ctx.snapshotVersion, { body: payload, etag: nextEtag, meta });
+          healthConsecutiveFailures = 0;
+          lastHealthDiagnostic = Object.freeze({ status: 'ok', snapshotVersion: ctx.snapshotVersion, at: Date.now() });
+          return { body: payload, etag: nextEtag };
+        } catch (err) {
+          return fallback(/redirect|url/.test(String(err?.message || '')) ? 'redirect-or-url' : 'fetch-error');
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      }
+      return fallback('304-without-cache');
+    }
+
+    function fetchHealth(options = {}) {
+      if (healthInflight) {
+        return healthInflight.then(res => res ? jsonHealthResponse(res.body, res.etag) : null);
+      }
+      const run = Promise.resolve().then(() => runHealthFetch(options || {}))
+        .catch(() => {
+          const ctx = businessHealthContext(options.feed);
+          const body = businessHealthPayload(ctx.statusDoc, ctx.deadLinksDoc);
+          return body ? { body, etag: '' } : null;
+        });
+      healthInflight = run;
+      const clear = () => { if (healthInflight === run) healthInflight = null; };
+      run.then(clear, clear);
+      return run.then(res => res ? jsonHealthResponse(res.body, res.etag) : null);
+    }
+
     return Object.freeze({
       load,
       readCache: readVerifiedCache,
       openPinnedSession,
       fetchVersion,
+      fetchHealth,
+      getHealthState: () => ({ ...lastHealthDiagnostic, consecutiveFailures: healthConsecutiveFailures, cachedVersions: [...healthCacheByVersion.keys()] }),
       getLastEtag: () => lastEtag,
       cacheKey: PUBLIC_CACHE_KEY,
       cacheDb: PUBLIC_CACHE_DB,
@@ -591,6 +844,8 @@
 
   const api = Object.freeze({
     DIST_BASE_URL,
+    PUBLIC_CATALOG_HEALTH_URL,
+    MAX_PUBLIC_HEALTH_BYTES,
     PUBLIC_CACHE_DB,
     PUBLIC_CACHE_STORE,
     PUBLIC_CACHE_KEY,

@@ -6,6 +6,7 @@ import { startEntry } from './lib/legacy';
 import { routeTree } from './router';
 import { useAppStore } from './state/app';
 import { bindTelegramSession, initTelegram } from './telegram/adapter';
+import './styles/tailwind.css';
 import './styles/tokens.css';
 
 const bounce = startEntry();

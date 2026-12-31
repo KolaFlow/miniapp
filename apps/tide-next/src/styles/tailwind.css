@@ -1,0 +1,20 @@
+/* Tailwind v4：关闭 Preflight（不引入 preflight.css），避免全局重置覆盖现有 CSS Modules 与基础样式。
+   仅引入 theme（按需发射）与 utilities 层；未分层样式优先于 @layer，保证现样式不变。 */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+/* dark 变体绑定现有 data-color-scheme 属性，与 tokens.css / RootLayout 机制一致 */
+@custom-variant dark (&:where([data-color-scheme="dark"], [data-color-scheme="dark"] *));
+
+/* 通过 @theme 映射现有 --tn-* 令牌；值引用原 CSS 变量，深浅取值仍由 tokens.css light-dark() 单点控制 */
+@theme {
+  --color-tn-bg: var(--tn-bg);
+  --color-tn-fg: var(--tn-fg);
+  --color-tn-muted: var(--tn-muted);
+  --color-tn-card: var(--tn-card);
+  --color-tn-border: var(--tn-border);
+  --color-tn-accent: var(--tn-accent);
+  --color-tn-accent-fg: var(--tn-accent-fg);
+  --color-tn-danger: var(--tn-danger);
+  --radius-tn: var(--tn-radius);
+}

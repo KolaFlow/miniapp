@@ -1,20 +1,136 @@
 :root {
-  --tn-bg: light-dark(#f4f6f9, #0f151c);
-  --tn-fg: light-dark(#17222e, #e8eef5);
-  --tn-muted: light-dark(#5b6b7c, #93a4b8);
-  --tn-card: light-dark(#ffffff, #1a2330);
-  --tn-border: light-dark(#d8e0ea, #2c3a4c);
-  --tn-accent: light-dark(#0f6fde, #4c9aff);
-  --tn-accent-fg: light-dark(#ffffff, #0f151c);
-  --tn-danger: light-dark(#c2453d, #f2746b);
+  /* 品牌与基础色板（以签收原型 s3-batch2 为准） */
+  --tide-teal: #007069;
+  --tide-teal-hover: #005953;
+  --tide-teal-soft: #d8f0ec;
+  --tide-mint: #5ce0c4;
+  --tide-coral-static: #9a340a;
+  --tide-coral-soft-static: #fdece3;
+
+  /* 语义自适应令牌：由 data-color-scheme 单点驱动，兼容首帧内联脚本与 lightningcss */
+  --tide-canvas: #f4f6f9;
+  --tide-canvas-alt: #ecf3f5;
+  --tide-surface: #ffffff;
+  --tide-soft: #e1ecef;
+  --tide-ink: #0f242d;
+  --tide-muted: #49606c;
+  --tide-border: #d3e0e5;
+
+  --tide-brand: #007069;
+  --tide-brand-hover: #005953;
+  --tide-brand-active: #00443f;
+  --tide-brand-fg: #ffffff;
+  --tide-brand-soft: #d8f0ec;
+  --tide-brand-soft-hover: #c5e8e2;
+
+  --tide-coral: #9a340a;
+  --tide-coral-hover: #7f2a08;
+  --tide-coral-soft: #fdece3;
+  --tide-coral-soft-hover: #fbdcd0;
+  --tide-coral-solid-fg: #ffffff;
+
+  --tide-success: #0f6b4f;
+  --tide-success-hover: #0a533d;
+  --tide-success-soft: #e3f5ee;
+  --tide-warning: #8a4b00;
+  --tide-warning-hover: #6d3a00;
+  --tide-warning-soft: #fef3c7;
+  --tide-danger: #b42318;
+  --tide-danger-hover: #8f1b12;
+  --tide-danger-soft: #fdecec;
+  --tide-info: #1d4ed8;
+  --tide-info-hover: #1e40af;
+  --tide-info-soft: #e8f0fe;
+
+  --tide-focus: #007069;
+  --tide-disabled-bg: #e1ecef;
+  --tide-disabled-fg: #49606c;
+
+  /* 阴影（原版 A · direction-a-spatial.css） */
+  --elev-card: 0 2px 6px rgb(10 40 52 / 4.5%), 0 12px 28px -8px rgb(10 40 52 / 10%);
+  --elev-float: 0 6px 20px rgb(7 36 44 / 11%), inset 0 1px 0 rgb(255 255 255 / 85%);
+  --elev-specular: inset 0 1px 0 rgb(255 255 255 / 96%);
+
+  /* 字阶与间距令牌（rem 基准，随系统/根字号放大自适应） */
+  --tide-font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --tide-text-xs: 0.75rem;
+  --tide-text-sm: 0.875rem;
+  --tide-text-base: 1rem;
+  --tide-text-lg: 1.125rem;
+  --tide-text-xl: 1.25rem;
+  --tide-text-2xl: 1.5rem;
+  --tide-space-1: 0.25rem;
+  --tide-space-2: 0.5rem;
+  --tide-space-3: 0.75rem;
+  --tide-space-4: 1rem;
+  --tide-space-5: 1.25rem;
+  --tide-space-6: 1.5rem;
+  --tide-space-8: 2rem;
+
+  /* 缓动与动效时长（原版 A：0.18s cubic-bezier(0.22, 1, 0.36, 1)） */
+  --tide-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --tide-duration: 180ms;
+
+  /* --tn-* 兼容映射：既有 CSS Modules 引用保持不变 */
+  --tn-bg: var(--tide-canvas);
+  --tn-fg: var(--tide-ink);
+  --tn-muted: var(--tide-muted);
+  --tn-card: var(--tide-surface);
+  --tn-border: var(--tide-border);
+  --tn-accent: var(--tide-brand);
+  --tn-accent-fg: var(--tide-brand-fg);
+  --tn-danger: var(--tide-danger);
   --tn-radius: 12px;
   --tn-motion: 0.18s;
   --tn-z-modal: 50;
+
   color-scheme: light;
   accent-color: var(--tn-accent);
 }
 
 :root[data-color-scheme="dark"] {
+  --tide-canvas: #0f151c;
+  --tide-canvas-alt: #071118;
+  --tide-surface: #101f2a;
+  --tide-soft: #172a38;
+  --tide-ink: #eaf3f7;
+  --tide-muted: #98b0bf;
+  --tide-border: #2b3e4e;
+
+  --tide-brand: #5ce0c4;
+  --tide-brand-hover: #7ae8d1;
+  --tide-brand-active: #96f0dc;
+  --tide-brand-fg: #06211f;
+  --tide-brand-soft: rgb(92 224 196 / 16%);
+  --tide-brand-soft-hover: rgb(92 224 196 / 24%);
+
+  --tide-coral: #ff9d5c;
+  --tide-coral-hover: #ffb47e;
+  --tide-coral-soft: rgb(255 157 92 / 15%);
+  --tide-coral-soft-hover: rgb(255 157 92 / 24%);
+  --tide-coral-solid-fg: #231206;
+
+  --tide-success: #4ade80;
+  --tide-success-hover: #86efac;
+  --tide-success-soft: rgb(74 222 128 / 14%);
+  --tide-warning: #fbbf24;
+  --tide-warning-hover: #fcd34d;
+  --tide-warning-soft: rgb(251 191 36 / 14%);
+  --tide-danger: #f2746b;
+  --tide-danger-hover: #ff8f86;
+  --tide-danger-soft: rgb(242 116 107 / 15%);
+  --tide-info: #60a5fa;
+  --tide-info-hover: #93c5fd;
+  --tide-info-soft: rgb(96 165 250 / 15%);
+
+  --tide-focus: #5ce0c4;
+  --tide-disabled-bg: #172a38;
+  --tide-disabled-fg: #98b0bf;
+
+  --elev-card: 0 4px 12px rgb(0 0 0 / 32%), 0 14px 32px -10px rgb(0 0 0 / 44%);
+  --elev-float: 0 10px 28px rgb(0 0 0 / 50%), inset 0 1px 0 rgb(205 252 242 / 14%);
+  --elev-specular: inset 0 1px 0 rgb(205 252 242 / 11%);
+
   color-scheme: dark;
 }
 
@@ -26,11 +142,13 @@
 ::view-transition-old(tide-page),
 ::view-transition-new(tide-page) {
   animation-duration: var(--tn-motion);
+  animation-timing-function: var(--tide-ease);
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
     --tn-motion: 0s;
+    --tide-duration: 0ms;
   }
 
   ::view-transition-group(*),

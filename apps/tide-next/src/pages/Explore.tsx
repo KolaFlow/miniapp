@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { createLazyRoute, getRouteApi, Link, useRouterState } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { catalogIndexQueryOptions } from '../catalog';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
@@ -27,17 +27,33 @@ function ExplorePage() {
   const href = useRouterState({ select: (state) => state.location.href });
   const [keyword, setKeyword] = useState(search.kw ?? '');
   const [prevKw, setPrevKw] = useState(search.kw);
+  // 记录本组件刚发起、尚未落地到 search.kw 的目标 kw。
+  // TanStack Router 先更新浏览器 URL、再在视图转换/transition 回调中提交 React search，
+  // 落地时不能把用户此后继续输入的本地草稿重置回旧的 URL 快照。
+  const localNavKwRef = useRef<{ kw: string | undefined } | null>(null);
   if (prevKw !== search.kw) {
     setPrevKw(search.kw);
-    setKeyword(search.kw ?? '');
+    const localNav = localNavKwRef.current;
+    localNavKwRef.current = null;
+    if (!localNav || localNav.kw !== search.kw) {
+      setKeyword(search.kw ?? '');
+    }
   }
 
   const catalog = useQuery(catalogIndexQueryOptions);
 
   function setSearch(patch: Partial<ExploreSearch>) {
-    const next: ExploreSearch = { ...search, ...patch };
-    if (next.ch !== 'beta') next.day = undefined;
-    void navigate({ to: '/explore', search: next });
+    if ('kw' in patch) {
+      localNavKwRef.current = { kw: patch.kw };
+    }
+    void navigate({
+      to: '/explore',
+      search: (prev) => {
+        const next: ExploreSearch = { ...prev, ...patch };
+        if (next.ch !== 'beta') next.day = undefined;
+        return next;
+      },
+    });
   }
 
   return (

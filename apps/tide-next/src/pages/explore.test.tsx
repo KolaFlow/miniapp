@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fetchCatalogIndex } from '../catalog';
@@ -93,6 +93,67 @@ describe('发现页 URL 筛选参数', () => {
     await user.click(screen.getByRole('button', { name: '清除' }));
     expect(router.state.location.search).not.toHaveProperty('kw');
     expect(input).toHaveValue('');
+  });
+
+  it('清除导航延迟提交时保留新输入草稿与搜索按钮焦点，不被旧 URL 回写覆盖', async () => {
+    const user = userEvent.setup();
+    const router = renderExplore('/explore?kw=%E6%94%B6%E8%97%8F');
+    const input = await screen.findByRole('searchbox', { name: '搜索模块' });
+    const clearBtn = await screen.findByRole('button', { name: '清除' });
+    await waitFor(() => expect(router.state.status).toBe('idle'));
+
+    const queued: Array<() => Promise<void>> = [];
+    const vtSpy = vi
+      .spyOn(router, 'startViewTransition')
+      .mockImplementation((fn: () => Promise<void>) => {
+        return new Promise<void>((resolve, reject) => {
+          queued.push(async () => {
+            try {
+              await fn();
+              resolve();
+            } catch (error) {
+              reject(error);
+            }
+          });
+        });
+      });
+
+    const flushTransitions = async () => {
+      for (let tick = 0; tick < 20; tick++) {
+        await act(async () => {
+          const runs = queued.splice(0);
+          for (const run of runs) await run();
+          await Promise.resolve();
+        });
+        if (queued.length === 0 && router.state.status === 'idle') break;
+      }
+    };
+
+    try {
+      await user.click(clearBtn);
+      expect(input).toHaveValue('');
+
+      // 在清除导航的 React 提交落地前输入新草稿并聚焦提交按钮
+      await user.type(input, '夜航');
+      const submit = screen.getByRole('button', { name: '搜索' });
+      submit.focus();
+      expect(submit).toHaveFocus();
+
+      await flushTransitions();
+
+      await waitFor(() => expect(router.state.location.search).not.toHaveProperty('kw'));
+      expect(input).toHaveValue('夜航');
+      expect(submit).toBeEnabled();
+      expect(submit).toHaveFocus();
+
+      // 提交后关键词正常写入 URL（Space 键盘激活由 Playwright 双引擎用例覆盖）
+      await user.click(submit);
+      await flushTransitions();
+      await waitFor(() => expect(router.state.location.search).toMatchObject({ kw: '夜航' }));
+      expect(input).toHaveValue('夜航');
+    } finally {
+      vtSpy.mockRestore();
+    }
   });
 });
 

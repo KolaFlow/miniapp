@@ -381,7 +381,7 @@ export function createDemoServer({ root = DEFAULT_ROOT } = {}) {
       if (path.basename(filePath) === 'index.html') {
         const html = data.toString('utf8').replace(
           '<meta charset="UTF-8" />',
-          '<meta charset="UTF-8" />\n  <script>window.__KOLAFLOW_REMOTE_FALLBACK__ = false;</script>',
+          '<meta charset="UTF-8" />\n  <script>window.__KOLAFLOW_REMOTE_FALLBACK__ = false;window.__KOLAFLOW_LOCAL_DEMO__ = true;</script>',
         );
         data = Buffer.from(html, 'utf8');
         contentType = 'text/html; charset=utf-8';

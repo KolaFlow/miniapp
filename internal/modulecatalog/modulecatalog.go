@@ -886,6 +886,7 @@ const dataScriptName = "modules-data.js"
 
 var contentScriptAssets = []string{
 	"catalog-core.js",
+	"public-catalog-adapter.js",
 	"shelf.js",
 	"explore.js",
 	"console-live.js",

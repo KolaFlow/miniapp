@@ -316,6 +316,7 @@ func collectInputs(base string, surgeJSON []byte, extensions []string, releaseMe
 		"miniapp/catalog-updates.css",
 		"miniapp/console-live.js",
 		"miniapp/catalog-core.js",
+		"miniapp/public-catalog-adapter.js",
 		"miniapp/shelf.js",
 		"miniapp/explore.js",
 		"miniapp/catalog-updates.js",

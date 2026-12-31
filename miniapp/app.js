@@ -26,49 +26,22 @@
   })();
   const apiBase = qaSession?.apiBase || (!inTelegram && !window.__KOLAFLOW_QA_TOKEN__ && configuredBase) || pageOrigin;
 
-  // Pages 公开预览（#288 边界内）：只读公开 catalog 仓分片展示外部目录；自研内容与导入仍回 TG。
-  const PUBLIC_CATALOG_DIST = 'https://raw.githubusercontent.com/KolaFlow/catalog/main/catalog/dist/';
+  // Pages 公开预览（#288 边界内）：保留公开预览横幅与 TG 转交，但目录数据统一走 B1 公开适配器。
   const publicCatalogDemo = !inTelegram && !qaSession && !window.__KOLAFLOW_QA_TOKEN__ && (
     pageOrigin === 'https://kolaflow.github.io' || window.__KOLAFLOW_PUBLIC_CATALOG_DEMO__ === true
   );
-
-  async function fetchPublicCatalogListUrl(url) {
-    const indexPromise = () => fetch(PUBLIC_CATALOG_DIST + 'catalog-index.json', {
-      cache: 'no-cache', mode: 'cors', credentials: 'omit',
-    }).then(resp => {
-      if (!resp.ok) throw new Error('HTTP ' + resp.status);
-      return resp.json();
-    });
-    if (url === '/catalog/index') {
-      const doc = await indexPromise();
-      if (doc?.schemaVersion !== 1 || !Array.isArray(doc.shards)) throw new Error('invalid public index');
-      publicCatalogIndexDoc = doc;
-      return doc;
-    }
-    const match = /^\/catalog\/sources\/([a-z0-9][a-z0-9-]{0,47})(?:\?(.*))?$/.exec(url);
-    if (!match) throw new Error('unsupported public catalog url');
-    const partRaw = new URLSearchParams(match[2] || '').get('part');
-    const part = partRaw === null ? null : Number(partRaw);
-    if (part !== null && (!Number.isSafeInteger(part) || part < 1)) throw new Error('invalid part');
-    const index = publicCatalogIndexDoc || await indexPromise();
-    const entry = (index.shards || []).find(s =>
-      s && s.sourceType !== 'official' && s.sourceId === match[1] && (s.part ?? null) === part
+  // 本地合成演练（demo/server.mjs、显式 __KOLAFLOW_LOCAL_DEMO__ 或回环且禁用远端回退）保留后端 /catalog/* 合成路径。
+  const localSyntheticDemo = !qaSession && !window.__KOLAFLOW_QA_TOKEN__ && !publicCatalogDemo &&
+    window.__KOLAFLOW_PUBLIC_CATALOG_DEMO__ !== true && (
+      window.__KOLAFLOW_LOCAL_DEMO__ === true ||
+      (/^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?$/.test(pageOrigin) && window.__KOLAFLOW_REMOTE_FALLBACK__ === false)
     );
-    if (!entry || typeof entry.file !== 'string' || !/^catalog-[a-z0-9-]+\.json$/.test(entry.file)) {
-      throw new Error('missing public shard');
-    }
-    const resp = await fetch(PUBLIC_CATALOG_DIST + entry.file, {
-      cache: 'default', mode: 'cors', credentials: 'omit',
-    });
-    if (!resp.ok) throw new Error('HTTP ' + resp.status);
-    const bytes = await resp.arrayBuffer();
-    if (entry.sha256 && globalThis.crypto?.subtle) {
-      const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('');
-      if (hash !== String(entry.sha256).toLowerCase()) throw new Error('public shard digest mismatch');
-    }
-    return JSON.parse(new TextDecoder().decode(bytes));
-  }
-  let publicCatalogIndexDoc = null;
+  // 除本地合成演练与 QA 会话外，所有公开目录读取统一走 B1 Raw 适配器，绝不回退私有后端 /catalog/*。
+  const usePublicCatalog = !qaSession && !localSyntheticDemo;
+  const publicCatalogAdapter = usePublicCatalog && window.KolaPublicCatalog?.createPublicCatalogAdapter
+    ? window.KolaPublicCatalog.createPublicCatalogAdapter()
+    : null;
+  window.KolaPublicCatalogMode = usePublicCatalog;
 
   function publicBotBase() {
     const raw = typeof links?.bot === 'string' && links.bot.startsWith('https://t.me/') ? links.bot : '';
@@ -1955,11 +1928,12 @@
   let extCatalogVersion = null;
   let extCatalogETag = '';
   let extProbeRunning = false;
+  let extProbePromise = null;
   let extProbeDelay = 60000;
   let extProbeTimer;
   function scheduleCatalogProbe() {
     clearTimeout(extProbeTimer);
-    if(!document.hidden && !sessionExpired) extProbeTimer=setTimeout(probeCatalogVersion,extProbeDelay);
+    if(!document.hidden && (usePublicCatalog || !sessionExpired)) extProbeTimer=setTimeout(probeCatalogVersion,extProbeDelay);
   }
   function normalizeCatalogVersion(v) {
     if (!v || typeof v !== 'object') return null;
@@ -1977,22 +1951,29 @@
       x.generation === y.generation &&
       x.snapshotVersion === y.snapshotVersion);
   }
-  async function probeCatalogVersion() {
-    if(extProbeRunning||document.hidden||sessionExpired)return;
-    await identityReady;
-    if(extProbeRunning||document.hidden||sessionExpired)return;
-    if(identityState!=='member'&&identityState!=='nonmember'){scheduleCatalogProbe();return;}
+  function probeCatalogVersion() {
+    if (extProbePromise) return extProbePromise;
+    const p = runCatalogProbe().finally(() => { if (extProbePromise === p) extProbePromise = null; });
+    extProbePromise = p;
+    return p;
+  }
+  async function runCatalogProbe() {
+    if(extProbeRunning||document.hidden||(!usePublicCatalog&&sessionExpired))return;
+    if (!usePublicCatalog) await identityReady;
+    if(extProbeRunning||document.hidden||(!usePublicCatalog&&sessionExpired))return;
+    if(!usePublicCatalog && identityState!=='member'&&identityState!=='nonmember'){scheduleCatalogProbe();return;}
     extProbeRunning=true;
     const identity=takeIdentity();
+    const identityValid=()=>usePublicCatalog ? true : identityStillValid(identity);
     try{
       const headers=extCatalogETag?{'If-None-Match':extCatalogETag}:{};
       const r=await fetchCatalogVersion({cache:'no-cache',headers});
-      if(!r){extProbeDelay=60000;return;}
-      if(!identityStillValid(identity))return;
+      if(!r){extProbeDelay=Math.min(300000,extProbeDelay*2);return;}
+      if(!identityValid())return;
       if(r.status===304){extProbeDelay=60000;window.dispatchEvent(new Event("kolaflow:catalog-health-check"));return;}
       if(!r.ok)throw Error('version check '+r.status);
       const v=normalizeCatalogVersion(await r.json());
-      if(!identityStillValid(identity))return;
+      if(!identityValid())return;
       if(!v)throw Error('invalid catalog version');
       if(!sameCatalogVersion(v,extCatalogVersion)){
         await (extLoadPromise||loadExternal(true));
@@ -2008,18 +1989,30 @@
     }catch{extCatalogETag='';extProbeDelay=Math.min(300000,extProbeDelay*2);}
     finally{extProbeRunning=false;scheduleCatalogProbe();}
   }
-  // /catalog/version 只存在于有后端会话的 Worker API；纯静态托管或身份校验未通过时不发请求，避免静态模式 404。
+  // /catalog/version 只存在于有后端会话的 Worker API；公开模式只请求 Raw public-release.json。
   async function fetchCatalogStatus(path, baseOptions) {
     await identityReady;
     if (sessionExpired || (identityState !== 'member' && identityState !== 'nonmember')) return null;
     return fetch(apiBase + path, apiFetchOptions(baseOptions));
   }
-  const fetchCatalogVersion = options => fetchCatalogStatus('/catalog/version', options);
+  const fetchCatalogVersion = options => usePublicCatalog
+    ? (publicCatalogAdapter ? publicCatalogAdapter.fetchVersion(options) : Promise.resolve(null))
+    : fetchCatalogStatus('/catalog/version', options);
   window.KolaFetchCatalogVersion = fetchCatalogVersion;
-  window.KolaFetchCatalogHealth = () => fetchCatalogStatus('/catalog/health', { cache: 'no-cache' });
+  window.KolaFetchCatalogHealth = () => {
+    if (usePublicCatalog) {
+      // 公开模式绝不请求后端 /catalog/health；健康状态只来自已校验 meta bundle 的 status.json。
+      const statusDoc = window.KolaCatalogFeed?.files?.['status.json'];
+      if (!statusDoc || typeof statusDoc !== 'object') return Promise.resolve(null);
+      return Promise.resolve(new Response(JSON.stringify({ status: statusDoc }), {
+        status: 200, headers: { 'Content-Type': 'application/json' },
+      }));
+    }
+    return fetchCatalogStatus('/catalog/health', { cache: 'no-cache' });
+  };
   window.KolaCatalogProbe = {
     run: () => probeCatalogVersion(),
-    state: () => ({ version: extCatalogVersion, delay: extProbeDelay, etag: extCatalogETag }),
+    state: () => ({ version: extCatalogVersion, delay: extProbeDelay, etag: extCatalogETag, public: usePublicCatalog }),
   };
   document.addEventListener('visibilitychange',()=>{
     clearTimeout(extProbeTimer);
@@ -2028,6 +2021,11 @@
   window.addEventListener('pageshow',(ev)=>{if(ev?.persisted)void probeCatalogVersion();});
   window.addEventListener('kolaflow:identity-change',(ev)=>{
     if(ev?.detail?.initial)return;
+    if (usePublicCatalog) {
+      // 公开快照不随身份改变，仅使旧 epoch 的在途回调失效并继续做版本探测。
+      extLoadRequest++;
+      return;
+    }
     extCatalogETag='';extCatalogVersion=null;window.KolaCatalogFeed=null;
     syncModuleIconsFromFeed(null);
     void probeCatalogVersion();
@@ -3393,8 +3391,11 @@
     const wasLoaded = extLoaded;
     const snapshot = takeIdentity();
     const initialIdentity = !snapshot.uid && snapshot.request <= 1;
-    const externalIdentityValid = () => publicCatalogDemo
-      ? !sessionExpired
+    const externalIdentityValid = () => usePublicCatalog
+      ? (!sessionExpired && (identityStillValid(snapshot) || Boolean(
+          initialIdentity && identityRequest <= 1 &&
+          (ownerEpoch === snapshot.epoch || ownerEpoch === snapshot.epoch + 1)
+        )))
       : (identityStillValid(snapshot) || Boolean(
           initialIdentity && !sessionExpired && identityRequest <= 1 &&
           (ownerEpoch === snapshot.epoch || ownerEpoch === snapshot.epoch + 1)
@@ -3403,15 +3404,6 @@
     const promise = (async () => {
       const fetchList = async (url, expectedDigest) => {
         if (request !== extLoadRequest || !externalIdentityValid()) throw Error('stale request');
-        if (publicCatalogDemo) {
-          const parsed = await fetchPublicCatalogListUrl(url);
-          if (!externalIdentityValid()) {
-            const err = new Error('stale-identity');
-            err.staleIdentity = true;
-            throw err;
-          }
-          return parsed;
-        }
         const resp = await fetch(apiBase + url, apiFetchOptions({ cache: expectedDigest ? 'default' : 'no-store' }));
         if (request !== extLoadRequest || !externalIdentityValid()) {
           const err = new Error('stale-identity');
@@ -3438,7 +3430,7 @@
         }
         return parsed;
       };
-      if (!extLoaded) {
+      if (!usePublicCatalog && !extLoaded) {
         const cached = extCacheGet();
         if (cached) {
           extAll = normalizeExternalModules(cached);
@@ -3493,6 +3485,37 @@
         }
       }
       try {
+        if (usePublicCatalog) {
+          if (!publicCatalogAdapter) throw new Error('public catalog adapter unavailable');
+          const result = await publicCatalogAdapter.load();
+          if (request !== extLoadRequest || !externalIdentityValid()) return extAll;
+          extSnapshotStale = Boolean(result.stale);
+          extAll = result.items;
+          extCatalogVersion = result.version || null;
+          if (result.meta) {
+            window.KolaCatalogFeed = { version: extCatalogVersion, files: result.meta, ...(result.stale ? { stale: true } : {}) };
+            syncModuleIconsFromFeed(window.KolaCatalogFeed);
+            window.dispatchEvent(new Event('kolaflow:catalog-update'));
+          } else if (window.KolaCatalogFeed) {
+            window.KolaCatalogFeed = { ...window.KolaCatalogFeed, stale: true };
+            syncModuleIconsFromFeed(window.KolaCatalogFeed);
+            window.dispatchEvent(new Event('kolaflow:catalog-update'));
+          }
+          if(extDetailEl.open && extDetailModule){
+            const updated=extAll.find(item=>item.id===extDetailModule.id);
+            if(!updated||JSON.stringify(updated)!==JSON.stringify(extDetailModule))closeExtDetail();
+          }
+          scheduleCatalogProbe();
+          extLoaded = true;
+          extLoadFailed = false;
+          fillExtFilters();
+          validateExtSelection();
+          renderExternal();
+          syncExternalGrouping();
+          renderExplore();
+          renderSyncStatusBar();
+          return extAll;
+        }
         let list;
         for(let attempt=0;attempt<2;attempt++){
           try{list=await window.KolaCatalog.loadCatalog(fetchList);break;}
@@ -3534,22 +3557,28 @@
         renderSyncStatusBar();
       } catch (err) {
         if (request !== extLoadRequest || !externalIdentityValid() || err?.staleIdentity) return extAll;
-        if (err?.sessionExpired || sessionExpired) return extAll;
+        if (!usePublicCatalog && (err?.sessionExpired || sessionExpired)) return extAll;
         if (extLoaded && extAll.length) {
           // 有快照兜底：列表继续可用，并保留已加载数量与离线提示。
           extSnapshotStale = true;
+          if (usePublicCatalog && window.KolaCatalogFeed) {
+            window.KolaCatalogFeed = { ...window.KolaCatalogFeed, stale: true };
+            window.dispatchEvent(new Event('kolaflow:catalog-update'));
+          }
           syncExtPageStatus();
           syncExternalGrouping();
           renderExplore();
           renderSyncStatusBar();
         } else {
-          // 目录失败且无缓存：明确错误态 + 重试，不能说成「没有匹配的模块」。
+          // 目录失败且无缓存：明确错误态 + 重试，绝不回退私有后端 /catalog/*。
           extLoaded = false;
           extLoadFailed = true;
           extAll = [];
           extMoreEl.hidden = true;
-          extMetaEl.textContent = '模块索引加载失败';
-          extListEl.innerHTML = errorState('模块索引加载失败，请检查网络后重试', 'data-ext-retry', '重新加载');
+          extMetaEl.textContent = usePublicCatalog ? '公开目录加载失败' : '模块索引加载失败';
+          extListEl.innerHTML = usePublicCatalog
+            ? errorState('公开目录加载失败，请检查网络后重试', 'data-ext-retry', '重新加载')
+            : errorState('模块索引加载失败，请检查网络后重试', 'data-ext-retry', '重新加载');
           syncExternalGrouping();
           renderExplore();
           renderSyncStatusBar();

@@ -11,6 +11,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 const sources = {
   core: fs.readFileSync(path.join(root, 'miniapp/catalog-core.js'), 'utf8'),
+  adapter: fs.readFileSync(path.join(root, 'miniapp/public-catalog-adapter.js'), 'utf8'),
   app: fs.readFileSync(path.join(root, 'miniapp/app.js'), 'utf8'),
   updates: fs.readFileSync(path.join(root, 'miniapp/catalog-updates.js'), 'utf8'),
 };
@@ -204,8 +205,9 @@ function createMemoryIndexedDB(initial = new Map()) {
   };
 }
 
-function createHarness({ routes = {}, apiBase = '', qaToken = '', uid = 'userA', pageOrigin = 'https://app.test', telegramUid = '', indexedDB = undefined, modules = undefined } = {}) {
+function createHarness({ routes = {}, apiBase = '', qaToken = '', uid = 'userA', pageOrigin = 'https://app.test', telegramUid = '', indexedDB = undefined, modules = undefined, localDemo = true } = {}) {
   const els = new Map();
+  const docListeners = {};
   const document = {
     readyState: 'loading',
     hidden: false,
@@ -219,7 +221,7 @@ function createHarness({ routes = {}, apiBase = '', qaToken = '', uid = 'userA',
     querySelectorAll: () => [],
     createElement: (t) => makeEl(t),
     createTextNode: (s) => ({ textContent: s }),
-    addEventListener: noop,
+    addEventListener: (type, fn) => { (docListeners[type] ||= []).push(fn); },
     removeEventListener: noop,
     execCommand: () => true,
   };
@@ -273,6 +275,7 @@ function createHarness({ routes = {}, apiBase = '', qaToken = '', uid = 'userA',
     cancelAnimationFrame: noop,
     location: { origin: pageOrigin, href: pageOrigin + '/', search: '', pathname: '/', hash: '' },
     document,
+    __KOLAFLOW_LOCAL_DEMO__: localDemo,
     localStorage: {
       getItem: (k) => (storage.has(k) ? storage.get(k) : null),
       setItem: (k, v) => storage.set(k, String(v)),
@@ -313,6 +316,7 @@ function createHarness({ routes = {}, apiBase = '', qaToken = '', uid = 'userA',
   vm.createContext(sandbox);
   if (modules) sandbox.MODULES = modules;
   vm.runInContext(sources.core, sandbox, { filename: 'catalog-core.js' });
+  vm.runInContext(sources.adapter, sandbox, { filename: 'public-catalog-adapter.js' });
   vm.runInContext(sources.app, sandbox, { filename: 'app.js' });
   // 隔离 shelf 依赖，只保留可控的已验证身份。
   const appShelf = sandbox.KolaFlowShelf;
@@ -328,6 +332,7 @@ function createHarness({ routes = {}, apiBase = '', qaToken = '', uid = 'userA',
     els,
     setUid: (u) => { currentUid = u; },
     emit: (type, detail) => sandbox.dispatchEvent(new sandbox.CustomEvent(type, { detail })),
+    emitDoc: (type) => { for (const fn of docListeners[type] || []) fn({ type }); },
   };
 }
 
@@ -1149,4 +1154,178 @@ test('feed 事件过滤后为空（如全为 removed）时同样回退内置列�
 
   assert.ok(list.innerHTML.includes('BuiltInAlpha'));
   assert.equal(list.getAttribute('aria-busy'), null);
+});
+
+// ==================== B2 公开目录统一适配器：app.js 集成边界 ====================
+import { buildSyntheticB1Files, pinManifestFiles, createRawMock, toBytes } from './helpers/public-catalog-fixture.mjs';
+
+function publicRawRoutes(raw) {
+  const routes = { '/me': () => response({ uid: '123456', whitelisted: true }) };
+  const sync = () => {
+    for (const name of raw.files.keys()) {
+      routes['/KolaFlow/catalog/main/catalog/dist/' + name] = (rec) => raw.fetchImpl(rec.url, rec.opts);
+    }
+  };
+  sync();
+  return { routes, sync };
+}
+
+const backendCatalogCalls = (h) => h.fetchCalls.filter((c) =>
+  c.pathname.startsWith('/catalog/') && c.origin !== 'https://raw.githubusercontent.com');
+
+test('公开模式（非 demo/QA）：目录、版本、健康检查全部直读 Raw 适配器，0 后端 /catalog/*，不碰 ext:catalog:v4/v5 缓存', async () => {
+  const raw = createRawMock(buildSyntheticB1Files());
+  const { routes } = publicRawRoutes(raw);
+  const h = createHarness({ routes, localDemo: false, pageOrigin: 'https://web.example.com' });
+  assert.equal(h.window.KolaPublicCatalogMode, true);
+  const items = await h.window.KolaEnsureExternal();
+  assert.equal(items.length, 2);
+  assert.equal(h.window.KolaCatalogProbe.state().version.manifestDigest.length, 64);
+  assert.ok(h.window.KolaCatalogFeed?.files?.['status.json']);
+  assert.equal(h.window.localStorage.getItem('ext:catalog:v4'), null);
+  assert.equal(h.window.localStorage.getItem('ext:catalog:v5'), null);
+
+  // KolaFetchCatalogHealth 只返回已验证 status.json，不发 /catalog/health。
+  const beforeCount = h.fetchCalls.length;
+  const healthResp = await h.window.KolaFetchCatalogHealth();
+  assert.equal(healthResp.ok, true);
+  const health = await healthResp.json();
+  assert.equal(health.status.catalog.lastCheckedAt, '2026-12-30T00:00:00Z');
+  assert.equal(h.fetchCalls.length, beforeCount, '健康检查不得发起网络请求');
+
+  const vResp = await h.window.KolaFetchCatalogVersion({ cache: 'no-cache' });
+  assert.equal(vResp.ok, true);
+  const v = await vResp.json();
+  assert.equal(v.manifestDigest, h.window.KolaCatalogProbe.state().version.manifestDigest);
+
+  assert.equal(backendCatalogCalls(h).length, 0);
+  const rawCalls = h.fetchCalls.filter((c) => c.origin === 'https://raw.githubusercontent.com');
+  assert.ok(rawCalls.length >= 8);
+  for (const rc of rawCalls) {
+    assert.equal(rc.opts.credentials, 'omit');
+    assert.equal(rc.opts.mode, 'cors');
+    assert.equal(rc.opts.redirect, 'error');
+    assert.equal(new Headers(rc.opts.headers || {}).get('Authorization'), null);
+    if (new URL(rc.url).pathname.endsWith('/public-release.json')) assert.equal(rc.opts.cache, 'no-cache');
+  }
+});
+
+test('公开模式首次离线且无缓存：明确错误与重试入口、0 后端 /catalog/*；网络恢复后重试成功；有缓存离线时标 stale', async () => {
+  const raw = createRawMock(buildSyntheticB1Files());
+  const { routes } = publicRawRoutes(raw);
+  raw.state.offline = true;
+  const h = createHarness({ routes, localDemo: false, pageOrigin: 'https://web.example.com' });
+  await h.window.KolaEnsureExternal();
+  const listHtml = h.els.get('ext-list').innerHTML;
+  assert.ok(listHtml.includes('公开目录加载失败，请检查网络后重试'), listHtml);
+  assert.ok(listHtml.includes('data-ext-retry'));
+  assert.equal(backendCatalogCalls(h).length, 0);
+
+  raw.state.offline = false;
+  await h.window.KolaEnsureExternal(); // KolaEnsureExternal -> loadExternal(true)
+  assert.ok(!h.els.get('ext-list').innerHTML.includes('公开目录加载失败'));
+  assert.ok(h.window.KolaCatalogFeed?.version?.manifestDigest);
+
+  // 再模拟断网重载：使用已验证缓存或内存快照并标记 stale，绝不回退后端。
+  raw.state.offline = true;
+  await h.window.KolaEnsureExternal();
+  assert.ok(h.window.KolaCatalogFeed?.version?.manifestDigest);
+  assert.equal(backendCatalogCalls(h).length, 0);
+});
+
+test('公开探测：ETag 304 派发 health-check 事件、退避 60s→300s、并发单飞、后台暂停与前台 visibilitychange 立即恢复、新代次原子切换', async () => {
+  const files = buildSyntheticB1Files();
+  const raw = createRawMock(files, { etag: '"v1-etag"' });
+  const { routes, sync } = publicRawRoutes(raw);
+  const h = createHarness({ routes, localDemo: false, pageOrigin: 'https://web.example.com' });
+  let healthChecks = 0;
+  h.window.addEventListener('kolaflow:catalog-health-check', () => { healthChecks += 1; });
+  await h.window.KolaEnsureExternal();
+
+  // 首次 probe 建立 ETag，随后三次并发 probe 单飞且命中 304。
+  await h.window.KolaCatalogProbe.run();
+  const p1 = h.window.KolaCatalogProbe.run();
+  const p2 = h.window.KolaCatalogProbe.run();
+  const p3 = h.window.KolaCatalogProbe.run();
+  assert.equal(p1, p2);
+  assert.equal(p2, p3);
+  await Promise.all([p1, p2, p3]);
+  assert.equal(healthChecks, 1, '304 应派发 kolaflow:catalog-health-check');
+  assert.equal(h.window.KolaCatalogProbe.state().delay, 60000);
+
+  // 连续失败按 60s→120s→240s 退避（最多 300s），恢复后重置 60s。
+  raw.state.offline = true;
+  await h.window.KolaCatalogProbe.run();
+  assert.equal(h.window.KolaCatalogProbe.state().delay, 120000);
+  await h.window.KolaCatalogProbe.run();
+  assert.equal(h.window.KolaCatalogProbe.state().delay, 240000);
+  await h.window.KolaCatalogProbe.run();
+  assert.equal(h.window.KolaCatalogProbe.state().delay, 300000);
+  raw.state.offline = false;
+  await h.window.KolaCatalogProbe.run();
+  assert.equal(h.window.KolaCatalogProbe.state().delay, 60000);
+
+  // 后台暂停：hidden 时不发探测；visibilitychange 恢复可见时立即触发一次探测。
+  h.document.hidden = true;
+  const ptrCountBefore = raw.state.requests.filter((r) => r.fileName === 'public-release.json').length;
+  await h.window.KolaCatalogProbe.run();
+  assert.equal(raw.state.requests.filter((r) => r.fileName === 'public-release.json').length, ptrCountBefore);
+  h.document.hidden = false;
+  h.emitDoc('visibilitychange');
+  // 等待微任务与异步网络完成。
+  for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 5));
+  assert.ok(raw.state.requests.filter((r) => r.fileName === 'public-release.json').length > ptrCountBefore);
+
+  // 跨页元数据更新：修改 meta bundle 中的 status/changelog，重新固定 manifest 与指针，新代次经 probe 原子切换。
+  const mb = JSON.parse(raw.files.get('catalog-meta-bundle.json').toString('utf8'));
+  mb.files['status.json'] = { catalog: { lastCheckedAt: '2026-12-31T13:00:00Z' } };
+  mb.files['changelog.json'] = { events: [{ type: 'added', id: 'src-b:beta', name: '跨页新事件Beta', sourceId: 'src-b', timestamp: '2026-12-31T13:00:00Z' }] };
+  raw.files.set('catalog-meta-bundle.json', toBytes(mb));
+  const idx = JSON.parse(raw.files.get('catalog-index.json').toString('utf8'));
+  idx.metaBundleSha256 = sha256hex(toBytes(mb));
+  raw.files.set('catalog-index.json', toBytes(idx));
+  pinManifestFiles(raw.files, { snapshotVersion: 'snap-syn-2' });
+  raw.state.etag = '"v2-etag"';
+  sync();
+  await h.window.KolaCatalogProbe.run();
+  assert.equal(h.window.KolaCatalogProbe.state().version.snapshotVersion, 'snap-syn-2');
+  assert.equal(h.window.KolaCatalogFeed.files['status.json'].catalog.lastCheckedAt, '2026-12-31T13:00:00Z');
+  assert.equal(h.window.KolaCatalogFeed.files['changelog.json'].events[0].name, '跨页新事件Beta');
+  // 公开模式绝不单独拉取未经 manifest 校验的 Raw status.json / changelog.json。
+  assert.ok(!raw.state.requests.some((r) => r.fileName === 'status.json' || r.fileName === 'changelog.json'));
+  assert.equal(backendCatalogCalls(h).length, 0);
+});
+
+test('公开模式身份切换：旧 epoch 在途加载不会覆盖状态，公开请求不携带 Authorization/Cookie/TG initData', async () => {
+  const raw = createRawMock(buildSyntheticB1Files());
+  let releaseGate;
+  const gate = new Promise((r) => { releaseGate = r; });
+  let blockBundle = true;
+  raw.state.onRequest = async ({ fileName }) => {
+    if (fileName === 'catalog-bundle.json' && blockBundle) {
+      await gate;
+      return null;
+    }
+    return null;
+  };
+  const { routes } = publicRawRoutes(raw);
+  const h = createHarness({ routes, localDemo: false, pageOrigin: 'https://web.example.com' });
+  const loadP = h.window.KolaEnsureExternal();
+  // 等待首个会话开始并阻塞在 bundle。
+  for (let i = 0; i < 50 && !raw.state.requests.some((r) => r.fileName === 'catalog-bundle.json'); i++) {
+    await new Promise((r) => setTimeout(r, 5));
+  }
+  assert.ok(raw.state.requests.some((r) => r.fileName === 'catalog-bundle.json'));
+  // 身份切换（非 initial）使旧 epoch 请求失效。
+  h.emit('kolaflow:identity-change', { uid: '999888', initial: false });
+  blockBundle = false;
+  releaseGate();
+  await loadP;
+  for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 5));
+  for (const rc of h.fetchCalls.filter((c) => c.origin === 'https://raw.githubusercontent.com')) {
+    assert.equal(rc.opts.credentials, 'omit');
+    assert.equal(new Headers(rc.opts.headers || {}).get('Authorization'), null);
+    assert.ok(!rc.url.includes('initData'));
+  }
+  assert.equal(backendCatalogCalls(h).length, 0);
 });

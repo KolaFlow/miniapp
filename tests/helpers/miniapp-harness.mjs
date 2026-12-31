@@ -73,7 +73,7 @@ export function runMiniApp(options = {}) {
     fetchApi,
     externalDeferred = false,
   } = options;
-  const scriptOrder = ['catalog-core.js', 'shelf.js', 'explore.js', 'app.js'];
+  const scriptOrder = ['catalog-core.js', 'public-catalog-adapter.js', 'shelf.js', 'explore.js', 'app.js'];
   const src = scriptOrder.map((file) => fs.readFileSync(path.join(miniappDir, file), 'utf8')).join('\n;\n');
 
   const byId = {};
@@ -334,6 +334,10 @@ export function runMiniApp(options = {}) {
     MODULES_BUILD: 'synthetic-build',
     LINKS: links,
     INSTALL_BASE: installBase,
+    __KOLAFLOW_LOCAL_DEMO__: options.localDemo ?? true,
+    crypto: options.crypto || globalThis.crypto,
+    Response: globalThis.Response,
+    Headers: globalThis.Headers,
     history,
     localStorage: {
       get length() { return prefs.size; },
@@ -382,6 +386,8 @@ export function runMiniApp(options = {}) {
     },
   };
   const deferredCatalog = [];
+  if (options.indexedDB) global.indexedDB = options.indexedDB;
+  if (options.remoteFallback !== undefined) global.__KOLAFLOW_REMOTE_FALLBACK__ = options.remoteFallback;
   global.window = global;
   document.getElementById('session-expired').hidden = true;
   const keys = Object.keys(global);

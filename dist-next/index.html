@@ -6,11 +6,33 @@
     <meta name="color-scheme" content="light dark" />
     <title>Tide Next</title>
     <script src="./telegram-web-app.js"></script>
-    <script type="module" crossorigin src="./assets/index-Dqt4DN7R.js"></script>
+    <script>
+      (() => {
+        try {
+          const hash = window.location.hash || '';
+          const tgLaunch =
+            hash.indexOf('tgWebAppData=') !== -1 || hash.indexOf('tgWebAppPlatform=') !== -1;
+          let scheme = null;
+          if (tgLaunch) {
+            const wa = window.Telegram?.WebApp;
+            if (wa?.colorScheme === 'dark' || wa?.colorScheme === 'light') {
+              scheme = wa.colorScheme;
+            }
+          }
+          if (!scheme) {
+            scheme = window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          }
+          document.documentElement.dataset.colorScheme = scheme;
+        } catch {
+          // 内联脚本异常不阻塞应用启动，RootLayout 挂载后按 session.colorScheme 兜底
+        }
+      })();
+    </script>
+    <script type="module" crossorigin src="./assets/index-DvTtTb7H.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-BLXQ4ufn.js">
     <link rel="modulepreload" crossorigin href="./assets/vendor-tanstack-DJbsIWDJ.js">
     <link rel="modulepreload" crossorigin href="./assets/vendor-zod-De-M7qrb.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-DZMH8vR8.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-DCJyAZAZ.css">
   </head>
   <body>
     <div id="root"></div>

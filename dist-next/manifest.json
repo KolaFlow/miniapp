@@ -7,13 +7,13 @@
       "bytes": 1247,
       "gzipBytes": 583
     },
-    "assets/About-DyyrZug6.js": {
-      "sha256": "cd5789a69a31d0aa731d85d0596d9800c99339c3540c37c38eccef3fe4fda050",
+    "assets/About-Dm29cBVv.js": {
+      "sha256": "029d6e5d6d9f6626365e0eb84ee171f04d8eff3012fb0c1da11c47ebcc3fe859",
       "bytes": 58288,
-      "gzipBytes": 19501
+      "gzipBytes": 19500
     },
-    "assets/Explore-B_0fLmHr.js": {
-      "sha256": "1e99189dcfddc66b2cb64bc908e016ccea41dfca1a41b0f254daba5f89640263",
+    "assets/Explore-C4_Y1Mz0.js": {
+      "sha256": "f951f26989ea72d4b37fe412a22000dde365c032a1736d199f90bcebf27c8f56",
       "bytes": 8247,
       "gzipBytes": 2777
     },
@@ -22,15 +22,15 @@
       "bytes": 719,
       "gzipBytes": 354
     },
-    "assets/index-DZMH8vR8.css": {
-      "sha256": "35fcff7236d4d9ee5a81bc0c7081cd54cd7b2d1712e7a8d4ad2fa61c895a37c1",
-      "bytes": 4632,
-      "gzipBytes": 1408
+    "assets/index-DCJyAZAZ.css": {
+      "sha256": "ce5aebd7ec98a4064cc2073e134737e47d89d5699b9d81f02435ecb1c85c83a2",
+      "bytes": 7362,
+      "gzipBytes": 2052
     },
-    "assets/index-Dqt4DN7R.js": {
-      "sha256": "6bed8fdfa5e73653729ce51f27b4a0bd57bdd3fc4b09bede97179e42d80becce",
+    "assets/index-DvTtTb7H.js": {
+      "sha256": "58714db376b22898cb6d32fdb1f4af7e8f81dc85c339e1a3f9b1ceaa5b7ede91",
       "bytes": 277946,
-      "gzipBytes": 87571
+      "gzipBytes": 87573
     },
     "assets/rolldown-runtime-BLXQ4ufn.js": {
       "sha256": "a48dc314a578fa826f7bf2a99d74dd7a1459021e1a723eaf44bf290ec0e676d6",
@@ -53,9 +53,9 @@
       "gzipBytes": 37878
     },
     "index.html": {
-      "sha256": "3008c2d1b6b0166876782092c54a56b2a29ddfb36a15b92c716816c23549895c",
-      "bytes": 779,
-      "gzipBytes": 386
+      "sha256": "c832efcc8de96cf79de57f8f20ea24e2ae023d7c3fe96aa1de7e39f24678bfce",
+      "bytes": 1601,
+      "gzipBytes": 766
     },
     "telegram-web-app.js": {
       "sha256": "baa788a6f686f4238db1b82ce8e76470930af7411b18b521ebb95a2c1480a267",

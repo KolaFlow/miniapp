@@ -9,8 +9,8 @@
     },
     {
       "path": "miniapp/index.html",
-      "sha256": "679553babd1b0fa46491557bafec78536ff93eab84a9dac765b1d5d4857f2889",
-      "bytes": 24576
+      "sha256": "6566570d5db6a88cffc58cf33182fd52ee4ac9026171cecc61d8fb1b3431838a",
+      "bytes": 24649
     },
     {
       "path": "miniapp/module-catalog.json",
@@ -71,13 +71,13 @@
     },
     {
       "path": "internal/artifact/artifact.go",
-      "sha256": "7a2541055e454db1e90caee5d793cab0eaa01e466f81d44c04cd27bd27d02f28",
-      "bytes": 14940
+      "sha256": "dfa554f18ae130ea99981e9a6ff434b3c09c177d9e6ad827e9776eb5382e69cf",
+      "bytes": 14979
     },
     {
       "path": "internal/artifact/index.template.html",
-      "sha256": "9ba070fe6f049bf4c3b766c86d77aff41f38fc3fd6b241507c105eec1353f21b",
-      "bytes": 24388
+      "sha256": "b1bec6953b4c38bc76b85e5beb5810923ab80faf23f9c28dbb09a0d7770a7fd8",
+      "bytes": 24446
     },
     {
       "path": "internal/artifact/schema.go",
@@ -86,8 +86,8 @@
     },
     {
       "path": "internal/modulecatalog/modulecatalog.go",
-      "sha256": "677222085f787bd688c42507ea63ccd52f7ef71b2a841245fda48a5986cb5835",
-      "bytes": 46070
+      "sha256": "a013c508cfdd1c49ad32a573789422453af3a013367ea09e77da6b4137920ebb",
+      "bytes": 46100
     },
     {
       "path": "internal/modulecatalog/tabler.template.css",
@@ -106,8 +106,8 @@
     },
     {
       "path": "miniapp/app.js",
-      "sha256": "f9cfe772ae5c5df8afd85914d2b95e62a73c3583255f6a0723ef1ff1735110fd",
-      "bytes": 361977
+      "sha256": "59ac74a99a55e61d4d94e8f6aea5dc461af220a926a5c6f2229bbede44375278",
+      "bytes": 363953
     },
     {
       "path": "miniapp/catalog-core.js",
@@ -121,8 +121,8 @@
     },
     {
       "path": "miniapp/catalog-updates.js",
-      "sha256": "7325895dd1d9395c40a96b50ce4ae3e8a4940ec4d5d6c012ff41c87e4cda62f2",
-      "bytes": 43110
+      "sha256": "4eef9a89e8cd28de659f79fcad1e4b37d11429a2fc2c7a43a88dc95680e6a460",
+      "bytes": 43778
     },
     {
       "path": "miniapp/console-live.js",
@@ -143,6 +143,11 @@
       "path": "miniapp/links.json",
       "sha256": "13e760c5731ce2dcc97ca79ae3ddd0c4e64c5adcf6e6ce16b7ca3b9f2e833c8c",
       "bytes": 111
+    },
+    {
+      "path": "miniapp/public-catalog-adapter.js",
+      "sha256": "165516c2ce3020ab235a6816515f003c6f3d12230b6b16287d8f3ebf2cd1f5a1",
+      "bytes": 27062
     },
     {
       "path": "miniapp/shelf.css",

@@ -6,6 +6,32 @@
     <meta name="color-scheme" content="light dark" />
     <title>Tide Next</title>
     <script src="./telegram-web-app.js"></script>
+    <script>
+      (() => {
+        try {
+          const params = window.Telegram?.WebView?.initParams;
+          const tgSession =
+            params &&
+            typeof params.tgWebAppPlatform === 'string' &&
+            params.tgWebAppPlatform.length > 0 &&
+            typeof params.tgWebAppVersion === 'string' &&
+            params.tgWebAppVersion.length > 0;
+          let scheme = null;
+          if (tgSession) {
+            const wa = window.Telegram?.WebApp;
+            if (wa?.colorScheme === 'dark' || wa?.colorScheme === 'light') {
+              scheme = wa.colorScheme;
+            }
+          }
+          if (!scheme) {
+            scheme = window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          }
+          document.documentElement.dataset.colorScheme = scheme;
+        } catch {
+          // 内联脚本异常不阻塞应用启动，RootLayout 挂载后按 session.colorScheme 兜底
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

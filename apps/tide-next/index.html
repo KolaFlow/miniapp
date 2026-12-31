@@ -9,11 +9,15 @@
     <script>
       (() => {
         try {
-          const hash = window.location.hash || '';
-          const tgLaunch =
-            hash.indexOf('tgWebAppData=') !== -1 || hash.indexOf('tgWebAppPlatform=') !== -1;
+          const params = window.Telegram?.WebView?.initParams;
+          const tgSession =
+            params &&
+            typeof params.tgWebAppPlatform === 'string' &&
+            params.tgWebAppPlatform.length > 0 &&
+            typeof params.tgWebAppVersion === 'string' &&
+            params.tgWebAppVersion.length > 0;
           let scheme = null;
-          if (tgLaunch) {
+          if (tgSession) {
             const wa = window.Telegram?.WebApp;
             if (wa?.colorScheme === 'dark' || wa?.colorScheme === 'light') {
               scheme = wa.colorScheme;

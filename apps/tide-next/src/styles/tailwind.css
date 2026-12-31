@@ -6,8 +6,49 @@
 /* dark 变体绑定现有 data-color-scheme 属性，与 tokens.css / RootLayout 机制一致 */
 @custom-variant dark (&:where([data-color-scheme="dark"], [data-color-scheme="dark"] *));
 
-/* 通过 @theme 映射现有 --tn-* 令牌；值引用原 CSS 变量，深浅取值仍由 tokens.css light-dark() 单点控制 */
+/* 映射品牌、语义、字阶、间距、圆角、阴影与缓动令牌；同时保留 Tailwind v4 默认刻度（--text-*、--spacing）。
+   以下映射签名原型的静态品牌色 + 由 data-color-scheme 驱动的语义自适应令牌。 */
 @theme {
+  /* 原型静态品牌色（供原型源码习惯类名复用） */
+  --color-tide-teal: var(--tide-teal);
+  --color-tide-teal-hover: var(--tide-teal-hover);
+  --color-tide-teal-soft: var(--tide-teal-soft);
+  --color-tide-mint: var(--tide-mint);
+
+  /* 语义色与深浅主题自适应令牌 */
+  --color-canvas: var(--tide-canvas);
+  --color-surface: var(--tide-surface);
+  --color-soft: var(--tide-soft);
+  --color-ink: var(--tide-ink);
+  --color-muted: var(--tide-muted);
+  --color-border: var(--tide-border);
+  --color-brand: var(--tide-brand);
+  --color-brand-hover: var(--tide-brand-hover);
+  --color-brand-active: var(--tide-brand-active);
+  --color-brand-fg: var(--tide-brand-fg);
+  --color-brand-soft: var(--tide-brand-soft);
+  --color-brand-soft-hover: var(--tide-brand-soft-hover);
+  --color-coral: var(--tide-coral);
+  --color-coral-hover: var(--tide-coral-hover);
+  --color-coral-soft: var(--tide-coral-soft);
+  --color-coral-solid-fg: var(--tide-coral-solid-fg);
+  --color-success: var(--tide-success);
+  --color-success-hover: var(--tide-success-hover);
+  --color-success-soft: var(--tide-success-soft);
+  --color-warning: var(--tide-warning);
+  --color-warning-hover: var(--tide-warning-hover);
+  --color-warning-soft: var(--tide-warning-soft);
+  --color-danger: var(--tide-danger);
+  --color-danger-hover: var(--tide-danger-hover);
+  --color-danger-soft: var(--tide-danger-soft);
+  --color-info: var(--tide-info);
+  --color-info-hover: var(--tide-info-hover);
+  --color-info-soft: var(--tide-info-soft);
+  --color-focus: var(--tide-focus);
+  --color-disabled-bg: var(--tide-disabled-bg);
+  --color-disabled-fg: var(--tide-disabled-fg);
+
+  /* --tn-* 兼容映射 */
   --color-tn-bg: var(--tn-bg);
   --color-tn-fg: var(--tn-fg);
   --color-tn-muted: var(--tn-muted);
@@ -17,4 +58,34 @@
   --color-tn-accent-fg: var(--tn-accent-fg);
   --color-tn-danger: var(--tn-danger);
   --radius-tn: var(--tn-radius);
+
+  /* 字阶与间距令牌（新增 --text-tn-* / --spacing-tn-* 工具类，同时保留 Tailwind 默认刻度） */
+  --font-tide: var(--tide-font-sans);
+  --text-tn-xs: var(--tide-text-xs);
+  --text-tn-sm: var(--tide-text-sm);
+  --text-tn-base: var(--tide-text-base);
+  --text-tn-lg: var(--tide-text-lg);
+  --text-tn-xl: var(--tide-text-xl);
+  --text-tn-2xl: var(--tide-text-2xl);
+  --spacing-tn-1: var(--tide-space-1);
+  --spacing-tn-2: var(--tide-space-2);
+  --spacing-tn-3: var(--tide-space-3);
+  --spacing-tn-4: var(--tide-space-4);
+  --spacing-tn-5: var(--tide-space-5);
+  --spacing-tn-6: var(--tide-space-6);
+  --spacing-tn-8: var(--tide-space-8);
+
+  /* 原版 A 圆角阶梯（Sheet 28 / Hero 24 / Card 18 / Icon 12 / Pill 999） */
+  --radius-sheet: 28px;
+  --radius-hero: 24px;
+  --radius-card: 18px;
+  --radius-icon: 12px;
+  --radius-pill: 999px;
+
+  /* 原版 A 阴影与缓动 */
+  --shadow-card: var(--elev-card);
+  --shadow-float: var(--elev-float);
+  --shadow-specular: var(--elev-specular);
+  --ease-tide: var(--tide-ease);
+  --duration-tide: var(--tide-duration);
 }

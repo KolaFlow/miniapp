@@ -27,7 +27,7 @@
   const apiBase = qaSession?.apiBase || (!inTelegram && !window.__KOLAFLOW_QA_TOKEN__ && configuredBase) || pageOrigin;
 
   // Pages 公开预览（#288 边界内）：只读公开 catalog 仓分片展示外部目录；自研内容与导入仍回 TG。
-  const PUBLIC_CATALOG_DIST = 'https://raw.githubusercontent.com/KolaFlow/catalog/main/catalog/dist/';
+  const PUBLIC_CATALOG_DIST = 'https://raw.githubusercontent.com/KolaFlow/catalog/data/catalog/dist/';
   const publicCatalogDemo = !inTelegram && !qaSession && !window.__KOLAFLOW_QA_TOKEN__ && (
     pageOrigin === 'https://kolaflow.github.io' || window.__KOLAFLOW_PUBLIC_CATALOG_DEMO__ === true
   );

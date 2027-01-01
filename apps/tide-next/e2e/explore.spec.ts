@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { expect, recordRepro, test } from './fixtures';
 
-const DIST = 'https://raw.githubusercontent.com/KolaFlow/catalog/main/catalog/dist/';
+const DIST = 'https://raw.githubusercontent.com/KolaFlow/catalog/data/catalog/dist/';
 const sampleIndex = {
   schemaVersion: 1,
   snapshotVersion: 'snap-e2e',

@@ -181,19 +181,19 @@ function mockPublicCatalog(indexDoc: unknown) {
     const url = String(input);
     if (
       url ===
-      'https://raw.githubusercontent.com/KolaFlow/catalog/main/catalog/dist/public-release.json'
+      'https://raw.githubusercontent.com/KolaFlow/catalog/data/catalog/dist/public-release.json'
     ) {
       return new Response(JSON.stringify(pointer), { status: 200 });
     }
     if (
       url ===
-      'https://raw.githubusercontent.com/KolaFlow/catalog/main/catalog/dist/producer-manifest.json'
+      'https://raw.githubusercontent.com/KolaFlow/catalog/data/catalog/dist/producer-manifest.json'
     ) {
       return new Response(manifestBytes, { status: 200 });
     }
     if (
       url ===
-      'https://raw.githubusercontent.com/KolaFlow/catalog/main/catalog/dist/catalog-index.json'
+      'https://raw.githubusercontent.com/KolaFlow/catalog/data/catalog/dist/catalog-index.json'
     ) {
       return new Response(indexBytes, { status: 200 });
     }
@@ -228,7 +228,7 @@ describe('公开目录索引读取（B1 Raw 适配）', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
     for (const call of fetchMock.mock.calls) {
       expect(String(call[0])).toMatch(
-        /^https:\/\/raw\.githubusercontent\.com\/KolaFlow\/catalog\/main\/catalog\/dist\//,
+        /^https:\/\/raw\.githubusercontent\.com\/KolaFlow\/catalog\/data\/catalog\/dist\//,
       );
       expect(call[1]).toMatchObject({ mode: 'cors', credentials: 'omit', redirect: 'error' });
     }

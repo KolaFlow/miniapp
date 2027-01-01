@@ -2,7 +2,7 @@ import { pinManifestFiles, sha256Hex, toBytes } from '../helpers/public-catalog-
 import crypto from 'node:crypto';
 import { expect, test } from '@playwright/test';
 
-const DIST_BASE = 'https://raw.githubusercontent.com/KolaFlow/catalog/main/catalog/dist/';
+const DIST_BASE = 'https://raw.githubusercontent.com/KolaFlow/catalog/data/catalog/dist/';
 const CONFIG_RAW_URL = 'https://raw.githubusercontent.com/example/modules/main/demo.sgmodule';
 const CONFIG_TEXT = '[General]\nhttp-backend = true\n\n[Rule]\nDOMAIN-SUFFIX,example.com,REJECT\n';
 

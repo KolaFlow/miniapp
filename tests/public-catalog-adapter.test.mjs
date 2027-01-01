@@ -300,10 +300,10 @@ test('加载中途指针代次变化触发 catalog generation changed 并整体�
 test('跨域或协议降级重定向响应（resp.url 不受信）被拒绝；构造器拒绝非受信 baseUrl', async () => {
   const files = buildSyntheticB1Files();
   for (const badUrl of [
-    'https://evil.example.com/KolaFlow/catalog/main/catalog/dist/catalog-bundle.json',
-    'http://raw.githubusercontent.com/KolaFlow/catalog/main/catalog/dist/catalog-bundle.json',
+    'https://evil.example.com/KolaFlow/catalog/data/catalog/dist/catalog-bundle.json',
+    'http://raw.githubusercontent.com/KolaFlow/catalog/data/catalog/dist/catalog-bundle.json',
     'https://raw.githubusercontent.com/evil/catalog/main/catalog/dist/catalog-bundle.json',
-    'https://user:pw@raw.githubusercontent.com/KolaFlow/catalog/main/catalog/dist/catalog-bundle.json',
+    'https://user:pw@raw.githubusercontent.com/KolaFlow/catalog/data/catalog/dist/catalog-bundle.json',
   ]) {
     const fetchImpl = async (url, init) => {
       assert.equal(init.redirect, 'error');
@@ -318,8 +318,8 @@ test('跨域或协议降级重定向响应（resp.url 不受信）被拒绝；�
   }
   for (const baseUrl of [
     'https://evil.example.com/catalog/',
-    'http://raw.githubusercontent.com/KolaFlow/catalog/main/catalog/dist/',
-    'https://user@raw.githubusercontent.com/KolaFlow/catalog/main/catalog/dist/',
+    'http://raw.githubusercontent.com/KolaFlow/catalog/data/catalog/dist/',
+    'https://user@raw.githubusercontent.com/KolaFlow/catalog/data/catalog/dist/',
   ]) {
     assert.throws(() => KolaPublicCatalog.createPublicCatalogAdapter({ baseUrl }), /untrusted public catalog base URL/);
   }

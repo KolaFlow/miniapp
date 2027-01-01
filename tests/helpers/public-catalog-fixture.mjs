@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const B1_FIXTURE_DIR = path.resolve(here, '../fixtures/public-catalog-b1');
-export const PUBLIC_DIST_URL = 'https://raw.githubusercontent.com/KolaFlow/catalog/main/catalog/dist/';
+export const PUBLIC_DIST_URL = 'https://raw.githubusercontent.com/KolaFlow/catalog/data/catalog/dist/';
 export const PUBLIC_ORIGIN = 'https://raw.githubusercontent.com';
 export const PUBLIC_PATH_PREFIX = '/KolaFlow/catalog/';
 
@@ -208,7 +208,7 @@ export function createRawMock(initialFiles, options = {}) {
   async function fetchImpl(url, init = {}) {
     const method = String(init.method || 'GET').toUpperCase();
     const u = new URL(String(url));
-    if (u.origin !== PUBLIC_ORIGIN || !u.pathname.startsWith('/KolaFlow/catalog/main/catalog/dist/')) {
+    if (u.origin !== PUBLIC_ORIGIN || !u.pathname.startsWith('/KolaFlow/catalog/data/catalog/dist/')) {
       return new Response('not found', { status: 404 });
     }
     const fileName = decodeURIComponent(u.pathname.split('/').pop());
@@ -228,7 +228,7 @@ export function createRawMock(initialFiles, options = {}) {
       const method = req.method();
       const u = new URL(req.url());
       if (u.origin !== PUBLIC_ORIGIN) return route.continue();
-      const isDist = u.pathname.startsWith('/KolaFlow/catalog/main/catalog/dist/');
+      const isDist = u.pathname.startsWith('/KolaFlow/catalog/data/catalog/dist/');
       const fileName = u.pathname.slice(u.pathname.lastIndexOf('/') + 1);
       if (method === 'OPTIONS') {
         state.optionsRequests.push({ url: req.url() });

@@ -13,8 +13,8 @@ import {
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
-const HEALTH_URL = 'https://raw.githubusercontent.com/KolaFlow/catalog/main/catalog/health.json';
-const HEALTH_PATH = '/KolaFlow/catalog/main/catalog/health.json';
+const HEALTH_URL = 'https://raw.githubusercontent.com/KolaFlow/catalog/data/catalog/health.json';
+const HEALTH_PATH = '/KolaFlow/catalog/data/catalog/health.json';
 const BIZ_LAST_CHECKED = '2026-12-30T00:00:00Z';
 
 function loadSandbox() {
@@ -317,7 +317,7 @@ test('5. 损坏/越界/跨版本/重定向响应全部被优雅拒绝并回退�
         if (String(url) === HEALTH_URL) {
           const r = jsonRes(sampleHealth(), 200);
           if (mode === 'redirected') Object.defineProperty(r, 'redirected', { value: true });
-          else Object.defineProperty(r, 'url', { value: 'https://evil.example/KolaFlow/catalog/main/catalog/health.json' });
+          else Object.defineProperty(r, 'url', { value: 'https://evil.example/KolaFlow/catalog/data/catalog/health.json' });
           return r;
         }
         return raw.fetchImpl(url, init);

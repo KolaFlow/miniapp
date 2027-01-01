@@ -1163,7 +1163,7 @@ function publicRawRoutes(raw) {
   const routes = { '/me': () => response({ uid: '123456', whitelisted: true }) };
   const sync = () => {
     for (const name of raw.files.keys()) {
-      routes['/KolaFlow/catalog/main/catalog/dist/' + name] = (rec) => raw.fetchImpl(rec.url, rec.opts);
+      routes['/KolaFlow/catalog/data/catalog/dist/' + name] = (rec) => raw.fetchImpl(rec.url, rec.opts);
     }
   };
   sync();
@@ -1178,7 +1178,7 @@ test('公开模式（非 demo/QA）：目录、版本、健康检查全部直读
   const { routes } = publicRawRoutes(raw);
   // 健康通道路由提前挂载，初始 kolaflow:catalog-update 触发的健康检查同样走 Raw health.json。
   let healthServerCalls = 0;
-  routes['/KolaFlow/catalog/main/catalog/health.json'] = () => {
+  routes['/KolaFlow/catalog/data/catalog/health.json'] = () => {
     healthServerCalls += 1;
     return response({
       schemaVersion: 1,
@@ -1217,17 +1217,17 @@ test('公开模式（非 demo/QA）：目录、版本、健康检查全部直读
   assert.equal(health.status.linkCheck.lastSuccessAt, '2026-12-30T01:00:00Z');
   assert.equal(health.sourceHealth, undefined);
   assert.deepEqual(health.deadUrls, ['https://example.com/dead.js']);
-  const healthCalls = h.fetchCalls.filter((c) => c.pathname === '/KolaFlow/catalog/main/catalog/health.json');
+  const healthCalls = h.fetchCalls.filter((c) => c.pathname === '/KolaFlow/catalog/data/catalog/health.json');
   assert.ok(healthCalls.length >= 1);
   for (const hc of healthCalls) {
-    assert.equal(hc.url, 'https://raw.githubusercontent.com/KolaFlow/catalog/main/catalog/health.json');
+    assert.equal(hc.url, 'https://raw.githubusercontent.com/KolaFlow/catalog/data/catalog/health.json');
     assert.equal(hc.opts.credentials, 'omit');
     assert.equal(hc.opts.redirect, 'error');
   }
   assert.equal(backendCatalogCalls(h).length, 0);
 
   // 健康通道 404/损坏时回退同代 last-good，绝不抛错或请求后端。
-  delete routes['/KolaFlow/catalog/main/catalog/health.json'];
+  delete routes['/KolaFlow/catalog/data/catalog/health.json'];
   const fallbackHealthResp = await h.window.KolaFetchCatalogHealth();
   assert.equal(fallbackHealthResp.ok, true);
   const fallbackHealth = await fallbackHealthResp.json();

@@ -32,7 +32,7 @@ const b1TargetRow = (() => {
   return null;
 })();
 
-export const PUBLIC_HEALTH_URL = 'https://raw.githubusercontent.com/KolaFlow/catalog/main/catalog/health.json';
+export const PUBLIC_HEALTH_URL = 'https://raw.githubusercontent.com/KolaFlow/catalog/data/catalog/health.json';
 
 function healthCorsHeaders(extra = {}) {
   return {

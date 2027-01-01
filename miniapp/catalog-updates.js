@@ -4,9 +4,9 @@
 (() => {
   'use strict';
 
-  const CATALOG_ROOT = 'https://raw.githubusercontent.com/KolaFlow/catalog/main/catalog/';
+  const CATALOG_ROOT = 'https://raw.githubusercontent.com/KolaFlow/catalog/data/catalog/';
   const BASE = CATALOG_ROOT + 'dist/';
-  const RULESETS_URL = 'https://raw.githubusercontent.com/KolaFlow/catalog/main/rulesets/dist/ruleset-index.json';
+  const RULESETS_URL = 'https://raw.githubusercontent.com/KolaFlow/catalog/data/rulesets/dist/ruleset-index.json';
   const CACHE_MS = 5 * 60 * 1000;
   const PAGE_STEP = 20;
   const READ_KEY_PREFIX = 'kolaflow:updates:lastReadAt:';

@@ -8,7 +8,7 @@ export const catalogIndexSchema = contractValidator(schema, 'catalogIndexRespons
 
 // B2 公开目录固定信任源：只读 Raw，来源不可由查询参数或客户端输入改变。
 export const PUBLIC_CATALOG_DIST_URL =
-  'https://raw.githubusercontent.com/KolaFlow/catalog/main/catalog/dist/';
+  'https://raw.githubusercontent.com/KolaFlow/catalog/data/catalog/dist/';
 const TRUSTED_ORIGIN = 'https://raw.githubusercontent.com';
 const TRUSTED_PATH_PREFIX = '/KolaFlow/catalog/';
 const MAX_POINTER_BYTES = 64 * 1024;

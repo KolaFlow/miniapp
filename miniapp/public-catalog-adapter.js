@@ -6,8 +6,8 @@
   'use strict';
   const root = typeof window !== 'undefined' && window ? window : globalThis;
 
-  const DIST_BASE_URL = 'https://raw.githubusercontent.com/KolaFlow/catalog/main/catalog/dist/';
-  const PUBLIC_CATALOG_HEALTH_URL = 'https://raw.githubusercontent.com/KolaFlow/catalog/main/catalog/health.json';
+  const DIST_BASE_URL = 'https://raw.githubusercontent.com/KolaFlow/catalog/data/catalog/dist/';
+  const PUBLIC_CATALOG_HEALTH_URL = 'https://raw.githubusercontent.com/KolaFlow/catalog/data/catalog/health.json';
   const PUBLIC_CATALOG_HEALTH_PATH_PREFIX = '/KolaFlow/catalog/';
   const MAX_PUBLIC_HEALTH_BYTES = 262144;
   const DEFAULT_HEALTH_TIMEOUT_MS = 8000;

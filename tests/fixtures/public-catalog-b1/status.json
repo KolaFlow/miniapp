@@ -1,0 +1,31 @@
+{
+  "catalog": {
+    "added": 0,
+    "degradedSources": 0,
+    "fallbackSources": 0,
+    "isolatedSources": 0,
+    "lastCheckedAt": "2026-12-31T06:56:26Z",
+    "lastSuccessAt": "2026-12-31T06:56:26Z",
+    "removed": 0,
+    "snapshotVersion": "snap-0beda29dd8d6",
+    "totalModules": 1787,
+    "totalSources": 88,
+    "unmappedCount": 0,
+    "updated": 1
+  },
+  "linkCheck": {
+    "dead": 284,
+    "lastSuccessAt": "2026-12-31T01:13:50Z",
+    "note": "链接可达不代表脚本或模块功能有效。",
+    "ok": 1110,
+    "probed": 1438,
+    "unknown": 44
+  },
+  "ruleset": {
+    "lastSuccessAt": "2026-12-23T13:04:08Z",
+    "okCount": 46,
+    "totalRulesets": 46,
+    "totalSources": 4
+  },
+  "schemaVersion": 1
+}

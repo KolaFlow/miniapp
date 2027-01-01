@@ -25,6 +25,7 @@ var expectedScriptOrder = []string{
 	"telegram-web-app.js",
 	"modules-data.js",
 	"catalog-core.js",
+	"public-catalog-adapter.js",
 	"shelf.js",
 	"explore.js",
 	"console-live.js",

@@ -702,7 +702,7 @@
     if (!host || state.loading) return;
     const gen = loadGeneration;
     if(!force&&!window.KolaCatalogFeed?.stale&&applyCatalogFeed(window.KolaCatalogFeed)){ void refreshCatalogHealth();return;}
-    if (!remoteAllowed()) {
+    if (!remoteAllowed() && !window.KolaPublicCatalogMode) {
       state.loading = false;
       state.error = false;
       state.loadedAt = Date.now();
@@ -723,7 +723,7 @@
     try {
       const version=typeof window.KolaFetchCatalogVersion==='function'
         ?await window.KolaFetchCatalogVersion({cache:'no-cache'})
-        :await fetch('/catalog/version', { cache: 'no-cache' });
+        :(window.KolaPublicCatalogMode?null:await fetch('/catalog/version', { cache: 'no-cache' }));
       const current=version&&version.ok?await version.json():null;
       if(gen!==loadGeneration)return;
       if(current?.manifestDigest){
@@ -733,7 +733,13 @@
           await window.KolaEnsureExternal?.();
         if(gen!==loadGeneration)return;
         if(window.KolaCatalogFeed?.version?.manifestDigest===current.manifestDigest && applyCatalogFeed(window.KolaCatalogFeed))return;
+        if(window.KolaPublicCatalogMode && applyCatalogFeed(window.KolaCatalogFeed))return;
         throw Error('catalog feed unavailable');
+      }
+      if(window.KolaPublicCatalogMode){
+        // 公开模式绝不回退读取未经 manifest 校验的静态 status.json/changelog.json。
+        if(applyCatalogFeed(window.KolaCatalogFeed))return;
+        throw Error('catalog version unavailable');
       }
       if(version && !version.ok && version.status!==404)throw Error('catalog version unavailable');
       const [stResp, clResp, deadResp, authorsResp, notesResp] = await Promise.all([
@@ -772,7 +778,11 @@
       if (!stResp.ok && !clResp.ok) state.error = true;
       else state.loadedAt = Date.now();
     } catch (_) {
-      if(gen===loadGeneration)state.error = true;
+      if(gen===loadGeneration){
+        state.error = true;
+        // 公开模式离线/弱网时回退到已验证（标 stale）的 meta bundle feed，绝不回退未校验静态 JSON。
+        if(window.KolaPublicCatalogMode && window.KolaCatalogFeed?.files) liveExpected = true;
+      }
     } finally {
       if(gen===loadGeneration){
         state.loading = false;

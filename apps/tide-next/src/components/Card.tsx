@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import styles from './Card.module.css';
+import { CardAction, CardHeader, CardTitle, Card as UiCard } from './ui/card';
 
 export interface CardProps {
   title?: ReactNode;
@@ -12,18 +12,14 @@ export interface CardProps {
 
 export function Card({ title, actions, children, className, testId, label }: CardProps) {
   return (
-    <section
-      aria-label={label}
-      className={[styles.card, className].filter(Boolean).join(' ')}
-      data-testid={testId}
-    >
+    <UiCard aria-label={label} className={className} data-testid={testId}>
       {title ? (
-        <header className={styles.header}>
-          <h2 className={styles.title}>{title}</h2>
-          {actions ? <div className={styles.actions}>{actions}</div> : null}
-        </header>
+        <CardHeader>
+          <CardTitle>{title}</CardTitle>
+          {actions ? <CardAction>{actions}</CardAction> : null}
+        </CardHeader>
       ) : null}
       {children}
-    </section>
+    </UiCard>
   );
 }

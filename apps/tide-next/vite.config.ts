@@ -19,6 +19,8 @@ export default defineConfig({
     // 兼容基线：iOS Safari / Telegram WKWebView 17.5+（Baseline Widely Available）
     // 运行期 ES2026 API 由 src/lib/es-compat.ts 做特征检测与零依赖回退
     target: 'es2023',
+    // iOS 17.5+ / Android WebView 123+ 已原生支持 <link rel="modulepreload">，保留原生发射、跳过旧浏览器 polyfill
+    modulePreload: { polyfill: false },
     // 使用 Rolldown 默认分包：手写 vendor 分组会强制跨 chunk 导出并拆分 gzip 字典，
     // 在引入 Base UI / Lucide 后使首屏 JS gzip 超出 192000 B 预算；默认分包仍自动拆出异步路由。
   },

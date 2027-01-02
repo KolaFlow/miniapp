@@ -65,6 +65,12 @@ test.describe('批 2 Base UI Dialog 与 Card 迁移回归', () => {
       const descContrast = await measureContrast(page, '[role="dialog"] p', '[role="dialog"]');
       expect(titleContrast, `${scheme} 标题对比度`).toBeGreaterThanOrEqual(4.5);
       expect(descContrast, `${scheme} 描述对比度`).toBeGreaterThanOrEqual(4.5);
+      const durations = await dialog.evaluate((el) =>
+        getComputedStyle(el)
+          .transitionDuration.split(',')
+          .map((d) => parseFloat(d.trim()) || 0),
+      );
+      expect(durations, '常态下 duration-tide 应生成 180ms 过渡时长').toContain(0.18);
 
       // 关闭按钮退出 + 焦点恢复
       await page.getByRole('button', { name: '关闭' }).click();
@@ -154,22 +160,27 @@ test.describe('批 2 Base UI Dialog 与 Card 迁移回归', () => {
         await page.goto('/');
         await expect(page.locator('html')).toHaveAttribute('data-color-scheme', scheme);
 
-        const metrics = await page.evaluate(() => {
-          const card = document.querySelector('main section section');
-          if (!card) return null;
-          const rect = card.getBoundingClientRect();
-          return {
-            scrollWidth: document.documentElement.scrollWidth,
-            clientWidth: document.documentElement.clientWidth,
-            cardRight: rect.right,
-            innerWidth: window.innerWidth,
-            bg: getComputedStyle(card).backgroundColor,
-          };
-        });
-        expect(metrics).not.toBeNull();
-        expect(metrics?.scrollWidth).toBeLessThanOrEqual(metrics?.clientWidth ?? 0);
-        expect(metrics?.cardRight).toBeLessThanOrEqual((metrics?.innerWidth ?? 0) + 1);
-        expect(metrics?.bg).not.toBe('rgba(0, 0, 0, 0)');
+        for (const label of ['账户', '同步测试目录'] as const) {
+          const card = page.getByRole('region', { name: label });
+          await expect(card).toBeVisible();
+          const metrics = await card.evaluate((el) => {
+            const rect = el.getBoundingClientRect();
+            return {
+              scrollWidth: document.documentElement.scrollWidth,
+              clientWidth: document.documentElement.clientWidth,
+              cardRight: rect.right,
+              innerWidth: window.innerWidth,
+              bg: getComputedStyle(el).backgroundColor,
+            };
+          });
+          expect(metrics.scrollWidth, `${label} 整页无横溢`).toBeLessThanOrEqual(
+            metrics.clientWidth,
+          );
+          expect(metrics.cardRight, `${label} 卡片不超视口右侧`).toBeLessThanOrEqual(
+            metrics.innerWidth + 1,
+          );
+          expect(metrics.bg, `${label} 背景非透明`).not.toBe('rgba(0, 0, 0, 0)');
+        }
       });
     }
   }

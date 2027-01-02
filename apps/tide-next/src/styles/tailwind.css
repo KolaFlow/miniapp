@@ -87,5 +87,8 @@
   --shadow-float: var(--elev-float);
   --shadow-specular: var(--elev-specular);
   --ease-tide: var(--tide-ease);
-  --duration-tide: var(--tide-duration);
+}
+
+@utility duration-tide {
+  transition-duration: var(--tide-duration);
 }

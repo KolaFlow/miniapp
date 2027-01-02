@@ -23,14 +23,17 @@ type SyncSchema = typeof import('../sync-contract.json');
 let syncSchemaPromise: Promise<SyncSchema> | null = null;
 
 async function loadSyncSchema(): Promise<SyncSchema> {
-  try {
-    syncSchemaPromise ??= import('../sync-contract.json').then((m) => {
+  if (!syncSchemaPromise) {
+    syncSchemaPromise = import('../sync-contract.json').then((m) => {
       const mod = m as SyncSchema & { default?: SyncSchema };
       return mod.default ?? mod;
     });
-    return await syncSchemaPromise;
+  }
+  const pending = syncSchemaPromise;
+  try {
+    return await pending;
   } catch {
-    syncSchemaPromise = null;
+    if (syncSchemaPromise === pending) syncSchemaPromise = null;
     throw new SyncError('sync_unavailable');
   }
 }
@@ -71,25 +74,31 @@ async function api(path: string, body?: object) {
 }
 
 export async function fetchSyncState(embedded = false): Promise<SyncState> {
+  const schemaPromise = loadSyncSchema();
+  schemaPromise.catch(() => {});
   const payload = await api(embedded ? '/v1/tg/sync/state' : '/v1/sync/state');
-  return contractValidator(await loadSyncSchema(), 'syncState').parse(payload);
+  return contractValidator(await schemaPromise, 'syncState').parse(payload);
 }
 
 export async function mutateSync(input: MutateRequest, embedded = false): Promise<MutateResponse> {
+  const schema = await loadSyncSchema();
   const payload = await api(embedded ? '/v1/tg/sync/mutate' : '/v1/sync/mutate', input);
-  return contractValidator(await loadSyncSchema(), 'mutateResponse').parse(payload);
+  return contractValidator(schema, 'mutateResponse').parse(payload);
 }
 
 export async function fetchLegacyProjection(): Promise<LegacyProjection> {
+  const schemaPromise = loadSyncSchema();
+  schemaPromise.catch(() => {});
   const payload = await api('/v1/sync/legacy-projection');
-  return contractValidator(await loadSyncSchema(), 'legacyProjection').parse(payload);
+  return contractValidator(await schemaPromise, 'legacyProjection').parse(payload);
 }
 
 export async function reconcileLegacy(
   input: SyncContract['legacyReconcileRequest'],
 ): Promise<MutateResponse> {
+  const schema = await loadSyncSchema();
   const payload = await api('/v1/sync/legacy-reconcile', input);
-  return contractValidator(await loadSyncSchema(), 'mutateResponse').parse(payload);
+  return contractValidator(schema, 'mutateResponse').parse(payload);
 }
 
 // Local-only history (never sent to server).

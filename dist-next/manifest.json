@@ -2,45 +2,50 @@
   "schemaVersion": 1,
   "generator": "tide-next",
   "files": {
-    "assets/About-ChqzJ5tI.js": {
-      "sha256": "948f0227f7c9f106a503aa6da0883962f05c667a1ce141d3b7c968d57afad009",
-      "bytes": 58238,
-      "gzipBytes": 19469
+    "assets/About-BOerzanm.css": {
+      "sha256": "1dffb4adf6238d276a7b7f6c929972db4dba9c74011224c9dc4b1b244270472b",
+      "bytes": 59,
+      "gzipBytes": 79
     },
-    "assets/About-DHB65vAb.css": {
-      "sha256": "015c83dd18932fff849ca5a773306a4bf4d6d5e66f678f4db5132700007e3ac6",
-      "bytes": 1247,
-      "gzipBytes": 583
-    },
-    "assets/Explore-BqyFi049.js": {
-      "sha256": "86b3e2b3b270d4636817275850b1147fd781dcc16614e950156b19205486f2f1",
-      "bytes": 10124,
-      "gzipBytes": 3516
+    "assets/About-BxBT0qOo.js": {
+      "sha256": "4958c0cecd87104a2ee5850abd24ef207bc7b419ca36b1fb595d6db3fc8d165b",
+      "bytes": 53464,
+      "gzipBytes": 18460
     },
     "assets/Explore-fISfcjmv.css": {
       "sha256": "92e414e19280b912ecb581e23cae87a121102a612df4b5e71073b371e41e664e",
       "bytes": 719,
       "gzipBytes": 354
     },
-    "assets/fileRoute-nZhAdAMa.js": {
-      "sha256": "e835182823b5e2be7df12e638155f52c98eb6645a1a024a3f5b2270628109966",
-      "bytes": 587,
-      "gzipBytes": 294
+    "assets/Explore-xJkN7MfO.js": {
+      "sha256": "ee066e8759e464633cb903fd2ee8878a60434bfb52fdf914fab05883534ad1ad",
+      "bytes": 10174,
+      "gzipBytes": 3537
     },
-    "assets/index-BHYfTWMb.css": {
-      "sha256": "cfe0867619942510d22a51ccb46187c334b99d035d245ff47e82ab0736df52aa",
-      "bytes": 14009,
-      "gzipBytes": 3803
+    "assets/fileRoute-dHAC2LdL.js": {
+      "sha256": "bb1a7a6c3224c1b2291450cc34bd7955425ae24ce046de5b552a129d3bd7f966",
+      "bytes": 595,
+      "gzipBytes": 295
     },
-    "assets/index-CuoPMdXy.js": {
-      "sha256": "f28ea2559cdbd88cff1262843b897e3ba9fc9a0bda9a631cb303bbf80d386292",
-      "bytes": 551583,
-      "gzipBytes": 170889
+    "assets/index-BW0-8AiE.js": {
+      "sha256": "6390ac2032fd38f4811122fa3ccc6270cae420a20ac5b58abe19569b5b880957",
+      "bytes": 547735,
+      "gzipBytes": 170408
+    },
+    "assets/index-BZiSAlfU.css": {
+      "sha256": "8613cbec2ed43acd72b59129bd4d18f59c81e4688e1f7de33380197fd06c67a3",
+      "bytes": 19055,
+      "gzipBytes": 4720
+    },
+    "assets/sync-contract-DxdMTrwC.js": {
+      "sha256": "f284c3cab33e52a6afe4e24c503d664bc88fab78e3c741b9595356c4790f0f49",
+      "bytes": 6168,
+      "gzipBytes": 1257
     },
     "index.html": {
-      "sha256": "14b7245ac79e56c1f7521ae0d4b4e460671800e92079da5dac90984bee28c18c",
+      "sha256": "eee60400d56013cd4f3ff66051964acfd5e579293e79ecfd2e7cef7ae26eb247",
       "bytes": 1500,
-      "gzipBytes": 714
+      "gzipBytes": 712
     },
     "telegram-web-app.js": {
       "sha256": "baa788a6f686f4238db1b82ce8e76470930af7411b18b521ebb95a2c1480a267",

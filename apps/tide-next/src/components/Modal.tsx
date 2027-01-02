@@ -1,7 +1,15 @@
-import * as Dialog from '@radix-ui/react-dialog';
-import { isValidElement, type ReactNode } from 'react';
+import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { Button } from './Button';
-import styles from './Modal.module.css';
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogClose,
+  DialogDescription,
+  DialogPopup,
+  DialogPortal,
+  DialogTitle,
+  DialogTrigger,
+} from './ui/dialog';
 
 export interface ModalProps {
   trigger?: ReactNode;
@@ -24,30 +32,25 @@ export function Modal({
   variant = 'dialog',
   closeLabel = '关闭',
 }: ModalProps) {
-  const sheet = variant === 'sheet';
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange ? (nextOpen) => onOpenChange(nextOpen) : undefined}
+    >
       {trigger != null ? (
-        <Dialog.Trigger asChild>
-          {isValidElement(trigger) ? trigger : <Button>{trigger}</Button>}
-        </Dialog.Trigger>
+        <DialogTrigger
+          render={isValidElement(trigger) ? (trigger as ReactElement) : <Button>{trigger}</Button>}
+        />
       ) : null}
-      <Dialog.Portal>
-        <Dialog.Overlay className={styles.overlay} />
-        <Dialog.Content
-          className={sheet ? `${styles.content} ${styles.sheet}` : styles.content}
-          {...(description ? {} : { 'aria-describedby': undefined })}
-        >
-          <Dialog.Title className={styles.title}>{title}</Dialog.Title>
-          {description ? (
-            <Dialog.Description className={styles.description}>{description}</Dialog.Description>
-          ) : null}
+      <DialogPortal>
+        <DialogBackdrop />
+        <DialogPopup variant={variant}>
+          <DialogTitle>{title}</DialogTitle>
+          {description ? <DialogDescription>{description}</DialogDescription> : null}
           {children}
-          <Dialog.Close asChild>
-            <Button>{closeLabel}</Button>
-          </Dialog.Close>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+          <DialogClose render={<Button>{closeLabel}</Button>} />
+        </DialogPopup>
+      </DialogPortal>
+    </Dialog>
   );
 }

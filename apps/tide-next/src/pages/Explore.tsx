@@ -9,9 +9,12 @@ import { prependUnique } from '../lib/es-compat';
 import type { ExploreSearch } from '../lib/search';
 import { loadRecentSearches, saveRecentSearches } from '../sync';
 import { telegram } from '../telegram/adapter';
-import styles from './Explore.module.css';
 
 const routeApi = getRouteApi('/explore');
+
+const FILTER_LINK_CLASS =
+  'inline-flex min-h-[44px] items-center justify-center rounded-pill border border-solid border-border bg-surface px-[14px] py-[4px] text-[0.9rem] font-semibold text-muted no-underline transition-colors duration-tide ease-tide hover:border-brand hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none motion-reduce:duration-0 aria-[current=page]:border-brand aria-[current=page]:bg-brand aria-[current=page]:text-brand-fg aria-[current=page]:hover:text-brand-fg';
+const ROW_CLASS = 'flex flex-wrap items-end gap-[12px]';
 
 const STATUS_OPTIONS = [
   { value: 'all', label: '全部' },
@@ -57,10 +60,10 @@ function ExplorePage() {
   }
 
   return (
-    <section className={styles.explore}>
+    <section className="grid gap-[16px]">
       <h1>发现</h1>
 
-      <nav className={styles.filters} aria-label="筛选状态">
+      <nav className="flex flex-wrap gap-[8px]" aria-label="筛选状态">
         {STATUS_OPTIONS.map((option) => (
           <Link
             key={option.value}
@@ -71,14 +74,14 @@ function ExplorePage() {
               kw: prev.kw,
               day: prev.ch === 'beta' ? prev.day : undefined,
             })}
-            className={styles.filter}
+            className={FILTER_LINK_CLASS}
           >
             {option.label}
           </Link>
         ))}
       </nav>
 
-      <div className={styles.row}>
+      <div className={ROW_CLASS}>
         {(['stable', 'beta'] as const).map((channel) => (
           <Button
             key={channel}
@@ -101,7 +104,7 @@ function ExplorePage() {
 
       <search>
         <form
-          className={styles.row}
+          className={ROW_CLASS}
           onSubmit={(event) => {
             event.preventDefault();
             const value = keyword.trim();
@@ -141,7 +144,7 @@ function ExplorePage() {
         </form>
       </search>
 
-      <p className={styles.share} data-testid="explore-href">
+      <p className="m-0 text-[0.85rem] text-muted wrap-anywhere" data-testid="explore-href">
         当前筛选可分享深链：<code>{href}</code>
       </p>
 
@@ -154,7 +157,7 @@ function ExplorePage() {
         {catalog.isPending ? <p>读取目录索引…</p> : null}
         {catalog.isError ? <p>目录数据暂不可用（静态预览无后端，属预期降级）。</p> : null}
         {catalog.data ? (
-          <ul className={styles.summary}>
+          <ul className="m-0 pl-[20px] text-[0.9rem] text-muted md:grid md:grid-cols-2 md:gap-x-[24px] md:gap-y-[4px]">
             <li>模块总数：{catalog.data.summary.totalModules}</li>
             <li>来源总数：{catalog.data.summary.totalSources}</li>
             <li>分片数：{catalog.data.shards.length}</li>

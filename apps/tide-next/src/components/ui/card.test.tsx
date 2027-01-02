@@ -23,7 +23,7 @@ describe('Card 兼容层与 ui/card 原语', () => {
     expect(section.className).toContain('custom-panel');
     expect(screen.getByRole('heading', { level: 2, name: '卡片标题' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '操作' })).toBeInTheDocument();
-    // SyncPanel.module.css 依赖 .panel > button 直接子元素选择器
+    // Card 保留 children 直接挂载于 <section> 的扁平 DOM 结构（批 3 已移除 SyncPanel.module.css）
     const directBtn = screen.getByRole('button', { name: '直属按钮' });
     expect(directBtn.parentElement).toBe(section);
   });

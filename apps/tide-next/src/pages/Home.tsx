@@ -6,7 +6,9 @@ import { Card } from '../components/Card';
 import { Icon } from '../components/Icon';
 import { parseLaunchQuery } from '../lib/launch';
 import { useAppStore } from '../state/app';
-import styles from './Home.module.css';
+
+const BADGE_CLASS =
+  'inline-flex max-w-full items-center gap-[5px] rounded-pill border border-solid border-border bg-surface px-[12px] py-[2px] text-[0.85rem]';
 
 const manifestSchema = z.object({
   schemaVersion: z.literal(1),
@@ -40,24 +42,28 @@ export function HomePage() {
   );
 
   return (
-    <section className={styles.home}>
+    <section className="grid gap-[16px]">
       <h1>Tide Next</h1>
       <AccountPanel />
-      <p className={styles.subtitle}>R1 隔离 PoC 脚手架 · 独立入口，不影响旧版 Tide</p>
+      <p className="m-0 text-muted">R1 隔离 PoC 脚手架 · 独立入口，不影响旧版 Tide</p>
 
-      <ul className={styles.badges}>
-        <li>
+      <ul className="m-0 flex list-none flex-wrap gap-[8px] p-0">
+        <li className={BADGE_CLASS}>
           <Icon id={session.insideTelegram ? 'ti-brand-telegram' : 'ti-world'} />
           {session.insideTelegram ? ' Telegram 容器' : ' 普通浏览器'}
         </li>
-        <li>
+        <li className={BADGE_CLASS}>
           <Icon id={session.colorScheme === 'dark' ? 'ti-moon' : 'ti-sun'} />
           {' 配色 '}
           {session.colorScheme === 'dark' ? '深色' : '浅色'}
         </li>
-        {session.platform ? <li>平台 {session.platform}</li> : null}
-        {session.webAppVersion ? <li>WebApp {session.webAppVersion}</li> : null}
-        {launch.tgWebAppStartParam ? <li>startapp {launch.tgWebAppStartParam}</li> : null}
+        {session.platform ? <li className={BADGE_CLASS}>平台 {session.platform}</li> : null}
+        {session.webAppVersion ? (
+          <li className={BADGE_CLASS}>WebApp {session.webAppVersion}</li>
+        ) : null}
+        {launch.tgWebAppStartParam ? (
+          <li className={BADGE_CLASS}>startapp {launch.tgWebAppStartParam}</li>
+        ) : null}
       </ul>
 
       <Card
@@ -74,7 +80,10 @@ export function HomePage() {
           </p>
         ) : null}
         {asyncChunks.length > 0 ? (
-          <ul data-testid="async-chunks" className={styles.chunkList}>
+          <ul
+            data-testid="async-chunks"
+            className="mt-[8px] mb-0 pl-[20px] text-[0.9rem] text-muted wrap-anywhere"
+          >
             {asyncChunks.map(([name, file]) => (
               <li key={name}>
                 {name}：gzip {file.gzipBytes} B

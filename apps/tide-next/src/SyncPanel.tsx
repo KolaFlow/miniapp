@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { Button } from './components/Button';
 import { Card } from './components/Card';
 import { clearPendingDetail, formatDeepLinkQuery, pendingDetail } from './lib/legacy';
-import styles from './SyncPanel.module.css';
 import {
   fetchLegacyProjection,
   fetchSyncState,
@@ -16,6 +15,8 @@ import {
   type SyncState,
   saveGuestFavs,
 } from './sync';
+
+const PRESSED_CLASS = 'aria-[pressed=true]:border-brand aria-[pressed=true]:text-brand';
 
 const modules = [
   { id: 'r1-alpha', label: '晨光', author: 'R1 Studio' },
@@ -110,7 +111,7 @@ export function SyncPanel({
   const pending = state ? previewGuestImport(guest, state) : null;
   return (
     <Card
-      className={styles.panel}
+      className="wrap-anywhere [&_p]:m-0 [&_p]:py-[8px] [&_p]:text-muted"
       title="同步测试目录"
       label="同步测试目录"
       actions={
@@ -198,17 +199,25 @@ export function SyncPanel({
               (c) => c.item_id === item.id && c.version === version,
             );
             return (
-              <article key={item.id} aria-label={item.label}>
+              <article
+                key={item.id}
+                aria-label={item.label}
+                className="border-0 border-t border-solid border-border py-[12px]"
+              >
                 <strong>{item.label}</strong>
-                <a href={`/?${formatDeepLinkQuery({ pending: `/detail/${item.id}` }).query}`}>
+                <a
+                  href={`/?${formatDeepLinkQuery({ pending: `/detail/${item.id}` }).query}`}
+                  className="ml-[10px] rounded-[4px] text-brand underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                >
                   查看详情
                 </a>
-                <span>
+                <span className="ml-[10px] text-[0.9rem] text-muted">
                   {item.author} · v{version}
                 </span>
-                <div className={styles.actions}>
+                <div className="mt-[8px] flex flex-wrap items-center gap-[8px]">
                   <Button
                     aria-pressed={saved}
+                    className={PRESSED_CLASS}
                     disabled={busy}
                     onClick={() => toggleFavorite(item.id, saved)}
                   >
@@ -218,6 +227,7 @@ export function SyncPanel({
                     <>
                       <Button
                         aria-pressed={followed}
+                        className={PRESSED_CLASS}
                         disabled={busy}
                         onClick={() =>
                           submit([
@@ -254,6 +264,7 @@ export function SyncPanel({
               return (
                 <Button
                   key={author}
+                  className={`mr-[8px] mb-[10px] ${PRESSED_CLASS}`}
                   disabled={busy}
                   aria-pressed={followed}
                   onClick={() =>
